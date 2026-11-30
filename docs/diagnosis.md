@@ -12,13 +12,26 @@ silos ni redes y no muestra nunca tu clave privada.
 
 ### ▶️ Cómo se usa
 
-**Desde tu silo**: revisa los archivos del directorio en que estás (si no es tu
-silo, te lo dice):
+**Desde cualquier directorio:**
 
 ```bash
-cd $HOME/imagenesMV
 ssoo-us diagnosis server1
 ```
+
+Qué directorio revisa:
+
+- **El directorio en que estás**, si es un silo (`$HOME/imagenesMV` u otro que
+  hayas definido; tu directorio personal no cuenta) o tiene archivos de
+  cloud-init (`user-data`, `meta-data`, `network-config`, también con el
+  nombre mal escrito). Si tiene esos archivos pero no es un silo, te lo dice:
+  es un fallo de la construcción.
+- **Si no, tu silo**, y te lo dice en la cabecera («Se revisa ~/imagenesMV…»).
+  Tu silo es, por orden: el que contiene el directorio en que estás, el que se
+  llama `TU_USUARIO-imagenesMV`, `$HOME/imagenesMV` o el único que tengas en tu
+  directorio personal. Las órdenes de las soluciones son para ejecutarlas en
+  él: la cabecera te dice el `cd` que tienes que hacer antes.
+- **Si no tienes ningún silo**, te avisa en la cabecera y revisa el directorio
+  en que estás; el bloque «Directorio y silo» te dice cómo crearlo.
 
 Cambia `server1` por la máquina que quieres revisar (también vale `1` o
 `usuario-server1`). Si no indicas ninguna, se toma del `local-hostname` de tu

@@ -185,12 +185,16 @@ muestra nunca tu clave privada.
 <a id="uso-diagnosis"></a>
 ## ▶️ Uso
 
-Desde tu silo, porque revisa los archivos del directorio en que estás:
+Desde cualquier directorio:
 
 ```bash
-cd $HOME/imagenesMV
 ssoo-us diagnosis server1
 ```
+
+Si estás en un silo, o en un directorio con archivos de cloud-init, revisa ese
+directorio; si no (por ejemplo, desde tu directorio personal), tu silo
+(`$HOME/imagenesMV` o el que tengas), y te lo dice, con el `cd` que hay que
+hacer antes de copiar sus soluciones. Si no tienes silo, también te lo dice.
 
 - **Si la máquina aún no existe**, revisa lo que necesita `virt-install`: tu
   silo, tu red, la imagen y el disco, `user-data`, `meta-data` y

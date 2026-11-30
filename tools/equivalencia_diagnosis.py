@@ -144,10 +144,21 @@ ENCENDIDA = {"activo": True}
 RECHAZA = (255, "", "Permission denied (publickey).\n")
 DISCO_MALO = ({}, None, None)
 
+# La diferencia deliberada de la 1.4.0 (ver DESARROLLO.md)
+DESDE_CUALQUIER_DIRECTORIO = "1.4.0: diagnosis desde cualquier directorio"
+
+
+def archivos_en_el_home(home, silo):
+    """El alumno ha escrito user-data fuera del silo, en su directorio personal:
+    las dos tienen que dar el mismo B2."""
+    import shutil
+    shutil.copy(os.path.join(silo, "user-data"), os.path.join(home, "user-data"))
+
+
 CASOS = [
     ("--version", None, {"argv": ["--version"]}),
-    ("--ayuda", None, {"argv": ["--ayuda"]}),
-    ("-h", None, {"argv": ["-h"]}),
+    ("--ayuda", None, {"argv": ["--ayuda"], "conocida": DESDE_CUALQUIER_DIRECTORIO}),
+    ("-h", None, {"argv": ["-h"], "conocida": DESDE_CUALQUIER_DIRECTORIO}),
     ("opción desconocida", None, {"argv": ["--nada"]}),
     ("--antes y --acceso", None, {"argv": ["--antes", "--acceso"]}),
     ("--ip sin valor", None, {"argv": ["--ip"]}),
@@ -187,7 +198,8 @@ CASOS = [
     ("IP en el DHCP",
      escribir_en("network-config", NETWORK_CONFIG.replace("192.168.7.2/24", "192.168.7.200/24")),
      {}),
-    ("desde el home", nada, {"desde_home": True}),
+    ("desde el home", nada, {"desde_home": True, "conocida": DESDE_CUALQUIER_DIRECTORIO}),
+    ("desde el home con user-data", archivos_en_el_home, {"desde_home": True}),
     ("la máquina ya existe (--antes)", nada, {"maquina": {}, "argv": ["--antes"]}),
     ("--acceso sin la máquina", nada, {"argv": ["--acceso"]}),
     ("--acceso sin saber qué máquina", borrar("meta-data"), {"argv": ["--acceso"]}),
@@ -296,7 +308,7 @@ def main():
     if su.yaml is None:
         print("Aviso: sin PyYAML. Use el .venv de DESARROLLO.md.", file=sys.stderr)
     print("ci-diagnosis %s frente a ssoo-us %s" % (ci.VERSION, su.VERSION))
-    iguales, distintos = 0, []
+    iguales, distintos, conocidas = 0, [], 0
     for nombre, preparar, opciones in CASOS:
         with tempfile.TemporaryDirectory() as tmp:
             home = os.path.realpath(tmp)
@@ -317,8 +329,13 @@ def main():
             if detalle:
                 print("  igual    %s (código %d)" % (nombre, n_ci[0]))
             continue
-        distintos.append(nombre)
-        print("  DISTINTO %s" % nombre)
+        if opciones.get("conocida"):
+            # Una diferencia deliberada: se enseña, pero no cuenta como fallo
+            conocidas += 1
+            print("  ≈        %s (diferencia conocida: %s)" % (nombre, opciones["conocida"]))
+        else:
+            distintos.append(nombre)
+            print("  DISTINTO %s" % nombre)
         if n_ci[0] != n_su[0]:
             print("    código: ci-diagnosis %s, ssoo-us %s" % (n_ci[0], n_su[0]))
         for flujo, a, b in (("salida", n_ci[1], n_su[1]), ("errores", n_ci[2], n_su[2])):
@@ -327,7 +344,8 @@ def main():
                 for linea in difflib.unified_diff(a.splitlines(), b.splitlines(),
                                                   "ci-diagnosis", "ssoo-us", lineterm="", n=1):
                     print("      " + linea)
-    print("Casos: %d. Iguales: %d. Distintos: %d." % (len(CASOS), iguales, len(distintos)))
+    print("Casos: %d. Iguales: %d. Diferencias conocidas: %d. Distintos: %d."
+          % (len(CASOS), iguales, conocidas, len(distintos)))
     return 1 if distintos else 0
 
 

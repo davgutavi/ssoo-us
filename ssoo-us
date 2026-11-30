@@ -42,7 +42,7 @@ except ImportError:  # diagnosis: sin PyYAML se omiten las comprobaciones de est
 # Cada instalación en los servidores lleva su versión (tools/instalar.sh no
 # instala un ssoo-us distinto con la misma): se sube con cada una. X.Y.Z:
 # Z para correcciones, Y para novedades, X si cambia la forma de usarlo.
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 PROGRAMA = "ssoo-us"
 
 
@@ -6127,8 +6127,10 @@ def _dentro_de(ruta, base):
     return ruta == base or ruta.startswith(base + os.sep)
 
 
-def comprobar_silo(silos, uvus, home, directorio):
-    """B2, B9 y sección 0: el directorio actual tiene que ser su silo."""
+def comprobar_silo(silos, uvus, home, directorio, actual=None):
+    """B2, B9 y sección 0: el directorio revisado tiene que ser su silo.
+    actual: el directorio en que está el alumno, si es otro (diagnosis lanzado
+    fuera del silo)."""
     rs = []
     home_r = _real(home)
     dir_r = _real(directorio)
@@ -6146,7 +6148,9 @@ def comprobar_silo(silos, uvus, home, directorio):
                         efecto="el disco y los archivos quedarían fuera del silo.",
                         arreglo=ir_al_silo, seccion="silo"))
     elif not del_dir:
-        rs.append(error("El directorio actual (%s) no es un silo" % directorio, fallo="B2",
+        es_actual = actual is None or _real(actual) == dir_r
+        rs.append(error(("El directorio actual (%s) no es un silo" if es_actual
+                         else "El directorio %s no es un silo") % directorio, fallo="B2",
                         efecto="virt-install creará un silo automático sobre él.",
                         arreglo=ir_al_silo if dir_r != esperado
                         else "defina el silo %s sobre este directorio." % nombre_esperado,
@@ -7543,7 +7547,9 @@ USO_DIAGNOSIS = """\
 Uso: ssoo-us diagnosis [serverX] [--antes | --acceso] [--ip IP]
 
 Revisa la construcción de una máquina virtual con cloud-init (manual,
-sección 5.4) y dice qué falla. Ejecútelo desde su silo (~/imagenesMV).
+sección 5.4) y dice qué falla. Revisa el directorio actual si es un silo o
+tiene archivos de cloud-init; si no (por ejemplo, desde su directorio
+personal), su silo (~/imagenesMV o el que tenga).
 
   serverX     la máquina que quiere revisar: server1, 1 o <uvus>-server1.
               Si no la indica, se toma del local-hostname de meta-data.
@@ -7614,6 +7620,94 @@ def normalizar_maquina(nombre, uvus):
     return nombre
 
 
+# Copias de intercambio de vim (.user-data.swp): no son archivos de cloud-init,
+# aunque _base_de_nombre las reconozca para avisar de ellas en el silo
+INTERCAMBIO_RE = re.compile(rb"\.sw[a-p]$")
+
+
+def tiene_archivos_de_cloud_init(directorio):
+    """Algún user-data, meta-data o network-config, también con el nombre mal
+    escrito (user-data.txt, Meta_Data...: los que reconoce comprobar_nombres),
+    sin contar las copias de intercambio de los editores."""
+    try:
+        entradas = os.listdir(os.fsencode(directorio))
+    except OSError:
+        return False
+    return any(_base_de_nombre(e) in ARCHIVOS_CI and not INTERCAMBIO_RE.search(e)
+               for e in entradas)
+
+
+def con_tilde(ruta, home):
+    """/home/u/imagenesMV → ~/imagenesMV, para los mensajes."""
+    ruta_r, home_r = _real(ruta), _real(home)
+    if ruta_r == home_r:
+        return "~"
+    if _dentro_de(ruta_r, home_r):
+        return "~" + ruta_r[len(home_r):]
+    return ruta
+
+
+def silo_del_alumno(silos, uvus, home, actual):
+    """El silo del alumno, o None. Por orden: el silo de su home que contiene
+    el directorio actual (está en un subdirectorio suyo); su silo
+    <uvus>-imagenesMV; ~/imagenesMV; el único silo de su home. Como
+    ssoo-us-admin. El home en sí no cuenta: muchos alumnos tienen ahí el silo
+    automático que crea virt-install (sección 5.2 del manual)."""
+    home_r, actual_r = _real(home), _real(actual)
+    de_su_home = [s for s in silos if s.real and s.real != home_r
+                  and _dentro_de(s.real, home_r) and os.path.isdir(s.real)]
+    contienen = [s for s in de_su_home if _dentro_de(actual_r, s.real)]
+    if contienen:
+        return max(contienen, key=lambda s: len(s.real)).real
+    for s in silos:
+        if (s.nombre == "%s-imagenesMV" % uvus and s.real and s.real != home_r
+                and os.path.isdir(s.real)):
+            return s.real
+    propio = os.path.join(home, "imagenesMV")
+    if os.path.isdir(propio):
+        return propio
+    if len(de_su_home) == 1:
+        return de_su_home[0].real
+    return None
+
+
+def directorio_actual(home):
+    """os.getcwd(), o el home si el directorio en que estaba se ha borrado
+    (entonces se revisa su silo, como desde el home)."""
+    try:
+        return os.getcwd()
+    except OSError:
+        return home
+
+
+def directorio_a_revisar(silos, uvus, home, actual):
+    """El directorio que se revisa y las líneas que lo explican en la cabecera
+    (vacías si es el actual).
+
+    - El actual, si tiene archivos de cloud-init (si no es un silo, el bloque
+      «Directorio y silo» da el B2: es justo lo que hay que ver) o es un silo
+      que no sea el home.
+    - Si no, el silo del alumno (silo_del_alumno), y se dice desde dónde se
+      ejecutan las órdenes de las soluciones: son relativas a él.
+    - Si no tiene ninguno, el actual, con un AVISO; el bloque «Directorio y
+      silo» dice cómo crearlo."""
+    real, home_r = _real(actual), _real(home)
+    if tiene_archivos_de_cloud_init(actual):
+        return actual, []
+    if real != home_r and any(s.real == real for s in silos):
+        return actual, []
+    silo = silo_del_alumno(silos, uvus, home, actual)
+    if silo is None:
+        return actual, ["AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual): se "
+                        "revisa el directorio actual (%s)." % con_tilde(actual, home)]
+    if _real(silo) == real:
+        return actual, []
+    return silo, ["Se revisa %s (usted está en %s)." % (con_tilde(silo, home),
+                                                          con_tilde(actual, home)),
+                  "Las órdenes de las soluciones son para ese directorio: antes, cd %s"
+                  % con_tilde(silo, home)]
+
+
 def diagnosticar_archivos(uvus, directorio, maquina, clave, red):
     """Los tres archivos de cloud-init. Devuelve (resultados, máquina, IP)."""
     res, ip = [], None
@@ -7638,11 +7732,13 @@ def diagnosticar_archivos(uvus, directorio, maquina, clave, red):
     return res, maquina, ip
 
 
-def diagnosticar_antes(uvus, home, directorio, maquina, conn=None):
+def diagnosticar_antes(uvus, home, directorio, maquina, conn=None, silos=None, actual=None):
     """Comprobaciones antes de virt-install.
 
     Sin conexión (conn=None) solo se revisan los archivos y las claves: lo usan
-    los tests de esas partes. Devuelve (informe, máquina, existe la máquina).
+    los tests de esas partes. silos: los ya leídos (si no, se leen aquí).
+    actual: el directorio en que está el alumno, si no es el revisado.
+    Devuelve (informe, máquina, existe la máquina).
     """
     informe = Informe()
     CONTEXTO.clear()
@@ -7650,9 +7746,11 @@ def diagnosticar_antes(uvus, home, directorio, maquina, conn=None):
     res_claves, clave = comprobar_claves(home)
     red, existe = None, False
     if conn is not None:
-        silos = leer_silos(conn)
+        if silos is None:
+            silos = leer_silos(conn)
         informe.bloque("Entorno compartido", comprobar_entorno_compartido(silos, home))
-        informe.bloque("Directorio y silo", comprobar_silo(silos, uvus, home, directorio))
+        informe.bloque("Directorio y silo", comprobar_silo(silos, uvus, home, directorio,
+                                                           actual))
         res_red, red = comprobar_red(conn, uvus)
         informe.bloque("Red", res_red)
     res_archivos, maquina, ip = diagnosticar_archivos(uvus, directorio, maquina, clave, red)
@@ -7853,7 +7951,6 @@ def diagnosis(argv=None):
     uvus = (os.environ.get("CI_DIAGNOSIS_USUARIO")
             or pwd.getpwuid(os.getuid()).pw_name)
     home = os.path.expanduser("~")
-    directorio = os.getcwd()
     maquina = normalizar_maquina(opciones["maquina"], uvus)
     try:
         conn = abrir_conexion()
@@ -7863,6 +7960,14 @@ def diagnosis(argv=None):
               file=sys.stderr)
         return 2
     try:
+        # Los silos, una vez. Si libvirt no deja listarlos, se elige sin ellos
+        # (con --antes, diagnosticar_antes los vuelve a pedir y lo dirá)
+        try:
+            silos = leer_silos(conn)
+        except Exception:
+            silos = None
+        actual = directorio_actual(home)
+        directorio, nota_directorio = directorio_a_revisar(silos or [], uvus, home, actual)
         if maquina is None:
             maquina = normalizar_maquina(_meta_del_silo(directorio)[0], uvus)
         modo = opciones["modo"]
@@ -7878,7 +7983,8 @@ def diagnosis(argv=None):
             informe = diagnosticar_acceso(uvus, home, directorio, maquina, conn,
                                           opciones["ip"])
         else:
-            informe, maquina, _ = diagnosticar_antes(uvus, home, directorio, maquina, conn)
+            informe, maquina, _ = diagnosticar_antes(uvus, home, directorio, maquina, conn,
+                                                     silos, actual)
     finally:
         try:
             conn.close()
@@ -7894,6 +8000,8 @@ def diagnosis(argv=None):
             print("(La máquina ya existe. Para revisarla como antes de crearla: --antes)")
     else:
         print("Modo: antes de virt-install (--antes)")
+    for linea in nota_directorio:
+        print(linea)
     if "dev" in VERSION:
         print("(Versión en desarrollo.)")
     print()

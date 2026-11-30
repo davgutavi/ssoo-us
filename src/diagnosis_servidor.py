@@ -140,8 +140,10 @@ def _dentro_de(ruta, base):
     return ruta == base or ruta.startswith(base + os.sep)
 
 
-def comprobar_silo(silos, uvus, home, directorio):
-    """B2, B9 y sección 0: el directorio actual tiene que ser su silo."""
+def comprobar_silo(silos, uvus, home, directorio, actual=None):
+    """B2, B9 y sección 0: el directorio revisado tiene que ser su silo.
+    actual: el directorio en que está el alumno, si es otro (diagnosis lanzado
+    fuera del silo)."""
     rs = []
     home_r = _real(home)
     dir_r = _real(directorio)
@@ -159,7 +161,9 @@ def comprobar_silo(silos, uvus, home, directorio):
                         efecto="el disco y los archivos quedarían fuera del silo.",
                         arreglo=ir_al_silo, seccion="silo"))
     elif not del_dir:
-        rs.append(error("El directorio actual (%s) no es un silo" % directorio, fallo="B2",
+        es_actual = actual is None or _real(actual) == dir_r
+        rs.append(error(("El directorio actual (%s) no es un silo" if es_actual
+                         else "El directorio %s no es un silo") % directorio, fallo="B2",
                         efecto="virt-install creará un silo automático sobre él.",
                         arreglo=ir_al_silo if dir_r != esperado
                         else "defina el silo %s sobre este directorio." % nombre_esperado,

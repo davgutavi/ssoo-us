@@ -336,5 +336,212 @@ class TestOpciones(unittest.TestCase):
         self.assertIn("avise al profesor", errores)
 
 
+    # --- Desde cualquier directorio (1.4.0) ---
+
+    def plano(self, salida):
+        """El informe parte las líneas largas: para buscar frases enteras."""
+        return " ".join(salida.split())
+
+    @necesita_yaml
+    def test_desde_el_home_con_nombre_revisa_el_silo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertEqual(codigo, 0, salida)
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~).\n"
+                      "Las órdenes de las soluciones son para ese directorio: antes, "
+                      "cd ~/imagenesMV\n", salida)
+        self.assertIn("%s es su silo alu0000-imagenesMV" % silo, self.plano(salida))
+        self.assertIn("Resultado: todo correcto.", salida)
+
+    @necesita_yaml
+    def test_desde_cualquier_sitio_sin_nombre_saca_la_maquina_del_silo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            self.preparar_alumno(home)
+            otro = os.path.join(home, "apuntes", "tema5")
+            os.makedirs(otro)
+            codigo, salida, _ = self.ejecutar_en(home, otro, self.conn_de(home))
+        self.assertEqual(codigo, 0, salida)
+        self.assertIn("máquina: alu0000-server1", salida)
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~/apuntes/tema5).", salida)
+
+    def conn_de(self, home):
+        return fl.Conexion(
+            silos=[fl.Silo("alu0000-imagenesMV", os.path.join(home, "imagenesMV"),
+                           volumenes=[fl.Volumen(cd.IMAGEN_NOBLE)])],
+            redes=[fl.Red("alu0000-red")])
+
+    @necesita_yaml
+    def test_acceso_desde_el_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.con_maquina(home)
+            _, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertIn("(--acceso)", salida)
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~).", salida)
+        # Los archivos de cloud-init, los del silo
+        self.assertIn("OK     Existe user-data", salida)
+        self.assertIn("OK     IP 192.168.7.2: de su red y fuera del DHCP", salida)
+
+    @necesita_yaml
+    def test_archivos_fuera_del_silo_se_revisan_ahi_con_el_b2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            _, conn = self.preparar_alumno(home)
+            # El alumno ha escrito user-data en su directorio personal
+            escribir(os.path.join(home, "user-data.txt"), "#cloud-config\n")
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertEqual(codigo, 1)
+        self.assertNotIn("Se revisa", salida)
+        self.assertIn("Está en su directorio personal, no en su silo", salida)
+
+    @necesita_yaml
+    def test_una_copia_de_vim_no_cuenta_como_archivo_de_cloud_init(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            _, conn = self.preparar_alumno(home)
+            escribir(os.path.join(home, ".user-data.swp"), "basura\n")
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertEqual(codigo, 0, salida)
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~).", salida)
+
+    @necesita_yaml
+    def test_con_el_silo_automatico_en_el_home_tambien_revisa_imagenesMV(self):
+        # virt-install crea un silo sobre el home de muchos alumnos (manual, 5.2)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            _, conn = self.preparar_alumno(home)
+            conn.silos.append(fl.Silo("alu0000", home))
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~).", salida)
+
+    @necesita_yaml
+    def test_un_silo_con_otro_nombre_se_encuentra_desde_el_home(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+            mio = os.path.join(home, "ImagenesMV")
+            os.rename(silo, mio)
+            conn.silos = [fl.Silo("alu0000-imagenesMV", mio,
+                                  volumenes=[fl.Volumen(cd.IMAGEN_NOBLE)])]
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertEqual(codigo, 0, salida)
+        self.assertIn("Se revisa ~/ImagenesMV (usted está en ~).", salida)
+        self.assertNotIn("no tiene silo", salida)
+
+    @necesita_yaml
+    def test_un_silo_fuera_de_imagenesMV_se_revisa_donde_esta(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+            mio = os.path.join(home, "mis-maquinas")
+            os.rename(silo, mio)
+            conn.silos = [fl.Silo("otro-nombre", mio, volumenes=[fl.Volumen(cd.IMAGEN_NOBLE)])]
+            codigo, salida, _ = self.ejecutar_en(home, mio, conn)
+            # Y desde un subdirectorio suyo, ese silo (no ~/imagenesMV)
+            sub = os.path.join(mio, "borradores")
+            os.mkdir(sub)
+            _, salida_sub, _ = self.ejecutar_en(home, sub, conn)
+        self.assertIn(codigo, (0, 1))
+        self.assertNotIn("Se revisa", salida)
+        self.assertNotIn("no tiene silo", salida)
+        self.assertIn("El silo de %s se llama otro-nombre" % mio, self.plano(salida))
+        self.assertIn("Se revisa ~/mis-maquinas (usted está en ~/mis-maquinas/borradores).",
+                      salida_sub)
+
+    @necesita_yaml
+    def test_desde_imagenesMV_sin_silo_de_libvirt_es_como_antes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+            for nombre in ("user-data", "meta-data", "network-config"):
+                os.remove(os.path.join(silo, nombre))
+            conn.silos = []
+            codigo, salida, _ = self.ejecutar_en(home, silo, conn, ["server1"])
+        self.assertEqual(codigo, 1)
+        self.assertNotIn("Se revisa", salida)
+        self.assertIn("El directorio actual (%s) no es un silo" % silo, self.plano(salida))
+
+    @necesita_yaml
+    def test_imagenesMV_sin_silo_de_libvirt_desde_el_home_no_dice_directorio_actual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+            conn.silos = []
+            _, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertIn("Se revisa ~/imagenesMV (usted está en ~).", salida)
+        self.assertIn("El directorio %s no es un silo" % silo, self.plano(salida))
+        self.assertNotIn("El directorio actual", salida)
+
+    def test_sin_silo_avisa_y_revisa_el_directorio_actual(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            conn = fl.Conexion(redes=[fl.Red("alu0000-red")])
+            codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
+        self.assertEqual(codigo, 1)
+        self.assertIn("AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual): se "
+                      "revisa el directorio actual (~).", salida)
+        self.assertIn("mkdir ~/imagenesMV", salida)
+
+    def test_con_el_directorio_actual_borrado_se_usa_el_home(self):
+        with mock.patch.object(cd.os, "getcwd", side_effect=FileNotFoundError(2, "x")):
+            self.assertEqual(cd.directorio_actual("/home/alu0000"), "/home/alu0000")
+        self.assertEqual(cd.directorio_actual("/home/alu0000"), os.getcwd())
+
+    @necesita_yaml
+    def test_si_libvirt_no_deja_listar_los_silos_acceso_sigue(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.con_maquina(home)
+            with mock.patch.object(conn, "listAllStoragePools",
+                                   side_effect=Exception("sin permiso"), create=True):
+                codigo, salida, _ = self.ejecutar_en(home, silo, conn, ["server1"])
+        self.assertIn(codigo, (0, 1))
+        self.assertIn("1. MÁQUINA Y RED", salida)
+
+    def test_directorio_a_revisar(self):
+        class S:
+            def __init__(self, nombre, ruta):
+                self.nombre, self.real = nombre, os.path.realpath(ruta)
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo = os.path.join(home, "imagenesMV")
+            otro = os.path.join(home, "otro")
+            for d in (silo, otro):
+                os.mkdir(d)
+            elegir = lambda silos, actual: cd.directorio_a_revisar(silos, "alu0000", home,
+                                                                   actual)[0]
+            # Desde el silo y desde otro silo: el mismo directorio
+            self.assertEqual(elegir([S("a", silo)], silo), silo)
+            self.assertEqual(elegir([S("b", otro)], otro), otro)
+            # Desde dentro del silo, el silo
+            dentro = os.path.join(silo, "cloudinit-alu0000-server1")
+            os.mkdir(dentro)
+            self.assertEqual(elegir([S("a", silo)], dentro), silo)
+            # ~/imagenesMV sin silo de libvirt: se revisa igual (el bloque lo dirá)
+            self.assertEqual(elegir([], home), silo)
+            # Un nombre mal escrito cuenta; una copia de vim, no
+            escribir(os.path.join(otro, "Meta_Data.yaml"), "x\n")
+            self.assertEqual(elegir([], otro), otro)
+            os.remove(os.path.join(otro, "Meta_Data.yaml"))
+            escribir(os.path.join(otro, ".meta-data.swp"), "x\n")
+            self.assertEqual(elegir([], otro), silo)
+            # Desde un subdirectorio de otro silo suyo, ese silo y no ~/imagenesMV
+            borradores = os.path.join(otro, "borradores")
+            os.mkdir(borradores)
+            self.assertEqual(elegir([S("a", silo), S("b", otro)], borradores), otro)
+            # Los silos de otros usuarios, o sobre /, no cuentan como suyos
+            os.rmdir(dentro)
+            os.rmdir(silo)
+            # Sin ~/imagenesMV ni <uvus>-imagenesMV: el único silo de su home
+            self.assertEqual(elegir([S("raro", otro), S("raiz", "/")], home), otro)
+            os.rmdir(borradores)
+            os.remove(os.path.join(otro, ".meta-data.swp"))
+            os.rmdir(otro)
+            self.assertEqual(elegir([S("raiz", "/"), S("zzz9999-imagenesMV", "/tmp")], home),
+                             home)
+
 if __name__ == "__main__":
     unittest.main()

@@ -356,10 +356,28 @@ Y otro de la 1.3.0 (David, 26-nov), por el mismo motivo que la clave:
   crea `qemu-img` (copias COW, discos extra) no lo necesitan: `qemu-img` los
   crea siempre con 0644, sea cual sea la umask.
 
+Y uno de la 1.4.0 (David, 27 y 30-nov), en `diagnosis`:
+
+- **Desde cualquier directorio** (`directorio_a_revisar`, en `diagnosis.py`).
+  `ci-diagnosis` revisa siempre el directorio actual. `ssoo-us diagnosis`
+  revisa el actual si tiene archivos de cloud-init (también con el nombre mal
+  escrito, como los reconoce `comprobar_nombres`, pero no las copias `.sw?` de
+  vim) o es un silo que no sea el home (muchos alumnos tienen en el home el
+  silo automático de virt-install): así se siguen viendo los fallos B2 de quien
+  los creó fuera del silo. Si no, revisa el silo del alumno (`silo_del_alumno`,
+  como `ssoo-us-admin`: el silo de su home que contiene el directorio actual,
+  `<uvus>-imagenesMV`, `~/imagenesMV` o el único de su home; nunca uno de otro
+  usuario ni sobre `/`) y lo dice en la cabecera, con el `cd` que hay que hacer
+  antes de copiar las soluciones (son relativas a él). Sin silo, revisa el
+  actual con un AVISO. Vale con nombre de máquina y sin él (la máquina sale del
+  `meta-data` del directorio revisado). Los silos se leen una vez; si libvirt
+  no deja listarlos, se elige sin ellos. Con el directorio actual borrado, se
+  toma el home. Tests en `test_diagnosis_salida.py`.
+
 ### Pruebas de equivalencia con `ci-diagnosis`
 
 `tools/equivalencia_diagnosis.py` carga `ci-diagnosis` (el archivo generado de
-`../ci-diagnosis`) y `ssoo-us` en el mismo proceso y ejecuta las dos en 52
+`../ci-diagnosis`) y `ssoo-us` en el mismo proceso y ejecuta las dos en 53
 situaciones (opciones, `--antes` con todo bien y con distintos fallos,
 `--acceso` encendida y apagada, la orden de `virt-install` de su registro...),
 con libvirt, ping, el puerto 22, ssh y
@@ -373,7 +391,10 @@ sitio). Tarda unos segundos; con PyYAML:
 .venv/bin/python tools/equivalencia_diagnosis.py
 ```
 
-Hoy son iguales las 52, frente a `ci-diagnosis` 1.1.0. Los fuentes de
+Hoy son iguales 50 de las 53, frente a `ci-diagnosis` 1.1.0; las otras tres
+(`--ayuda`, `-h` y «desde el home») son la diferencia deliberada de la 1.4.0
+(desde cualquier directorio): un caso con la opción `conocida` se muestra con
+«≈» y no cuenta como fallo. Los fuentes de
 `diagnosis` son de `ssoo-us`. Si cambia algo en `ci-diagnosis` mientras los
 alumnos lo usan, se trae aquí, y esta herramienta dice si las dos siguen
 diciendo lo mismo.
