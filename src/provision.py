@@ -269,7 +269,8 @@ Ver y eliminar lo que ya tienes:
                        su ficha, previa confirmación. Nunca borra un disco que use otra máquina
                        ni una imagen de la que dependan otras copias.
   --eliminar-todo      Elimina todas tus máquinas (las {usuario}-*) con sus discos y
-                       ofrece borrar los discos del silo que queden sin máquina.
+                       ofrece borrar, en otra pregunta, los discos del silo que queden
+                       sin máquina. Con --si, los borra sin preguntar.
   --version            Muestra la versión del script
   --menu               Asistente con menús para hacer todo lo anterior sin tener que
                        recordar las opciones. Es lo que se abre al ejecutar el script
