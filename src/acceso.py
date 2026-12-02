@@ -229,16 +229,22 @@ def root_en_la_consola(dominio):
     return "conocida" if claves[-1] == PASS_CONSOLA else "otra"
 
 
+def antes_dar_contrasena(root):
+    """Lo que hay que hacer antes de entrar en la consola si root no tiene
+    contraseña ("no") o no se sabe (None)."""
+    return (("En esta máquina, root no tiene contraseña: antes, " if root == "no" else
+             "Si la hizo a mano, root no tiene contraseña: antes, ")
+            + "apague la máquina, désela (procedimiento R de la FAQ del manual) y vuelva a "
+              "arrancarla.")
+
+
 def pasos_anadir_clave(dominio, clave, ip, root):
-    """(pasos, sección del manual) para añadir su clave a la máquina. Desde la
-    consola solo si root tiene contraseña; si no (las hechas a mano), lo que
-    dice el manual: apagarla e inyectarla con virt-customize."""
-    a_mano = ["Siga el procedimiento del manual: apague la máquina y añádale su clave "
-              "actual con virt-customize."]
-    if root == "no":
-        return a_mano, "faq-publickey"
+    """(pasos, sección del manual) para añadir su clave a la máquina desde la
+    consola, como el fallo P4 de la FAQ. Si root no tiene contraseña (las hechas
+    a mano), antes hay que dársela: el procedimiento R."""
     contrasena = ("la contraseña es %s" % PASS_CONSOLA if root == "conocida" else
                   "con la contraseña que le dio en user-data" if root == "otra" else
+                  "con la contraseña que le acaba de dar" if root == "no" else
                   "si la creó con ssoo-us provision o con ci-provision, la contraseña es %s"
                   % PASS_CONSOLA)
     pasos = ["Añada su clave a la máquina desde su consola:",
@@ -248,9 +254,8 @@ def pasos_anadir_clave(dominio, clave, ip, root):
              "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA),
              "3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
              "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
-    if root is None:
-        pasos += ["Si la hizo a mano, root no tiene contraseña: " + a_mano[0][0].lower()
-                  + a_mano[0][1:]]
+    if root in ("no", None):
+        pasos.insert(1, antes_dar_contrasena(root))
         return pasos, "faq-publickey"
     return pasos, None
 
@@ -285,20 +290,15 @@ def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
         if rechazada:
             efecto = ("puede que los permisos de /home/%s/.ssh en la máquina no sean los "
                       "que exige ssh." % USUARIO_VM)
-            if root in ("conocida", "otra"):
-                rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
-                                arreglo=["Desde su consola, como root:",
-                                         "$ virsh console %s" % dominio,
-                                         "$ chown -R %s: /home/%s/.ssh && chmod 700 "
-                                         "/home/%s/.ssh && chmod 600 %s"
-                                         % (USUARIO_VM, USUARIO_VM, USUARIO_VM,
-                                            CLAVES_EN_LA_MAQUINA)]))
-            else:
-                rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
-                                arreglo="vuelva a añadirle su clave con el procedimiento del "
-                                        "manual (apagarla y usar virt-customize), que deja "
-                                        "bien los permisos.",
-                                seccion="faq-publickey"))
+            pasos = ["Desde su consola, como root:",
+                     "$ virsh console %s" % dominio,
+                     "$ chown -R %s: /home/%s/.ssh && chmod 700 /home/%s/.ssh && chmod 600 %s"
+                     % (USUARIO_VM, USUARIO_VM, USUARIO_VM, CLAVES_EN_LA_MAQUINA)]
+            sin_contrasena = root in ("no", None)
+            if sin_contrasena:
+                pasos.insert(1, antes_dar_contrasena(root))
+            rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
+                            arreglo=pasos, seccion="faq-root" if sin_contrasena else None))
         return rs
     otras = [(n, c) for n, c in suyas if c.huella in huellas and n != "id_rsa.pub"]
     detalle = ["En la máquina: %s" % c.describir() for c in en_la_maquina] or \

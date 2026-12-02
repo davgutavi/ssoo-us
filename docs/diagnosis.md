@@ -72,8 +72,9 @@ ssoo-us diagnosis -h
 
 La conexión desde tu ordenador hasta el servidor: tus claves y tu agente en el
 ordenador, `virt-manager` o un bloqueo del servidor por demasiados intentos
-fallidos. Si no puedes conectarte al servidor, consulta la sección 4.5 del
-manual y la FAQ.
+fallidos. Si no puedes conectarte al servidor, consulta en la FAQ del
+manual «Problemas desde su ordenador: conexión al servidor, `virt-manager` y
+consola».
 
 `ssoo-us diagnosis` tampoco cuenta nunca como un intento fallido: para
 comprobar si puedes entrar en tu máquina usa solo tu clave, nunca una

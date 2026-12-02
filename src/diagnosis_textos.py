@@ -1,7 +1,10 @@
 # --- Secciones del manual ----------------------------------------------------
 #
-# Todas las referencias al manual están aquí: si el manual cambia la numeración,
-# se cambia solo esta tabla. Numeración del manual v4.3.2.
+# Las que salen en la línea «Manual:» de cada resultado. Las del capítulo 5
+# llevan su número, que solo está en el PDF, y su título, que está también en la
+# web. Las de la FAQ no llevan número, que ya ha cambiado una vez (4.4.0), sino
+# el título o el código del fallo (N: no he conseguido construirla a mano; P: ya
+# no puedo entrar donde antes entraba). Manual 5.0.0.
 
 SECCIONES = {
     "silo": "sección 5.2 (Silo)",
@@ -9,11 +12,15 @@ SECCIONES = {
     "preliminar": "sección 5.4.1 (Pasos preliminares)",
     "instanciar": "sección 5.4.2 (Instanciar la máquina virtual)",
     "acceso": "sección 5.4.3 (Primer acceso)",
-    "faq-warning": "FAQ B.2 (remote host identification has changed)",
-    "faq-publickey": "FAQ B.3 (Permission denied (publickey))",
-    "faq-ip": "FAQ B.4 (la IP de su máquina virtual)",
-    "faq-guestfs": "FAQ B.5 (libguestfs error)",
-    "faq-refused": "FAQ B.9 (Connection refused)",
+    "faq-warning": "FAQ, «Error al ejecutar el comando ssh: Warning: remote host "
+                   "identification has changed!»",
+    "faq-user-data": "FAQ, fallo N3 (user-data está mal)",
+    "faq-publickey": "FAQ, fallo P4 (ssh no ha podido entrar con su clave)",
+    "faq-root": "FAQ, procedimiento R (Dar contraseña a root en una máquina construida a "
+                "mano)",
+    "faq-ip": "FAQ, fallo P1 (La máquina no responde)",
+    "faq-guestfs": "FAQ, «Error al ejecutar el comando virt-customize: libguestfs error»",
+    "faq-refused": "FAQ, fallo P3 (La máquina ha arrancado en modo de emergencia)",
 }
 
 # Lo que espera el manual (la imagen, la interfaz y los DNS están en base.py:

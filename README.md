@@ -49,9 +49,9 @@ tienen:
 <a id="antes"></a>
 ## 📌 Antes de empezar
 
-Necesitas lo que se monta en el manual (secciones 5.2 y 5.3). Si te falta
-alguna de estas tres cosas, `ssoo-us provision` te ofrece crearla (te pregunta
-antes por cada una):
+Necesitas lo que se monta en el manual (secciones 5.2, «Silo», y 5.3,
+«Red virtual»). Si te falta alguna de estas tres cosas, `ssoo-us provision` te
+ofrece crearla (te pregunta antes por cada una):
 
 - tu **silo** en `$HOME/imagenesMV`;
 - tu **red virtual** `TU_USUARIO-red` (compruébalo con `virsh net-list`);
@@ -151,11 +151,15 @@ Se maneja con el teclado o con el **ratón**:
 ssoo-us provision --listar                     # tus máquinas, su estado, su IP y sus discos
 ssoo-us provision --eliminar server1           # una máquina, con sus discos y su ficha
 ssoo-us provision --eliminar server1 server2 server3 server4 gluster-base   # el clúster entero
-ssoo-us provision --eliminar-todo              # todas
+ssoo-us provision --eliminar-todo              # todas, y los discos sin máquina (lo pregunta aparte)
 ```
 
 Siempre te enseña lo que va a eliminar y te pide confirmación. Nunca borra un
 disco que use otra máquina ni las imágenes cloud.
+
+> ⚠️ `--eliminar-todo` te pregunta **aparte** por los discos del silo que no usa
+> ninguna máquina (por ejemplo, uno que hayas creado tú). Con `--si` no pregunta
+> nada: **los borra también**.
 
 <a id="entrar"></a>
 ## 🔐 Cómo entrar en las máquinas
@@ -252,10 +256,10 @@ Con la máquina encendida, mira por orden:
    demasiado abiertos, o `Permission denied (publickey)`.
 3. **Qué clave tiene la máquina**, comparada con las tuyas. Si cambiaste tu
    clave después de crear la máquina, te lo dice y te explica cómo añadirle la
-   nueva: si la creaste con `provision` o con `ci-provision.sh`, con la orden
-   exacta para hacerlo desde su consola (como `root`); si la hiciste a mano,
-   con el procedimiento del manual (FAQ B.3). Si la máquina tiene una clave
-   tuya antigua que conservas, te dice cómo entrar con ella.
+   nueva, con la orden exacta para hacerlo desde su consola como `root`. Si la
+   hiciste a mano, `root` no tiene contraseña y antes hay que dársela
+   (procedimiento R de la FAQ del manual). Si la máquina tiene una clave tuya
+   antigua que conservas, te dice cómo entrar con ella.
 
 Se lee igual que `diagnosis` (`OK`, `AVISO`, `ERROR`, con «Cómo arreglarlo» y
 la sección del manual) y

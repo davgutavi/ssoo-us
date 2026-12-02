@@ -155,8 +155,8 @@ def directorio_a_revisar(silos, uvus, home, actual):
         return actual, []
     silo = silo_del_alumno(silos, uvus, home, actual)
     if silo is None:
-        return actual, ["AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual): se "
-                        "revisa el directorio actual (%s)." % con_tilde(actual, home)]
+        return actual, ["AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual, "
+                        "«Silo»): se revisa el directorio actual (%s)." % con_tilde(actual, home)]
     if _real(silo) == real:
         return actual, []
     return silo, ["Se revisa %s (usted está en %s)." % (con_tilde(silo, home),

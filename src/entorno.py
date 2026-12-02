@@ -18,11 +18,13 @@ NOMBRE_RED_NUEVA = "%s-red"
 RED_NUEVA = "192.168.%d"
 
 PREGUNTA_CREAR_SILO = ("No tienes silo: el directorio %s,\ndonde se guardan los discos de tus "
-                       "máquinas, registrado en libvirt como '%s' (sección 5.2 del manual).\n"
+                       "máquinas, registrado en libvirt como '%s' (sección 5.2 del manual, "
+                       "«Silo»).\n"
                        "¿Lo creo ahora?")
 PREGUNTA_CREAR_RED = ("No tienes red virtual. Se creará '%s': NAT, %s.0/24, con DHCP de la .128 "
-                      "a la .254\n(como en la sección 5.3 del manual, salvo el número de red: es "
-                      "el primero libre del\nservidor, no el que sale de tu DNI).\n¿La creo ahora?")
+                      "a la .254\n(como en la sección 5.3 del manual, «Red virtual», salvo el "
+                      "número de red: es el\nprimero libre del servidor, no el que sale de tu DNI)."
+                      "\n¿La creo ahora?")
 
 
 def se_puede_ofrecer(o):
@@ -93,7 +95,7 @@ def crear_silo(o):
             lineas += ["AVISO: no se ha podido registrar el silo en libvirt (virsh pool-define-as%s)."
                        % (": " + errores.strip() if errores.strip() else ""),
                        "  Para crear máquinas basta con el directorio. Regístralo desde "
-                       "virt-manager como dice la sección 5.2 del manual."]
+                       "virt-manager como dice la sección 5.2 del manual, «Silo»."]
             return lineas
     # pool-start de un silo que ya estaba activo falla, pero no es un fallo
     codigo, _, errores = virsh("pool-start", nombre)
@@ -251,7 +253,8 @@ def crear_red(o, base):
         codigo, errores = definir_red(nombre, base)
         if codigo != 0:
             fallar(40, "No se ha podido crear la red '%s' (virsh net-define%s).\n"
-                       "Créala desde virt-manager como dice la sección 5.3 del manual."
+                       "Créala desde virt-manager como dice la sección 5.3 del manual, «Red "
+                       "virtual»."
                    % (nombre, ": " + errores.strip() if errores.strip() else ""))
         codigo, _, errores = virsh("net-start", nombre)
         if codigo == 0:

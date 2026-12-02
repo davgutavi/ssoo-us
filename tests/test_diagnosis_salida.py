@@ -49,6 +49,22 @@ class TestFormato(unittest.TestCase):
         for clave in citadas | set(cd.SECCION_DE.values()):
             self.assertIn(clave, cd.SECCIONES)
 
+    def test_la_faq_se_cita_sin_numeros(self):
+        # La 4.4.0 del manual renumeró la FAQ y las referencias quedaron mal
+        for clave, texto in cd.SECCIONES.items():
+            self.assertEqual(clave.startswith("faq-"), texto.startswith("FAQ, "), clave)
+        self.assertEqual(re.findall(r"(?:FAQ|apartado) B\.\d", leer(SCRIPT)), [])
+
+    def test_cada_herramienta_cita_su_fallo_de_publickey(self):
+        # diagnosis (hecha a mano, no ha llegado a funcionar): N3; acceso (ya entraba): P4
+        self.assertIn("fallo N3", cd.SECCIONES["faq-user-data"])
+        self.assertIn("fallo P4", cd.SECCIONES["faq-publickey"])
+        src = os.path.join(os.path.dirname(SCRIPT), "src")
+        for nombre in sorted(os.listdir(src)):
+            if nombre.startswith("diagnosis") and nombre != "diagnosis_textos.py":
+                self.assertNotIn('"faq-publickey"', leer(os.path.join(src, nombre)), nombre)
+        self.assertNotIn('"faq-user-data"', leer(os.path.join(src, "acceso.py")))
+
     def test_resumen_y_codigo(self):
         informe = cd.Informe()
         informe.bloque("Uno", [cd.ok("a"), cd.aviso("b")])
@@ -481,7 +497,7 @@ class TestOpciones(unittest.TestCase):
             conn = fl.Conexion(redes=[fl.Red("alu0000-red")])
             codigo, salida, _ = self.ejecutar_en(home, home, conn, ["server1"])
         self.assertEqual(codigo, 1)
-        self.assertIn("AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual): se "
+        self.assertIn("AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual, «Silo»): se "
                       "revisa el directorio actual (~).", salida)
         self.assertIn("mkdir ~/imagenesMV", salida)
 

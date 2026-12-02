@@ -374,6 +374,17 @@ Y uno de la 1.4.0 (David, 27 y 30-nov), en `diagnosis`:
   no deja listarlos, se elige sin ellos. Con el directorio actual borrado, se
   toma el home. Tests en `test_diagnosis_salida.py`.
 
+Y uno de la 1.4.1 (2-dic), por la auditoría del manual 5.0.0:
+
+- **Las referencias a la FAQ no llevan número**, sino el título o el código del
+  fallo (N3, P4...), que sirven en la web y en el PDF: la 4.4.0 renumeró la FAQ
+  y «FAQ B.3» acabó siendo la de las instantáneas. `diagnosis` (máquina hecha a
+  mano que no ha llegado a funcionar) manda a N3 (`faq-user-data`) y `acceso`
+  (máquina en la que ya se entraba), a P4 (`faq-publickey`). Como el manual ya no
+  inyecta la clave con `virt-customize`, `acceso` da siempre los pasos de la
+  consola; si `root` no tiene contraseña (o no se sabe), con el procedimiento R
+  antes.
+
 ### Pruebas de equivalencia con `ci-diagnosis`
 
 `tools/equivalencia_diagnosis.py` carga `ci-diagnosis` (el archivo generado de
@@ -383,7 +394,8 @@ situaciones (opciones, `--antes` con todo bien y con distintos fallos,
 con libvirt, ping, el puerto 22, ssh y
 guestfish simulados como en `test_diagnosis_salida.py`, y compara la salida,
 los errores y el código. Se normalizan el nombre (`./ci-diagnosis` es
-`./ssoo-us diagnosis`), la versión, la línea «(Versión en desarrollo.)» y los
+`./ssoo-us diagnosis`), la versión, las referencias a la FAQ
+(`REFERENCIAS_FAQ`), la línea «(Versión en desarrollo.)» y los
 saltos de línea (el nombre nuevo es más largo y los párrafos se parten en otro
 sitio). Tarda unos segundos; con PyYAML:
 
@@ -491,8 +503,8 @@ desarrollo:
 - **`virsh`, solo para preguntar al agente QEMU** (`acceso`, para leer el
   `authorized_keys` de una máquina encendida y su user-data en
   `/var/lib/cloud/instance/user-data.txt`, para saber si `root` tiene
-  contraseña: si no la tiene, como en las hechas a mano, no se le manda a la
-  consola sino a la FAQ B.3 del manual; la contraseña no se muestra nunca): `ejecutar_lectura()` lo admite
+  contraseña: si no la tiene, como en las hechas a mano, antes de la consola se
+  le manda al procedimiento R de la FAQ; la contraseña no se muestra nunca): `ejecutar_lectura()` lo admite
   únicamente con la forma `virsh -c URI qemu-agent-command DOMINIO --timeout N
   JSON` y con las órdenes de `ORDENES_AGENTE` (abrir un archivo en modo `r`,
   leerlo, cerrarlo, y las IPs). Nunca `guest-exec` ni escribir. La conexión de

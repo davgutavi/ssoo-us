@@ -258,7 +258,7 @@ def print_summary(o):
 def avisar_known_hosts(o, ips):
     """El DHCP reutiliza direcciones, así que es habitual que la IP de una
     máquina nueva ya figure en known_hosts con la clave de una máquina anterior:
-    el aviso alarmante del apartado B.2 del manual. Aquí solo se avisa y se da
+    el aviso alarmante que explica la FAQ del manual. Aquí solo se avisa y se da
     la orden: no se toca el known_hosts del usuario."""
     kh = o.home + "/.ssh/known_hosts"
     if not os.path.isfile(kh) or not shutil.which("ssh-keygen"):

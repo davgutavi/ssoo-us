@@ -25,7 +25,7 @@ $HOME/imagenesMV/
 ```
 
 Si no lo tienes, `ssoo-us provision` te ofrece crearlo antes de empezar, como en
-la sección 5.2 del manual: el directorio y, en libvirt, el silo
+la sección 5.2 del manual («Silo»): el directorio y, en libvirt, el silo
 `TU_USUARIO-imagenesMV` que apunta a él (activo y con arranque automático).
 
 ## **2. Tener una red virtual creada**
@@ -36,9 +36,9 @@ virsh net-list
 ```
 
 Si no tienes ninguna, `ssoo-us provision` te ofrece crearla antes de empezar,
-como en la sección 5.3 del manual (NAT, `192.168.XXX.0/24`, con DHCP de la
-`.128` a la `.254`, sin IPv6) salvo en una cosa: `XXX` no sale de tu DNI, sino
-que es la primera red libre del servidor. La pregunta te dice cuál será.
+como en la sección 5.3 del manual, «Red virtual» (NAT, `192.168.XXX.0/24`, con
+DHCP de la `.128` a la `.254`, sin IPv6) salvo en una cosa: `XXX` no sale de tu
+DNI, sino que es la primera red libre del servidor. La pregunta te dice cuál será.
 
 Si tu red se llama de otra forma, `ssoo-us provision` la encontrará igualmente
 siempre que empiece por tu nombre de usuario. Si tienes varias, o se llama de
@@ -128,7 +128,7 @@ De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 | `--si` | Da por contestadas que sí las confirmaciones de `--limpiar`, `--eliminar` y `--eliminar-todo`. Solo hace falta si lo lanzas sin terminal (desde otro script): entonces, sin `--si`, no elimina nada. También crea sin preguntar el silo, la clave SSH y la red virtual si te faltan |
 | `--listar` | Muestra tus máquinas (estado, IP, discos) y los discos del silo que no usa ninguna |
 | `--eliminar MAQUINA...` | Elimina esas máquinas con sus discos, sus ficheros cloud-init y su ficha, previa confirmación |
-| `--eliminar-todo` | Elimina todas tus máquinas con sus discos y ofrece borrar los discos que queden sin máquina |
+| `--eliminar-todo` | Elimina todas tus máquinas con sus discos y ofrece borrar, en otra pregunta, los discos que queden sin máquina (con `--si` los borra sin preguntar) |
 | `--menu` | Asistente con menús. Es lo que se abre al ejecutar `ssoo-us provision` sin argumentos |
 | `-h` | Ayuda |
 
@@ -160,8 +160,13 @@ Se maneja con el teclado o con el **ratón**:
 
 Cada paso tiene los botones **«Atrás»** y **«Siguiente»**. «Atrás» vuelve al
 paso anterior sin perder lo que ya habías escrito y, desde el primero, al menú
-principal. Mientras se crea una máquina, `Ctrl+C` la interrumpe y deshace lo
-creado.
+principal.
+
+Mientras se crea una máquina, `Ctrl+C` la interrumpe y deshace lo creado. Cuando
+ya está creada y solo queda esperar a que se configure, `Ctrl+C` deja de esperar,
+pero **la máquina se conserva** (y te dice qué hacer con ella antes de tomar
+instantáneas). La imagen base de GlusterFS es la excepción: también se deshace
+durante la espera.
 
 ### ⏳ Qué pasa al ejecutarlo
 
@@ -240,8 +245,8 @@ ssoo-us provision --eliminar-todo
 ```
 
 Elimina todas tus máquinas con sus discos y, en una segunda pregunta, los discos del
-silo que queden sin máquina. Las imágenes cloud (`noble-server-cloudimg-amd64.img` y
-`debian12.qcow2`) no se tocan nunca. Con `--dry-run`, las tres opciones solo enseñan
+silo que queden sin máquina (con `--si` **los borra también, sin preguntar**). Las
+imágenes cloud (`noble-server-cloudimg-amd64.img` y `debian12.qcow2`) no se tocan nunca. Con `--dry-run`, las tres opciones solo enseñan
 lo que harían.
 
 ---
@@ -436,11 +441,13 @@ virt-viewer --connect qemu+ssh://usuario@soserver.lsi.us.es/system usuario-serve
 > terminar y te da el comando `ssh-keygen -R` para resolverlo.
 
 > 💡 De `virsh console` se sale con `Ctrl+]`. En un teclado de Mac esa tecla es
-> `⌥ Option + Shift + 9`, lo que resulta incómodo; puedes cambiar el carácter de
-> escape al entrar, y salir entonces con `Ctrl+X`:
+> `⌥ Option + Shift + 9` y la combinación no funciona: cambia el carácter de
+> escape al entrar, y sal entonces con `Ctrl+G`:
 > ```bash
-> virsh -e '^X' console usuario-server1
+> virsh -e '^G' console usuario-server1
 > ```
+> No uses `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
+> consola en lugar del editor.
 
 ---
 

@@ -315,7 +315,7 @@ fase_b() {
         en_vm_es "$ip" "sudo sin contraseña"             "root"          sudo id -un
     fi
 
-    # Instantánea en caliente: es el caso del apartado B.6 del manual
+    # Instantánea en caliente: es el fallo S1 de la FAQ del manual
     comprueba "instantánea en caliente creada"  virsh snapshot-create-as "${USUARIO}-pruebas1" --atomic --name prueba-b6
     comprueba "instantánea revertida sin error" virsh snapshot-revert "${USUARIO}-pruebas1" prueba-b6
     virsh snapshot-delete "${USUARIO}-pruebas1" prueba-b6 >/dev/null 2>&1

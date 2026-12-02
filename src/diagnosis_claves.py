@@ -168,7 +168,7 @@ def comprobar_claves(home):
                      "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a "
                      "crear las máquinas que ya tenga: las anteriores solo aceptan la "
                      "clave que se perdió."],
-            seccion="faq-publickey"))
+            seccion="faq-user-data"))
         return rs, publica
 
     if st.st_mode & 0o077:
@@ -225,7 +225,7 @@ def comprobar_claves(home):
                 arreglo="si id_rsa es la buena, vuelva a obtener la pública con "
                         "«ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub» y "
                         "póngala en user-data.",
-                seccion="faq-publickey"))
+                seccion="faq-user-data"))
 
     if cifrada is False:
         rs.append(ok("La clave privada no tiene contraseña: no necesita el agente"))

@@ -169,14 +169,14 @@ class TestRed(Acceso):
         with mock.patch.object(cd, "ip_por_agente", return_value=None):
             texto = self.textos(self.revisar([self.encendida(lease=None)], agente=agente))
         self.assertIn("No se encuentra la IP de la máquina", texto)
-        self.assertIn("Manual: FAQ B.4", texto)
+        self.assertIn("Manual: FAQ, fallo P1", texto)
         self.assertIn("La máquina no tiene ninguna de sus claves", texto)
 
     def test_puerto_rechazado(self):
         texto = self.textos(self.revisar([self.encendida()], puerto="rechazado"))
         self.assertIn("La máquina rechaza la conexión al puerto 22", texto)
         self.assertIn("modo de emergencia", texto)
-        self.assertIn("Manual: FAQ B.9 (Connection refused)", texto)
+        self.assertIn("Manual: FAQ, fallo P3", texto)
         self.assertEqual(self.ssh, [])                   # no se prueba ssh
 
     def test_puerto_sin_respuesta(self):
@@ -210,7 +210,7 @@ class TestSsh(Acceso):
         self.assertIn('ssh-keygen -f "%s" -R "192.168.7.140"'
                       % os.path.join(self.home, ".ssh", "known_hosts"), texto)
         self.assertIn("Quitando esa línea de known_hosts, podrá entrar", texto)
-        self.assertIn("Manual: FAQ B.2", texto)
+        self.assertIn("Manual: FAQ, «Error al ejecutar el comando ssh: Warning: remote host", texto)
         self.assertNotIn("LA CLAVE DE LA MÁQUINA", texto)       # no hace falta mirarla
 
     def test_permisos_de_la_clave_privada(self):
@@ -245,7 +245,7 @@ class TestClave(Acceso):
         self.assertIn("si la creó con ssoo-us provision o con ci-provision, la contraseña es "
                       "s1st3mas", texto)
         self.assertIn("Si la hizo a mano, root no tiene contraseña", texto)
-        self.assertIn("Manual: FAQ B.3", texto)
+        self.assertIn("Manual: FAQ, fallo P4", texto)
         self.assertEqual(self.agente.ordenes,
                          ["guest-file-open"] + ["guest-file-read"] * (
                              len(Claves.publica("portatil")) // 10 + 1) + ["guest-file-close"]
@@ -262,21 +262,23 @@ class TestClave(Acceso):
         self.assertIn("inicie sesión como root (la contraseña es s1st3mas)", texto)
         self.assertIn("virsh console %s" % DOMINIO, texto)
         self.assertNotIn("a mano", texto)
-        self.assertNotIn("Manual: FAQ B.3", texto.split("LA CLAVE DE LA MÁQUINA")[1])
+        self.assertNotIn("Manual: FAQ", texto.split("LA CLAVE DE LA MÁQUINA")[1])
 
     @necesita_yaml
     def test_clave_cambiada_creada_a_mano(self):
-        # root sin contraseña: no puede usar la consola; lo que dice el manual
+        # root sin contraseña: antes de la consola, el procedimiento R del manual
         for user_data in (USER_DATA_A_MANO,
                           USER_DATA_PROVISION.replace("name: root", "name: administrador")):
             texto = self.textos(self.revisar([self.encendida()],
                                              agente=self.agente_con(user_data)))
             bloque = texto.split("LA CLAVE DE LA MÁQUINA")[1]
             self.assertIn("La máquina no tiene ninguna de sus claves [B5]", bloque)
-            self.assertIn("apague la máquina y añádale su clave actual con virt-customize",
-                          bloque)
-            self.assertIn("Manual: FAQ B.3 (Permission denied (publickey))", bloque)
-            self.assertNotIn("virsh console", bloque)
+            self.assertIn("En esta máquina, root no tiene contraseña: antes, apague la "
+                          "máquina, désela (procedimiento R de la FAQ del manual)", bloque)
+            self.assertLess(bloque.index("procedimiento R"), bloque.index("virsh console"))
+            self.assertIn("con la contraseña que le acaba de dar", bloque)
+            self.assertIn("Manual: FAQ, fallo P4", bloque)
+            self.assertIn(">> /home/administrador/.ssh/authorized_keys", bloque)
             self.assertNotIn("s1st3mas", bloque)
 
     @necesita_yaml
@@ -310,8 +312,10 @@ class TestClave(Acceso):
         texto = self.textos(self.revisar([self.encendida()], agente=agente))
         self.assertIn("La máquina tiene su clave de ~/.ssh/id_rsa.pub", texto)
         self.assertIn("La máquina tiene su clave, pero ssh la rechaza", texto)
-        self.assertIn("virt-customize", texto)            # no se sabe si root entra
-        self.assertIn("Manual: FAQ B.3", texto)
+        # No se sabe si root tiene contraseña: antes, el procedimiento R
+        self.assertIn("Si la hizo a mano, root no tiene contraseña: antes, apague", texto)
+        self.assertIn("chown -R administrador: /home/administrador/.ssh", texto)
+        self.assertIn("Manual: FAQ, procedimiento R", texto)
 
     @necesita_yaml
     def test_tiene_su_clave_pero_ssh_la_rechaza_con_root(self):

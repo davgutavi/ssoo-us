@@ -86,7 +86,7 @@ def on_reboot_vivo(vm):
 # configuración de cloud-init y la deja enganchada como CD-ROM. libvirt borra
 # ese fichero más adelante, pero la referencia permanece en la definición de la
 # máquina. Si se toma una instantánea mientras la referencia sigue ahí, al
-# revertirla falla con "Cannot access storage file" (apartado B.6 del manual).
+# revertirla falla con "Cannot access storage file" (fallo S1 de la FAQ).
 # Expulsando el medio en cuanto la máquina está configurada, las instantáneas
 # que tome después el alumno ya no pueden heredar el problema.
 

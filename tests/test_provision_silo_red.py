@@ -114,7 +114,7 @@ class TestSilo(Base):
         o, lv = self.opciones(), LibvirtFalso()
         salida, errores = self.llamar(su.ofrecer_crear_silo, o, lv)
         self.assertIn("No tienes silo: el directorio %s" % o.silo, errores)
-        self.assertIn("'alu0000-imagenesMV' (sección 5.2 del manual)", errores)
+        self.assertIn("'alu0000-imagenesMV' (sección 5.2 del manual, «Silo»)", errores)
         self.assertTrue(os.path.isdir(o.silo))
         self.assertEqual(lv.ordenes, [("pool-list", "--all", "--name"),
                                       ("pool-info", "alu0000-imagenesMV"),

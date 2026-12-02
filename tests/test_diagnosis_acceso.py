@@ -131,7 +131,7 @@ class TestSsh(unittest.TestCase):
         self.assertTrue(entra)
 
     def test_clave_del_host_cambiada(self):
-        # D4: el mensaje de la FAQ B.2 (grabado en b2-21.txt)
+        # D4: el mensaje de la FAQ (grabado en b2-21.txt)
         aviso = ("@@@\n@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @\n"
                  "Host key verification failed.\n")
         rs, entra, ordenes = self.revisar(True, [(255, "", aviso), (0, "", "")])

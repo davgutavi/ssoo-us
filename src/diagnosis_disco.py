@@ -242,9 +242,10 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                     efecto="«Permission denied (publickey)».",
                     arreglo=pasos_rehacer(
                         "Si regeneró la clave después de crear la máquina, esta solo "
-                        "acepta la anterior (FAQ B.3). Ponga en user-data la de ahora "
+                        "acepta la anterior (si prefiere conservarla, el fallo P4 de la FAQ "
+                        "explica cómo añadirle la nueva). Ponga en user-data la de ahora "
                         "(cat ~/.ssh/id_rsa.pub)."),
-                    seccion="faq-publickey"))
+                    seccion="faq-user-data"))
 
     # La red que quedó en la máquina
     netplan = archivos.get("/etc/netplan/50-cloud-init.yaml")

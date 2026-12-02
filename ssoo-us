@@ -42,7 +42,7 @@ except ImportError:  # diagnosis: sin PyYAML se omiten las comprobaciones de est
 # Cada instalación en los servidores lleva su versión (tools/instalar.sh no
 # instala un ssoo-us distinto con la misma): se sube con cada una. X.Y.Z:
 # Z para correcciones, Y para novedades, X si cambia la forma de usarlo.
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 PROGRAMA = "ssoo-us"
 
 
@@ -1106,7 +1106,7 @@ def on_reboot_vivo(vm):
 # configuración de cloud-init y la deja enganchada como CD-ROM. libvirt borra
 # ese fichero más adelante, pero la referencia permanece en la definición de la
 # máquina. Si se toma una instantánea mientras la referencia sigue ahí, al
-# revertirla falla con "Cannot access storage file" (apartado B.6 del manual).
+# revertirla falla con "Cannot access storage file" (fallo S1 de la FAQ).
 # Expulsando el medio en cuanto la máquina está configurada, las instantáneas
 # que tome después el alumno ya no pueden heredar el problema.
 
@@ -1380,11 +1380,13 @@ NOMBRE_RED_NUEVA = "%s-red"
 RED_NUEVA = "192.168.%d"
 
 PREGUNTA_CREAR_SILO = ("No tienes silo: el directorio %s,\ndonde se guardan los discos de tus "
-                       "máquinas, registrado en libvirt como '%s' (sección 5.2 del manual).\n"
+                       "máquinas, registrado en libvirt como '%s' (sección 5.2 del manual, "
+                       "«Silo»).\n"
                        "¿Lo creo ahora?")
 PREGUNTA_CREAR_RED = ("No tienes red virtual. Se creará '%s': NAT, %s.0/24, con DHCP de la .128 "
-                      "a la .254\n(como en la sección 5.3 del manual, salvo el número de red: es "
-                      "el primero libre del\nservidor, no el que sale de tu DNI).\n¿La creo ahora?")
+                      "a la .254\n(como en la sección 5.3 del manual, «Red virtual», salvo el "
+                      "número de red: es el\nprimero libre del servidor, no el que sale de tu DNI)."
+                      "\n¿La creo ahora?")
 
 
 def se_puede_ofrecer(o):
@@ -1455,7 +1457,7 @@ def crear_silo(o):
             lineas += ["AVISO: no se ha podido registrar el silo en libvirt (virsh pool-define-as%s)."
                        % (": " + errores.strip() if errores.strip() else ""),
                        "  Para crear máquinas basta con el directorio. Regístralo desde "
-                       "virt-manager como dice la sección 5.2 del manual."]
+                       "virt-manager como dice la sección 5.2 del manual, «Silo»."]
             return lineas
     # pool-start de un silo que ya estaba activo falla, pero no es un fallo
     codigo, _, errores = virsh("pool-start", nombre)
@@ -1613,7 +1615,8 @@ def crear_red(o, base):
         codigo, errores = definir_red(nombre, base)
         if codigo != 0:
             fallar(40, "No se ha podido crear la red '%s' (virsh net-define%s).\n"
-                       "Créala desde virt-manager como dice la sección 5.3 del manual."
+                       "Créala desde virt-manager como dice la sección 5.3 del manual, «Red "
+                       "virtual»."
                    % (nombre, ": " + errores.strip() if errores.strip() else ""))
         codigo, _, errores = virsh("net-start", nombre)
         if codigo == 0:
@@ -2195,7 +2198,7 @@ def print_summary(o):
 def avisar_known_hosts(o, ips):
     """El DHCP reutiliza direcciones, así que es habitual que la IP de una
     máquina nueva ya figure en known_hosts con la clave de una máquina anterior:
-    el aviso alarmante del apartado B.2 del manual. Aquí solo se avisa y se da
+    el aviso alarmante que explica la FAQ del manual. Aquí solo se avisa y se da
     la orden: no se toca el known_hosts del usuario."""
     kh = o.home + "/.ssh/known_hosts"
     if not os.path.isfile(kh) or not shutil.which("ssh-keygen"):
@@ -4937,8 +4940,11 @@ def ejecutar_lectura(argv, timeout=30, entrada=None):
 
 # --- Secciones del manual ----------------------------------------------------
 #
-# Todas las referencias al manual están aquí: si el manual cambia la numeración,
-# se cambia solo esta tabla. Numeración del manual v4.3.2.
+# Las que salen en la línea «Manual:» de cada resultado. Las del capítulo 5
+# llevan su número, que solo está en el PDF, y su título, que está también en la
+# web. Las de la FAQ no llevan número, que ya ha cambiado una vez (4.4.0), sino
+# el título o el código del fallo (N: no he conseguido construirla a mano; P: ya
+# no puedo entrar donde antes entraba). Manual 5.0.0.
 
 SECCIONES = {
     "silo": "sección 5.2 (Silo)",
@@ -4946,11 +4952,15 @@ SECCIONES = {
     "preliminar": "sección 5.4.1 (Pasos preliminares)",
     "instanciar": "sección 5.4.2 (Instanciar la máquina virtual)",
     "acceso": "sección 5.4.3 (Primer acceso)",
-    "faq-warning": "FAQ B.2 (remote host identification has changed)",
-    "faq-publickey": "FAQ B.3 (Permission denied (publickey))",
-    "faq-ip": "FAQ B.4 (la IP de su máquina virtual)",
-    "faq-guestfs": "FAQ B.5 (libguestfs error)",
-    "faq-refused": "FAQ B.9 (Connection refused)",
+    "faq-warning": "FAQ, «Error al ejecutar el comando ssh: Warning: remote host "
+                   "identification has changed!»",
+    "faq-user-data": "FAQ, fallo N3 (user-data está mal)",
+    "faq-publickey": "FAQ, fallo P4 (ssh no ha podido entrar con su clave)",
+    "faq-root": "FAQ, procedimiento R (Dar contraseña a root en una máquina construida a "
+                "mano)",
+    "faq-ip": "FAQ, fallo P1 (La máquina no responde)",
+    "faq-guestfs": "FAQ, «Error al ejecutar el comando virt-customize: libguestfs error»",
+    "faq-refused": "FAQ, fallo P3 (La máquina ha arrancado en modo de emergencia)",
 }
 
 # Lo que espera el manual (la imagen, la interfaz y los DNS están en base.py:
@@ -5212,7 +5222,7 @@ def comprobar_claves(home):
                      "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a "
                      "crear las máquinas que ya tenga: las anteriores solo aceptan la "
                      "clave que se perdió."],
-            seccion="faq-publickey"))
+            seccion="faq-user-data"))
         return rs, publica
 
     if st.st_mode & 0o077:
@@ -5269,7 +5279,7 @@ def comprobar_claves(home):
                 arreglo="si id_rsa es la buena, vuelva a obtener la pública con "
                         "«ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub» y "
                         "póngala en user-data.",
-                seccion="faq-publickey"))
+                seccion="faq-user-data"))
 
     if cifrada is False:
         rs.append(ok("La clave privada no tiene contraseña: no necesita el agente"))
@@ -6979,7 +6989,7 @@ def comprobar_ssh(ip, home, cifrada, en_agente, esperado=None):
                          "$ virsh shutdown %s" % nombre_de_maquina(),
                          "$ virsh domstate %s" % nombre_de_maquina(),
                          "(tiene que decir «shut off»)"],
-                seccion="faq-publickey"))
+                seccion="faq-user-data"))
     else:
         ultima = [l for l in err.strip().splitlines() if l.strip()][-1:] or ["(sin mensaje)"]
         rs.append(error("ssh no ha podido entrar", detalle=["ssh dice: %s" % ultima[0]],
@@ -7513,9 +7523,10 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                     efecto="«Permission denied (publickey)».",
                     arreglo=pasos_rehacer(
                         "Si regeneró la clave después de crear la máquina, esta solo "
-                        "acepta la anterior (FAQ B.3). Ponga en user-data la de ahora "
+                        "acepta la anterior (si prefiere conservarla, el fallo P4 de la FAQ "
+                        "explica cómo añadirle la nueva). Ponga en user-data la de ahora "
                         "(cat ~/.ssh/id_rsa.pub)."),
-                    seccion="faq-publickey"))
+                    seccion="faq-user-data"))
 
     # La red que quedó en la máquina
     netplan = archivos.get("/etc/netplan/50-cloud-init.yaml")
@@ -7698,8 +7709,8 @@ def directorio_a_revisar(silos, uvus, home, actual):
         return actual, []
     silo = silo_del_alumno(silos, uvus, home, actual)
     if silo is None:
-        return actual, ["AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual): se "
-                        "revisa el directorio actual (%s)." % con_tilde(actual, home)]
+        return actual, ["AVISO: no tiene silo (~/imagenesMV, sección 5.2 del manual, "
+                        "«Silo»): se revisa el directorio actual (%s)." % con_tilde(actual, home)]
     if _real(silo) == real:
         return actual, []
     return silo, ["Se revisa %s (usted está en %s)." % (con_tilde(silo, home),
@@ -8241,16 +8252,22 @@ def root_en_la_consola(dominio):
     return "conocida" if claves[-1] == PASS_CONSOLA else "otra"
 
 
+def antes_dar_contrasena(root):
+    """Lo que hay que hacer antes de entrar en la consola si root no tiene
+    contraseña ("no") o no se sabe (None)."""
+    return (("En esta máquina, root no tiene contraseña: antes, " if root == "no" else
+             "Si la hizo a mano, root no tiene contraseña: antes, ")
+            + "apague la máquina, désela (procedimiento R de la FAQ del manual) y vuelva a "
+              "arrancarla.")
+
+
 def pasos_anadir_clave(dominio, clave, ip, root):
-    """(pasos, sección del manual) para añadir su clave a la máquina. Desde la
-    consola solo si root tiene contraseña; si no (las hechas a mano), lo que
-    dice el manual: apagarla e inyectarla con virt-customize."""
-    a_mano = ["Siga el procedimiento del manual: apague la máquina y añádale su clave "
-              "actual con virt-customize."]
-    if root == "no":
-        return a_mano, "faq-publickey"
+    """(pasos, sección del manual) para añadir su clave a la máquina desde la
+    consola, como el fallo P4 de la FAQ. Si root no tiene contraseña (las hechas
+    a mano), antes hay que dársela: el procedimiento R."""
     contrasena = ("la contraseña es %s" % PASS_CONSOLA if root == "conocida" else
                   "con la contraseña que le dio en user-data" if root == "otra" else
+                  "con la contraseña que le acaba de dar" if root == "no" else
                   "si la creó con ssoo-us provision o con ci-provision, la contraseña es %s"
                   % PASS_CONSOLA)
     pasos = ["Añada su clave a la máquina desde su consola:",
@@ -8260,9 +8277,8 @@ def pasos_anadir_clave(dominio, clave, ip, root):
              "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA),
              "3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
              "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
-    if root is None:
-        pasos += ["Si la hizo a mano, root no tiene contraseña: " + a_mano[0][0].lower()
-                  + a_mano[0][1:]]
+    if root in ("no", None):
+        pasos.insert(1, antes_dar_contrasena(root))
         return pasos, "faq-publickey"
     return pasos, None
 
@@ -8297,20 +8313,15 @@ def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
         if rechazada:
             efecto = ("puede que los permisos de /home/%s/.ssh en la máquina no sean los "
                       "que exige ssh." % USUARIO_VM)
-            if root in ("conocida", "otra"):
-                rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
-                                arreglo=["Desde su consola, como root:",
-                                         "$ virsh console %s" % dominio,
-                                         "$ chown -R %s: /home/%s/.ssh && chmod 700 "
-                                         "/home/%s/.ssh && chmod 600 %s"
-                                         % (USUARIO_VM, USUARIO_VM, USUARIO_VM,
-                                            CLAVES_EN_LA_MAQUINA)]))
-            else:
-                rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
-                                arreglo="vuelva a añadirle su clave con el procedimiento del "
-                                        "manual (apagarla y usar virt-customize), que deja "
-                                        "bien los permisos.",
-                                seccion="faq-publickey"))
+            pasos = ["Desde su consola, como root:",
+                     "$ virsh console %s" % dominio,
+                     "$ chown -R %s: /home/%s/.ssh && chmod 700 /home/%s/.ssh && chmod 600 %s"
+                     % (USUARIO_VM, USUARIO_VM, USUARIO_VM, CLAVES_EN_LA_MAQUINA)]
+            sin_contrasena = root in ("no", None)
+            if sin_contrasena:
+                pasos.insert(1, antes_dar_contrasena(root))
+            rs.append(aviso("La máquina tiene su clave, pero ssh la rechaza", efecto=efecto,
+                            arreglo=pasos, seccion="faq-root" if sin_contrasena else None))
         return rs
     otras = [(n, c) for n, c in suyas if c.huella in huellas and n != "id_rsa.pub"]
     detalle = ["En la máquina: %s" % c.describir() for c in en_la_maquina] or \

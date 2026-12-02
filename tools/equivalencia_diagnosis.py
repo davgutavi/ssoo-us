@@ -13,7 +13,7 @@ Las dos se cargan en este proceso y se ejecutan con libvirt, ping, el puerto
 22, ssh y guestfish simulados (falso_libvirt.py y los mismos parches que
 tests/test_diagnosis_salida.py), sobre la cuenta de un alumno de prueba en un
 directorio temporal. Antes de comparar se normaliza lo que cambia a propósito:
-el nombre («./ci-diagnosis» es «ssoo-us diagnosis»), la versión, la línea
+el nombre («./ci-diagnosis» es «ssoo-us diagnosis»), la versión, las referencias a la FAQ, la línea
 «(Versión en desarrollo.)» y los saltos de línea (el nombre nuevo es más largo
 y los párrafos se parten en otro sitio). Con -v se muestra cada caso.
 
@@ -146,6 +146,14 @@ DISCO_MALO = ({}, None, None)
 
 # La diferencia deliberada de la 1.4.0 (ver DESARROLLO.md)
 DESDE_CUALQUIER_DIRECTORIO = "1.4.0: diagnosis desde cualquier directorio"
+
+# Y la de la 1.4.1: las referencias a la FAQ, sin números (la de ci-diagnosis y
+# la clave de SECCIONES de ssoo-us)
+REFERENCIAS_FAQ = {
+    "FAQ B.2 (remote host identification has changed)": "faq-warning",
+    "FAQ B.3 (Permission denied (publickey))": "faq-user-data",
+    "FAQ B.5 (libguestfs error)": "faq-guestfs",
+}
 
 
 def archivos_en_el_home(home, silo):
@@ -289,6 +297,8 @@ def normalizar(texto, home):
     # «ssoo-us diagnosis» (se instala en el servidor)
     texto = texto.replace("./ci-diagnosis", "ssoo-us diagnosis")
     texto = re.sub(r"^ci-diagnosis: ", "ssoo-us diagnosis: ", texto, flags=re.M)
+    for antigua, clave in REFERENCIAS_FAQ.items():
+        texto = texto.replace("Manual: " + antigua, "Manual: " + su.SECCIONES[clave])
     # La ayuda se pide con -h, como en provision (ci-diagnosis anunciaba --ayuda)
     texto = texto.replace("ssoo-us diagnosis --ayuda", "ssoo-us diagnosis -h")
     texto = texto.replace("  --ayuda     muestra esta ayuda.", "  -h          muestra esta ayuda (también --ayuda).")

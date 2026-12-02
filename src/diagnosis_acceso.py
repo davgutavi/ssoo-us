@@ -295,7 +295,7 @@ def comprobar_ssh(ip, home, cifrada, en_agente, esperado=None):
                          "$ virsh shutdown %s" % nombre_de_maquina(),
                          "$ virsh domstate %s" % nombre_de_maquina(),
                          "(tiene que decir «shut off»)"],
-                seccion="faq-publickey"))
+                seccion="faq-user-data"))
     else:
         ultima = [l for l in err.strip().splitlines() if l.strip()][-1:] or ["(sin mensaje)"]
         rs.append(error("ssh no ha podido entrar", detalle=["ssh dice: %s" % ultima[0]],
