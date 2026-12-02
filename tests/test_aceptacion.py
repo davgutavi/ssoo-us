@@ -30,7 +30,7 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us asistente: ") for n in self.del_asistente))
 
     def test_los_de_silo_y_red(self):
-        self.assertEqual(len(self.de_silo_red), 7)
+        self.assertEqual(len(self.de_silo_red), 8)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_silo_red))
 
     def test_cada_test_en_una_fase(self):

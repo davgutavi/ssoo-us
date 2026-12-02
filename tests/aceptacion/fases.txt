@@ -189,3 +189,4 @@
 5	ssoo-us --listar sin silo: error 30, también con --si
 2	ssoo-us sin red, si ninguna arranca: prueba cinco, se deshace y error 40
 3	ssoo-us sin silo, si libvirt no deja registrarlo: avisa y sigue con el directorio
+3	ssoo-us sin red y con una IP fija de otra: crea la red, error 41 con las IP libres; con una de ellas, la máquina

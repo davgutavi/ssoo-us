@@ -208,7 +208,7 @@ test de `ci-provision.bats` está en una fase y solo en una: si se reimportan
 tests nuevos, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats` y los 7 de `silo-red.bats`. Para comprobar el propio arnés se puede lanzar contra
+`asistente.bats` y los 8 de `silo-red.bats`. Para comprobar el propio arnés se puede lanzar contra
 `ci-provision.sh` con un envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 menos los seis que dependen de las sustituciones de `$ORDEN` y de `--version`.
@@ -271,8 +271,9 @@ corrigieron allí (el resumen de `--gluster-cluster --base`, en la 3.0.2; Ctrl+C
 y la lista del asistente, en la 3.0.3; la imagen por defecto de «máquina básica»
 y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
-con el motivo: se muestra con «≈» y no cuenta como fallo. La única diferencia es
-el asistente:
+con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
+La ficha y la lectura de más de la lista de redes se quitan antes de comparar
+(`sin_lo_propio`), solo con esas líneas exactas. Las diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
   David el 10-nov): botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior

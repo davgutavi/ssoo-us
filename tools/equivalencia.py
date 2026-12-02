@@ -550,6 +550,34 @@ def normalizar(texto, orden):
     return re.sub(r" tras [0-9]+s", " tras Ns", texto)
 
 
+# Lo que ssoo-us añade a propósito: la ficha de la máquina (1.2.0) y, al buscar si
+# hay que ofrecer crear la red (1.3.0, con --si), otra lectura de la lista de
+# redes. Solo se quitan estas líneas exactas; cualquier otra diferencia sigue
+# saliendo.
+LINEAS_DE_LA_FICHA = re.compile(
+    r"^(El resumen final se guardaría en \S+-ficha\.txt \(sin ella: --no-ficha\)\."
+    r"|Estos datos quedan guardados en \S+-ficha\.txt"
+    r"|Estos datos quedan guardados en una ficha por nodo, en \S+:"
+    r"|Para verlos otra vez:  cat \S+-ficha\.txt"
+    r"|  \S+-ficha\.txt(  \S+-ficha\.txt)+"
+    r"|  ficha    \S+-ficha\.txt"
+    r"|  ✔ ficha \S+-ficha\.txt eliminada)\n", flags=re.M)
+LISTA_DE_REDES = "virsh net-list --all --name\n"
+REGISTRO = "(registro de los mocks)"
+
+
+def sin_lo_propio(b, ea, eb):
+    """(b, eb) de ssoo-us sin lo que añade a propósito."""
+    b = (b[0], LINEAS_DE_LA_FICHA.sub("", b[1]), b[2])
+    eb = {k: v for k, v in eb.items()
+          if not (k.endswith("-ficha.txt") and v.startswith("0o600 Ficha de"))}
+    if REGISTRO in ea and REGISTRO in eb and \
+            eb[REGISTRO].count(LISTA_DE_REDES) == ea[REGISTRO].count(LISTA_DE_REDES) + 1:
+        # La de más va justo antes de la otra (en la preparación puede haber más)
+        eb[REGISTRO] = eb[REGISTRO].replace(LISTA_DE_REDES * 2, LISTA_DE_REDES, 1)
+    return b, eb
+
+
 def main():
     argv = sys.argv[1:]
     fase, detalle = 99, False
@@ -579,6 +607,7 @@ def main():
             b = (b[0], normalizar(b[1], orden_b), normalizar(b[2], orden_b))
             ea = {k: normalizar(v, script) for k, v in ea.items()}
             eb = {k: normalizar(v, orden_b) for k, v in eb.items()}
+            b, eb = sin_lo_propio(b, ea, eb)
             if a[0] in (98, 99):
                 print("? %r: la preparación ha fallado (%d)\n%s" % (args, a[0], a[2]))
                 distintos += 1

@@ -88,3 +88,17 @@ setup() {
     assert_output --partial "AVISO: no se ha podido registrar el silo en libvirt"
     [ -e "$SILO/server1.qcow2" ]
 }
+
+@test "ssoo-us sin red y con una IP fija de otra: crea la red, error 41 con las IP libres; con una de ellas, la máquina" {
+    quitar_red "${USUARIO}-red"
+    run bash "$SCRIPT" --si --no-wait --extra-disks server1 192.168.202.2 </dev/null
+    assert_failure 41
+    assert_output --partial "✔ Red virtual creada: ${USUARIO}-red (192.168.1.0/24"
+    assert_output --partial "La IP '192.168.202.2' no pertenece a la red '${USUARIO}-red'"
+    assert_output --partial "192.168.1.2 - 192.168.1.127"
+    [ ! -e "$SILO/server1.qcow2" ]
+    # La red se queda: basta con repetir la orden con una IP de las que dice
+    run bash "$SCRIPT" --si --no-wait --extra-disks server1 192.168.1.2 </dev/null
+    assert_success
+    dominio_existe "${USUARIO}-server1"
+}
