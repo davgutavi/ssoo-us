@@ -383,7 +383,8 @@ Y uno de la 1.4.1 (2-dic), por la auditoría del manual 5.0.0:
   (máquina en la que ya se entraba), a P4 (`faq-publickey`). Como el manual ya no
   inyecta la clave con `virt-customize`, `acceso` da siempre los pasos de la
   consola; si `root` no tiene contraseña (o no se sabe), con el procedimiento R
-  antes.
+  antes. Lo deduce del user-data, que no cambia al dar la contraseña con R: por
+  eso dice «si no se la ha dado ya» (1.4.2, visto en avantasia).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

@@ -231,11 +231,12 @@ def root_en_la_consola(dominio):
 
 def antes_dar_contrasena(root):
     """Lo que hay que hacer antes de entrar en la consola si root no tiene
-    contraseña ("no") o no se sabe (None)."""
-    return (("En esta máquina, root no tiene contraseña: antes, " if root == "no" else
-             "Si la hizo a mano, root no tiene contraseña: antes, ")
-            + "apague la máquina, désela (procedimiento R de la FAQ del manual) y vuelva a "
-              "arrancarla.")
+    contraseña ("no") o no se sabe (None). Solo se sabe por el user-data, que no
+    cambia al dársela con el procedimiento R: puede que ya la tenga."""
+    return (("Según su user-data, root no tiene contraseña: " if root == "no" else
+             "Si la hizo a mano, root no tiene contraseña: ")
+            + "si no se la ha dado ya, antes apague la máquina, désela (procedimiento R de la "
+              "FAQ del manual) y vuelva a arrancarla.")
 
 
 def pasos_anadir_clave(dominio, clave, ip, root):
@@ -244,7 +245,7 @@ def pasos_anadir_clave(dominio, clave, ip, root):
     a mano), antes hay que dársela: el procedimiento R."""
     contrasena = ("la contraseña es %s" % PASS_CONSOLA if root == "conocida" else
                   "con la contraseña que le dio en user-data" if root == "otra" else
-                  "con la contraseña que le acaba de dar" if root == "no" else
+                  "con la contraseña que le haya dado" if root == "no" else
                   "si la creó con ssoo-us provision o con ci-provision, la contraseña es %s"
                   % PASS_CONSOLA)
     pasos = ["Añada su clave a la máquina desde su consola:",

@@ -273,10 +273,11 @@ class TestClave(Acceso):
                                              agente=self.agente_con(user_data)))
             bloque = texto.split("LA CLAVE DE LA MÁQUINA")[1]
             self.assertIn("La máquina no tiene ninguna de sus claves [B5]", bloque)
-            self.assertIn("En esta máquina, root no tiene contraseña: antes, apague la "
-                          "máquina, désela (procedimiento R de la FAQ del manual)", bloque)
+            self.assertIn("Según su user-data, root no tiene contraseña: si no se la ha "
+                          "dado ya, antes apague la máquina, désela (procedimiento R de la "
+                          "FAQ del manual)", bloque)
             self.assertLess(bloque.index("procedimiento R"), bloque.index("virsh console"))
-            self.assertIn("con la contraseña que le acaba de dar", bloque)
+            self.assertIn("con la contraseña que le haya dado", bloque)
             self.assertIn("Manual: FAQ, fallo P4", bloque)
             self.assertIn(">> /home/administrador/.ssh/authorized_keys", bloque)
             self.assertNotIn("s1st3mas", bloque)
@@ -313,7 +314,8 @@ class TestClave(Acceso):
         self.assertIn("La máquina tiene su clave de ~/.ssh/id_rsa.pub", texto)
         self.assertIn("La máquina tiene su clave, pero ssh la rechaza", texto)
         # No se sabe si root tiene contraseña: antes, el procedimiento R
-        self.assertIn("Si la hizo a mano, root no tiene contraseña: antes, apague", texto)
+        self.assertIn("Si la hizo a mano, root no tiene contraseña: si no se la ha dado "
+                      "ya, antes apague", texto)
         self.assertIn("chown -R administrador: /home/administrador/.ssh", texto)
         self.assertIn("Manual: FAQ, procedimiento R", texto)
 
