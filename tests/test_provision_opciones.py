@@ -69,6 +69,40 @@ class TestOpciones(unittest.TestCase):
         self.assertEqual(o.unidades_cluster, su.UNIDADES_POSIBLES_NODO)
         self.assertEqual(o.vm_name, "")
 
+    def test_examen_glusterfs(self):
+        """Es --limpiar --gluster-cluster --discos-nodo 7, y nada más."""
+        def estado(*argv):
+            # Sin las opciones en sí: solo lo que resulta de ellas
+            return {k: v for k, v in vars(opciones(*argv)).items() if k != "examen"}
+        larga = ("--limpiar", "--gluster-cluster", "--discos-nodo", "7")
+        self.assertEqual(estado("--examen-glusterfs"), estado(*larga))
+        self.assertEqual(estado("--limpiar", "--examen-glusterfs"), estado(*larga))
+        admitidas = ("--si", "--dry-run", "--no-root", "--no-virt-viewer", "--no-ficha",
+                     "--prefijo", "demo", "--ip-inicial", "30", "--red", "otra",
+                     "--ram", "2048", "--vcpus", "2")
+        self.assertEqual(estado("--examen-glusterfs", *admitidas), estado(*(larga + admitidas)))
+        # La ip inicial y los recursos se siguen comprobando
+        self.assertEqual(codigo_de_error("--examen-glusterfs", "--ip-inicial", "251"), 13)
+        self.assertEqual(codigo_de_error("--examen-glusterfs", "--ram", "100"), 13)
+
+    def test_examen_glusterfs_lo_que_no_admite(self):
+        for argv in (("--gluster-cluster",), ("--discos-nodo", "7"), ("--discos-nodo", "3"),
+                     ("--extra-disks",), ("--glusterfs",), ("--base", "gluster-base.qcow2"),
+                     ("--imagen", "noble"), ("--disco", "d.qcow2"), ("--tam", "40G"),
+                     ("--ssh-pass", "x"), ("--ssh-pass", "-"), ("--no-wait",), ("--listar",),
+                     ("--eliminar",), ("--eliminar", "server1"), ("--eliminar-todo",),
+                     ("--menu",)):
+            with self.assertRaises(su.ErrorProvision) as e:
+                opciones("--examen-glusterfs", *argv)
+            self.assertEqual(e.exception.codigo, 10, argv)
+            self.assertIn("--examen-glusterfs no se combina con %s." % argv[0],
+                          e.exception.mensaje)
+        for argv in (("server1",), ("server1", "192.168.7.2"), ("--", "server1")):
+            with self.assertRaises(su.ErrorProvision) as e:
+                opciones("--examen-glusterfs", *argv)
+            self.assertEqual(e.exception.codigo, 10, argv)
+            self.assertIn("no se indica MAQUINA ni IP", e.exception.mensaje)
+
     def test_imagenes(self):
         o = opciones("--imagen", "debian12", "server1")
         self.assertEqual((o.os_variant, os.path.basename(o.base_img)), ("debian12", "debian12.qcow2"))

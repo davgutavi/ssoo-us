@@ -95,8 +95,9 @@ CREAR_SERVER1 = 'programa server1 >/dev/null 2>&1'
 
 # (fase, argumentos, entorno extra, preparación en bash[, opciones])
 # La ayuda tiene lo que ci-provision no hace (la ficha, crear el silo, la clave y
-# la red) y avisa de que --si borra también los discos sin máquina
-AYUDA_PROPIA = "la ayuda de ssoo-us: ficha, --si y --eliminar-todo"
+# la red), tiene --examen-glusterfs y avisa de que --si borra también los discos
+# sin máquina
+AYUDA_PROPIA = "la ayuda de ssoo-us: ficha, --si, --eliminar-todo y --examen-glusterfs"
 
 CASOS = [
     (1, ["-h"], {}, "", {"conocida": AYUDA_PROPIA}),

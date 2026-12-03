@@ -7,7 +7,7 @@
 #      ficheros cloud-init y plan; no crea nada
 #   3  máquina suelta: descarga, discos, virt-install, espera, expulsión del
 #      medio, reinicio en frío, resumen, --limpiar y rollback
-#   4  GlusterFS: --glusterfs y --gluster-cluster
+#   4  GlusterFS: --glusterfs, --gluster-cluster y --examen-glusterfs (de ssoo-us)
 #   5  --listar, --eliminar y --eliminar-todo
 #   6  asistente (--menu); los de ci-provision.bats se omiten (skip) y están, con
 #      el nombre «ssoo-us asistente: …», en asistente.bats
@@ -200,3 +200,17 @@
 4	ssoo-us un nodo se elimina durante la espera: ficha solo de los demás
 3	ssoo-us ni un fallo puntual de virsh ni otros estados cuentan como apagada
 3	ssoo-us la máquina se apaga tras el arranque final: no agota el tiempo ni dice que está reiniciada
+4	ssoo-us --examen-glusterfs: cuatro nodos con siete discos, tres formateados
+4	ssoo-us --examen-glusterfs crea lo mismo que --limpiar --gluster-cluster --discos-nodo 7
+4	ssoo-us --examen-glusterfs con un clúster anterior: pregunta, avisa y lo rehace
+4	ssoo-us --dry-run --examen-glusterfs: no toca nada y enseña los siete discos
+4	ssoo-us --examen-glusterfs con nodos a mano de otros discos: dice cómo eliminarlos, y así funciona
+4	ssoo-us --examen-glusterfs con el DHCP en las .10 a .13: propone la orden con --ip-inicial, y vale
+4	ssoo-us --examen-glusterfs y un nodo se apaga: propone repetir la orden, sin --limpiar ni --base
+4	ssoo-us --examen-glusterfs con --prefijo y --red: la orden que propone los conserva
+4	ssoo-us --examen-glusterfs y un nodo a mano encendido en su IP: dice cómo eliminarlo, no otra IP
+4	ssoo-us --examen-glusterfs y una server1 con los discos fuera del silo: no la toca ni propone otro nombre
+4	ssoo-us --examen-glusterfs con copias de otro prefijo: el remedio lo dice, y funciona
+4	ssoo-us --examen-glusterfs y falla un nodo: dice que lo anterior ya se eliminó y que repita la orden
+4	ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace
+4	ssoo-us --examen-glusterfs --eliminar server1: dice que no se combinan, y no elimina nada

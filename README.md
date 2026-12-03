@@ -24,6 +24,7 @@ Todas tienen su ayuda con `-h` (por ejemplo, `ssoo-us acceso -h`).
   - [Antes de empezar](#antes)
   - [Uso](#uso)
   - [Casos de uso del boletín 2](#casos)
+  - [Infraestructura de los controles](#examen)
   - [Asistente con menús](#asistente)
   - [Ver y eliminar tus máquinas](#ver-eliminar)
   - [Cómo entrar en las máquinas](#entrar)
@@ -66,6 +67,7 @@ siempre en tu silo, estés en el directorio que estés.
 ```bash
 ssoo-us provision [opciones] MAQUINA [IP]     # una máquina (sin IP: DHCP)
 ssoo-us provision [opciones] --gluster-cluster
+ssoo-us provision [opciones] --examen-glusterfs
 ssoo-us provision                             # asistente con menús
 ```
 
@@ -123,6 +125,19 @@ Crea la imagen base `gluster-base.qcow2` y los cuatro nodos `server1`..`server4`
 Si ya tenías máquinas con esos nombres, añade `--limpiar` para que las elimine
 antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso).
 
+<a id="examen"></a>
+## 📝 Infraestructura de los controles de GlusterFS
+
+```bash
+ssoo-us provision --examen-glusterfs
+```
+
+Solo si te lo pide tu profesor. Crea de cero la misma infraestructura con siete
+discos por nodo (`vdb`..`vdh`); solo los tres primeros se formatean y se montan.
+
+> ⚠️ **Elimina antes** `server1`..`server4`, la imagen base y sus discos, si
+> existen, con todo lo que hayas hecho en ellos. Te enseña la lista y te pregunta.
+
 <a id="asistente"></a>
 ## 🧭 Asistente con menús
 
@@ -130,7 +145,7 @@ antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso
 ssoo-us provision
 ```
 
-Sin argumentos se abre un asistente que te guía por los mismos casos: eliges qué
+Sin argumentos se abre un asistente que te guía por los casos del boletín: eliges qué
 hacer, el nombre, la red (DHCP o una IP fija, de la que te propone la primera
 libre) y las opciones, y antes de ejecutar te enseña **el comando equivalente**.
 Se maneja con el teclado o con el **ratón**:

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Tests de aceptación de «ssoo-us provision»: los de bats de ci-provision,
-# importados en tests/aceptacion/, y los del asistente de ssoo-us
-# (tests/aceptacion/asistente.bats). Ver DESARROLLO.md.
+# importados en tests/aceptacion/, y los propios de ssoo-us (asistente.bats,
+# silo-red.bats, espera.bats y examen.bats). Ver DESARROLLO.md.
 #
 #   bash tools/aceptacion.sh                    todos
 #   bash tools/aceptacion.sh --fase 2           los de las fases 0, 1 y 2 del port
@@ -42,4 +42,5 @@ if [[ "${1:-}" == --fase ]]; then
 fi
 
 exec "$BATS" "$@" "$RAIZ/tests/aceptacion/ci-provision.bats" "$RAIZ/tests/aceptacion/asistente.bats" \
-    "$RAIZ/tests/aceptacion/silo-red.bats" "$RAIZ/tests/aceptacion/espera.bats"
+    "$RAIZ/tests/aceptacion/silo-red.bats" "$RAIZ/tests/aceptacion/espera.bats" \
+    "$RAIZ/tests/aceptacion/examen.bats"

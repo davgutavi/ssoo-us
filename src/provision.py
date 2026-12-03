@@ -25,6 +25,8 @@ OPCIONES_FSTAB_CLUSTER = "auto,async,nofail"  # las mismas líneas de fstab que 
 # crea-entorno.sh conecta siete (vdb..vdh), de los que solo formatea tres
 UNIDADES_POSIBLES_NODO = ("vdb", "vdc", "vdd", "vde", "vdf", "vdg", "vdh")
 DISCOS_NODO_DEFECTO = 3
+# Infraestructura de los controles: el clúster con todos los discos, de cero
+OPCION_EXAMEN = "--examen-glusterfs"
 
 # Recursos por defecto de una máquina suelta
 RAM_MB_DEFECTO = 2048
@@ -117,7 +119,7 @@ class Opciones:
         # Opciones
         self.extra_disks = self.glusterfs = self.cluster = self.limpiar = False
         self.dry_run = self.no_wait = self.no_root = self.no_graficos = self.si = False
-        self.no_ficha = False
+        self.no_ficha = self.examen = False
         self.argv = []                # la orden tal como se escribió (para la ficha)
         self.listar = self.eliminar = self.eliminar_todo = self.menu = False
         self.red_opt = self.disco_opt = self.base_opt = self.imagen_opt = ""
@@ -157,6 +159,7 @@ class Opciones:
         self.discos_creados = []
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
+        self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
 
         # Espera a cloud-init (espera.py)
@@ -183,6 +186,7 @@ AYUDA_PROVISION = """\
 Uso:
   {orden} [opciones] MAQUINA [IP]
   {orden} [opciones] --gluster-cluster
+  {orden} [opciones] {opcion_examen}
   {orden} --listar
   {orden} --eliminar MAQUINA [MAQUINA...]
   {orden} --eliminar-todo
@@ -223,6 +227,12 @@ Opciones:
   --discos-nodo N      Discos extra por nodo del clúster, de {discos_nodo} a {max_discos_nodo} (por defecto
                        {discos_nodo}, como el boletín; con {max_discos_nodo}, como crea-entorno.sh). Solo los
                        tres primeros se formatean y se montan.
+  {opcion_examen}   La infraestructura de los controles de GlusterFS. Equivale a
+                       --limpiar --gluster-cluster --discos-nodo {max_discos_nodo}: ELIMINA los nodos, la
+                       imagen base y sus discos si ya existen (previa confirmación) y
+                       los crea de nuevo. Solo se combina con --si, --prefijo,
+                       --ip-inicial, --red, --ram, --vcpus, --no-root,
+                       --no-virt-viewer, --no-ficha y --dry-run (--limpiar sobra).
   --ip-inicial N       Último número de la IP del primer nodo del clúster (por defecto
                        {ip_inicial}: .{ip_inicial} a .{ip_final}). Útil si el DHCP de tu red las ocupa.
   --base FICHERO       Imagen del silo de la que hacer la copia COW (p.ej. una
@@ -239,8 +249,9 @@ Opciones:
                        crear, los elimina antes (solo esos; nada más), previa
                        confirmación
   --si                 Da por contestadas que sí las confirmaciones de --limpiar,
-                       --eliminar y --eliminar-todo. Sin terminal (p.ej. desde otro
-                       script) son obligatorias: sin --si no se elimina nada.
+                       {opcion_examen}, --eliminar y --eliminar-todo. Sin
+                       terminal (p.ej. desde otro script) son obligatorias: sin --si
+                       no se elimina nada.
                        También crea sin preguntar el silo, la clave SSH y la red
                        virtual si te faltan.
   --red NOMBRE         Red virtual a usar (por defecto se busca {usuario}-red)
@@ -273,9 +284,10 @@ Ver y eliminar lo que ya tienes:
                        ofrece borrar, en otra pregunta, los discos del silo que queden
                        sin máquina. Con --si, los borra sin preguntar.
   --version            Muestra la versión del script
-  --menu               Asistente con menús para hacer todo lo anterior sin tener que
-                       recordar las opciones. Es lo que se abre al ejecutar el script
-                       sin argumentos desde una terminal.
+  --menu               Asistente con menús para hacer todo lo anterior (salvo
+                       {opcion_examen}) sin tener que recordar las opciones. Es
+                       lo que se abre al ejecutar el script sin argumentos desde una
+                       terminal.
 
 En todas las máquinas:
   - Usuario 'administrador' con tu clave pública ({pubkey}; si no
@@ -302,6 +314,7 @@ Ejemplos (XXX es el tercer número de tu red virtual; lo ves en el resumen de --
 def texto_ayuda(o):
     return AYUDA_PROVISION.format(
         programa=PROGRAMA, version=VERSION, orden=orden_provision(), silo=o.silo,
+        opcion_examen=OPCION_EXAMEN,
         usuario=o.usuario, imagen_noble=IMAGEN_NOBLE, imagen_debian=IMAGEN_DEBIAN,
         tam_extra=TAM_DISCO_EXTRA, compartido=o.dir_compartido, cluster_base=CLUSTER_BASE,
         n_nodos=len(CLUSTER_NODOS), nodos=" ".join(CLUSTER_NODOS),
@@ -325,6 +338,8 @@ def analizar_opciones(o, argv):
             o.glusterfs = True
         elif a == "--gluster-cluster":
             o.cluster = True
+        elif a == OPCION_EXAMEN:
+            o.examen = True
         elif a == "--limpiar":
             o.limpiar = True
         elif a == "--dry-run":
@@ -395,7 +410,7 @@ def analizar_opciones(o, argv):
             o.args.append(a)
         i += 1
 
-    if o.ssh_pass == "-":
+    if o.ssh_pass == "-" and not o.examen:   # con --examen-glusterfs no se admite
         o.ssh_pass = leer_contrasena()
 
 
@@ -441,6 +456,8 @@ def decimal(texto):
 
 def validar_opciones(o):
     """Comprobaciones de las opciones ya leídas: modos, parámetros y valores."""
+    if o.examen:
+        aplicar_examen(o)
     validar_modos(o)
     if o.cluster:
         validar_cluster(o)
@@ -448,6 +465,30 @@ def validar_opciones(o):
         validar_maquina(o)
     validar_valores(o)
     validar_entorno_numerico(o)
+
+
+def aplicar_examen(o):
+    """--examen-glusterfs: --limpiar --gluster-cluster --discos-nodo 7. No admite
+    nada que cambie el estado de partida del control (salvo los recursos, la red,
+    los nombres y el acceso de root)."""
+    sobran = [nombre for nombre, dada in (
+        ("--listar", o.listar), ("--eliminar", o.eliminar), ("--eliminar-todo", o.eliminar_todo),
+        ("--menu", o.menu), ("--gluster-cluster", o.cluster), ("--discos-nodo", o.discos_nodo_opt),
+        ("--glusterfs", o.glusterfs), ("--extra-disks", o.extra_disks), ("--base", o.base_opt),
+        ("--imagen", o.imagen_opt), ("--disco", o.disco_opt), ("--tam", o.tam_explicito),
+        ("--ssh-pass", o.ssh_pass), ("--no-wait", o.no_wait)) if dada]
+    if sobran:
+        fallar(10, "%s no se combina con %s.\n"
+                   "Ya equivale a --limpiar --gluster-cluster --discos-nodo %d. Solo admite --si, "
+                   "--prefijo,\n--ip-inicial, --red, --ram, --vcpus, --no-root, --no-virt-viewer, "
+                   "--no-ficha y --dry-run (y --limpiar, que sobra)."
+               % (OPCION_EXAMEN, ", ".join(sobran), len(UNIDADES_POSIBLES_NODO)))
+    if o.args:
+        fallar(10, "Con %s no se indica MAQUINA ni IP (sobra: '%s'): crea %s.\n"
+                   "Las IPs van de la .%d en adelante (cámbialo con --ip-inicial N)."
+               % (OPCION_EXAMEN, " ".join(o.args), " ".join(CLUSTER_NODOS), o.cluster_ip_inicial))
+    o.cluster = o.limpiar = True
+    o.discos_nodo_opt = str(len(UNIDADES_POSIBLES_NODO))
 
 
 def validar_modos(o):
@@ -771,6 +812,12 @@ def ips_libres(o):
     return "\n".join(o.red.bloques_libres())
 
 
+def orden_examen(o):
+    """La opción, con el prefijo y la red que se usaron: como elimina sin escribir
+    --limpiar, sin el prefijo iría contra las otras máquinas del alumno."""
+    return prefijo_en_orden(o) + ("--red %s " % o.red_opt if o.red_opt else "") + OPCION_EXAMEN
+
+
 def remedio_ip(o):
     """Final de los mensajes de IP: qué puede hacer el alumno."""
     if not o.cluster:
@@ -778,8 +825,9 @@ def remedio_ip(o):
     n = o.red.primer_hueco(len(CLUSTER_NODOS))
     if n is not None:
         return ("Para el clúster hacen falta %d IPs fijas seguidas. Hay hueco a partir de la "
-                ".%d:\n  %s --gluster-cluster --ip-inicial %d"
-                % (len(CLUSTER_NODOS), n, orden_provision(), n))
+                ".%d:\n  %s %s --ip-inicial %d"
+                % (len(CLUSTER_NODOS), n, orden_provision(),
+                   orden_examen(o) if o.examen else "--gluster-cluster", n))
     return ("Para el clúster hacen falta %d IPs fijas seguidas y tu red no tiene ningún hueco "
             "así.\nReduce el rango DHCP de tu red (virsh net-edit %s; p.ej. que empiece en la "
             ".128)." % (len(CLUSTER_NODOS), o.red.nombre))
@@ -847,6 +895,16 @@ def comprobar_ip_en_uso(o, ip, vm):
                        "IPs libres para asignación fija:\n%s" % (ip, dominio, orden, ips_libres(o)))
     if (not propia and shutil.which("ping")
             and ejecutar(["ping", "-c1", "-W1", ip])[0] == 0):
+        if o.examen:
+            # Suelen ser los nodos del boletín hechos a mano y encendidos: otra IP
+            # cambiaría las del control
+            orden = "%s %s" % (orden_provision(), prefijo_en_orden(o))
+            fallar(42, "Algo responde ya en la IP '%s', que es la de '%s': casi seguro, una "
+                       "máquina tuya\nhecha a mano. Mira cuál es, elimínala con sus discos y "
+                       "repite la orden:\n"
+                       "  %s--listar\n"
+                       "  %s--eliminar MAQUINA [MAQUINA...]\n"
+                       "Si no sale ahí, búscala con: virsh list --all" % (ip, vm, orden, orden))
         fallar(42, "Algo responde ya en la IP '%s' (otra máquina de tu red virtual, o creada a "
                    "mano).\nSi se la asignas también a '%s', ninguna de las dos funcionará "
                    "bien. Elige otra IP.\nIPs libres para asignación fija:\n%s\n\n%s"
@@ -886,8 +944,15 @@ def revertir_cambios(o):
     if o.base_conservada and os.path.exists(o.base_conservada):
         nombre = os.path.basename(o.base_conservada)
         print("  - la imagen base %s ya estaba terminada y se conserva:" % nombre, file=err)
-        print("    puedes reutilizarla con --base %s" % nombre, file=err)
-    print("  (nada que existiera antes de ejecutar el script se ha tocado)", file=err)
+        if o.examen:
+            print("    al repetir la orden se elimina y se vuelve a construir", file=err)
+        else:
+            print("    puedes reutilizarla con --base %s" % nombre, file=err)
+    if o.examen and o.eliminado_antes:
+        print("  (lo que existía antes se eliminó al empezar, como te avisó: repite la orden)",
+              file=err)
+    else:
+        print("  (nada que existiera antes de ejecutar el script se ha tocado)", file=err)
 
 
 def al_salir(o, codigo, interrumpido=False, inesperado=False):

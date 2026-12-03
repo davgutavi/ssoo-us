@@ -166,9 +166,9 @@ def crear_base_gluster(o, vm, host, disco):
                    "glusterfs-server). Las copias heredarían el problema, así que se detiene "
                    "aquí.\nLa máquina se conserva para que puedas examinarla:\n"
                    "  %s\n  y dentro: cloud-init status --long\n"
-                   "Cuando termines, repite el comando añadiendo --limpiar, o elimínala tú:\n"
+                   "Cuando termines, repite el comando%s, o elimínala tú:\n"
                    "  virsh destroy %s; virsh undefine %s --snapshots-metadata; rm %s"
-               % (vm, acceso, vm, vm, disco))
+               % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, vm, disco))
 
     print("→ Apagando '%s'…" % vm)
     if not apagar_maquina(o, vm):
@@ -194,7 +194,8 @@ def crear_base_gluster(o, vm, host, disco):
 def print_summary_cluster(o):
     base_disco = disco_base_cluster(o)
     print("-------------------------------------------")
-    print("Infraestructura GlusterFS creada (boletín 2, epígrafe 2.4)")
+    print("Infraestructura GlusterFS creada (%s)"
+          % (OPCION_EXAMEN if o.examen else "boletín 2, epígrafe 2.4"))
     print()
     print("Red          : %s" % o.red.nombre)
     print("Nodos        :")

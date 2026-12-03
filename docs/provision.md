@@ -93,6 +93,7 @@ busca la imagen de partida (también la de `--base`).
 ```bash
 ssoo-us provision [opciones] MAQUINA [IP]
 ssoo-us provision [opciones] --gluster-cluster
+ssoo-us provision [opciones] --examen-glusterfs
 ssoo-us provision --listar
 ssoo-us provision --eliminar MAQUINA [MAQUINA...]
 ssoo-us provision --eliminar-todo
@@ -119,13 +120,14 @@ De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 | `--extra-disks` | Crea y conecta 6 discos extra de 40G (`vdb`..`vdg`). Ver [SERVER1 del boletín 2](#caso-server1) |
 | `--glusterfs` | Construye una imagen base GlusterFS y deja solo el disco. Ver [solo la imagen base](#caso-imagen-base) |
 | `--gluster-cluster` | Construye la infraestructura completa del boletín 2, epígrafe 2.4. Ver [infraestructura GlusterFS](#caso-cluster) |
+| `--examen-glusterfs` | La infraestructura de los controles de GlusterFS, de cero. Ver [infraestructura de los controles](#caso-examen) |
 | `--base FICHERO` | Imagen del silo de la que hacer la copia, en lugar de la imagen cloud. Con `--gluster-cluster`, los nodos parten de ella y no se construye la base. Se deduce de qué sistema es; si no se sabe, te avisa y puedes indicarlo con `--imagen`. Ver [si ya tienes tu imagen base](#caso-base-propia) |
 | `--ssh-pass -` | Te pide una contraseña para `administrador` y permite entrar por SSH escribiéndola. Solo caracteres ASCII. También se puede escribir en la orden (`--ssh-pass CONTRASEÑA`), pero entonces la ven los demás usuarios del servidor mientras se ejecuta y queda en tu historial |
 | `--no-root` | No habilita al usuario `root` |
 | `--no-virt-viewer` | No habilita la consola gráfica. La consola de texto (`virsh console`) sigue funcionando |
 | `--no-ficha` | No guarda la [ficha de la máquina](#-la-ficha-de-la-máquina) (`MAQUINA-ficha.txt` en el silo) |
 | `--limpiar` | Si ya existen los dominios o discos que se van a crear, los elimina antes, previa confirmación. **Solo esos** |
-| `--si` | Da por contestadas que sí las confirmaciones de `--limpiar`, `--eliminar` y `--eliminar-todo`. Solo hace falta si lo lanzas sin terminal (desde otro script): entonces, sin `--si`, no elimina nada. También crea sin preguntar el silo, la clave SSH y la red virtual si te faltan |
+| `--si` | Da por contestadas que sí las confirmaciones de `--limpiar`, `--examen-glusterfs`, `--eliminar` y `--eliminar-todo`. Solo hace falta si lo lanzas sin terminal (desde otro script): entonces, sin `--si`, no elimina nada. También crea sin preguntar el silo, la clave SSH y la red virtual si te faltan |
 | `--listar` | Muestra tus máquinas (estado, IP, discos) y los discos del silo que no usa ninguna |
 | `--eliminar MAQUINA...` | Elimina esas máquinas con sus discos, sus ficheros cloud-init y su ficha, previa confirmación |
 | `--eliminar-todo` | Elimina todas tus máquinas con sus discos y ofrece borrar, en otra pregunta, los discos que queden sin máquina (con `--si` los borra sin preguntar) |
@@ -188,7 +190,8 @@ IP.
 > pone en el resumen. Puede haber quedado a medio configurar: lo más seguro es
 > repetir la orden añadiendo `--limpiar`. En la infraestructura GlusterFS se
 > termina con los demás nodos, pero `--limpiar` los elimina y los vuelve a crear
-> **todos**; con `--base gluster-base.qcow2` aprovechas la imagen base.
+> **todos**; con `--base gluster-base.qcow2` aprovechas la imagen base. Con
+> `--examen-glusterfs`, repite la orden tal cual.
 
 ### 📄 La ficha de la máquina
 
@@ -381,6 +384,31 @@ y te lo dirá. Para que los elimine él:
 ssoo-us provision --limpiar --gluster-cluster
 ```
 
+<a id="caso-examen"></a>
+### **Infraestructura de los controles**
+
+```bash
+ssoo-us provision --examen-glusterfs
+```
+
+Equivale a `--limpiar --gluster-cluster --discos-nodo 7`: cuatro nodos con siete
+discos extra (`vdb`..`vdh`), de los que solo se formatean y se montan los tres
+primeros. No está en el asistente.
+
+- **Elimina antes** los nodos, la imagen base y sus discos si ya existen, con todo
+  lo que hayas hecho en ellos. Te enseña la lista y te pregunta (con `--si`, no).
+- **Se combina solo con** `--si`, `--prefijo`, `--ip-inicial`, `--red`, `--ram`,
+  `--vcpus`, `--no-root`, `--no-virt-viewer`, `--no-ficha` y `--dry-run`
+  (`--limpiar` se admite, pero no hace falta). Con otra opción de crear o gestionar
+  máquinas, o con un nombre de máquina, error 10.
+- **Si te dice que hay discos que no se pueden eliminar** (error 21), es que los usa
+  otra máquina o que hay copias suyas. Pasa, por ejemplo, con nodos hechos a mano
+  cuyos discos se llaman de otra forma: elimínalos antes con `--eliminar`, que borra
+  los discos que tienen conectados. Si los discos de una máquina tuya están fuera del
+  silo, tienes que eliminarla tú con `virsh`.
+- **Si te dice que algo responde ya en una IP** (error 42), suele ser un nodo hecho a
+  mano que está encendido: elimínalo también con `--eliminar`.
+
 <a id="caso-base-propia"></a>
 ### **Si ya tienes tu imagen base y solo quieres los nodos**
 
@@ -481,7 +509,8 @@ $PWD/server1-vdb.qcow2`).
 
 Con `--gluster-cluster` se genera un directorio `cloudinit-*` por máquina (la
 base y cada nodo), los discos `server1.qcow2`..`server4.qcow2` con sus
-`serverN-vdb.qcow2`..`serverN-vdd.qcow2`, y queda además `gluster-base.qcow2`, la
+`serverN-vdb.qcow2`..`serverN-vdd.qcow2` (hasta `vdh` con `--discos-nodo 7` o
+`--examen-glusterfs`), y queda además `gluster-base.qcow2`, la
 imagen de la que son copia los cuatro nodos. Con `--dry-run`, los ficheros van a `cloudinit-*.dry-run/`;
 esos directorios los puedes borrar cuando quieras.
 
@@ -505,7 +534,7 @@ esos directorios los puedes borrar cuando quieras.
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
 | **20** | Nombre de máquina o prefijo (`--prefijo`) no válido | Solo letras, números y guiones; sin tu usuario delante |
-| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o usa `--limpiar` |
+| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o usa `--limpiar` (con `--examen-glusterfs` ya va incluido) |
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar` |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútalo desde una terminal, o añade `--si` si de verdad quieres hacerlo sin preguntas |
 | **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte) | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
@@ -520,7 +549,7 @@ esos directorios los puedes borrar cuando quieras.
 | **44** | Tienes varias redes virtuales | Indica cuál con `--red` |
 | **45** | Tu red virtual está inactiva | `virsh net-start TU_RED` |
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
-| **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` |
+| **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
 
 Los de `ssoo-us diagnosis` son otros: ver [su referencia](diagnosis.md#resultado).
 

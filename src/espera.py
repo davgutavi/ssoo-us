@@ -259,10 +259,10 @@ def aviso_sin_terminar(o, vms):
         print("AVISO: puede que estas máquinas hayan quedado a medio configurar: %s"
               % " ".join(apagadas), file=err)
         if o.cluster:
-            print("       Lo más seguro es repetir la orden añadiendo --limpiar. OJO: elimina y "
-                  "vuelve a crear", file=err)
+            print("       Lo más seguro es repetir la orden%s. OJO: elimina y vuelve a crear"
+                  % ("" if o.examen else " añadiendo --limpiar"), file=err)
             print("       los %d nodos, no solo esos." % len(CLUSTER_NODOS), file=err)
-            if not o.base_opt:
+            if not o.base_opt and not o.examen:
                 print("       Para aprovechar la imagen base, que está bien, añade también: "
                       "--base %s" % os.path.basename(disco_base_cluster(o)), file=err)
         else:

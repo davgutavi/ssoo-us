@@ -100,6 +100,21 @@ def filtrar_borrables(o, ficheros):
     return [f for f in ficheros if f in candidatos], conservados
 
 
+def remedio_examen(o):
+    """Con --examen-glusterfs los nombres son fijos. Suele pasar con los nodos del
+    boletín hechos a mano: si sus discos se llaman de otra forma, --limpiar no los
+    elimina y siguen dependiendo de gluster-base.qcow2. --eliminar sí, porque
+    borra los discos conectados."""
+    orden = "%s %s" % (orden_provision(), prefijo_en_orden(o))
+    return ("Mira qué máquinas tienes y elimina antes, con sus discos, las que usan esos "
+            "ficheros o sus copias:\n"
+            "  %s--listar\n"
+            "  %s--eliminar MAQUINA [MAQUINA...]\n"
+            "y después repite la orden. Si las creaste con otro --prefijo (o sin él), cámbialo en "
+            "esas dos órdenes.\nSi no sabes de qué máquina es algún disco, no lo borres: avisa a "
+            "tu profesor." % (orden, orden))
+
+
 def comprobar_conflictos(o, solo_detectar=False):
     """¿Choca lo que se va a crear (o.obj_dominios, o.obj_ficheros) con lo que
     ya existe? Sin --limpiar, error 21 con las opciones; con --limpiar, lo
@@ -114,8 +129,11 @@ def comprobar_conflictos(o, solo_detectar=False):
             if not dominio_en_silo(o, d):
                 fallar(21, "Ya existe una máquina llamada '%s', pero sus discos no están en tu "
                            "silo:\nno la ha creado este script para ti (puede ser de otro usuario "
-                           "del servidor), así que no se toca.\n"
-                           "Elige otro nombre de máquina, u otro --prefijo." % d)
+                           "del servidor), así que no se toca.\n%s"
+                       % (d, "Si la hiciste tú a mano y no la necesitas, elimínala tú (virsh "
+                             "destroy y virsh undefine) y repite\nla orden. Si no es tuya o no "
+                             "estás seguro, avisa a tu profesor." if o.examen else
+                          "Elige otro nombre de máquina, u otro --prefijo."))
             dominios.append(d)
     ficheros = [f for f in o.obj_ficheros if os.path.exists(f)]
     if not dominios and not ficheros:
@@ -130,7 +148,8 @@ def comprobar_conflictos(o, solo_detectar=False):
         if conservados:
             fallar(21, "Algunos de los discos que este script tendría que crear ya existen y no "
                        "se pueden eliminar:\n" + "".join("  %s\n" % x for x in conservados)
-                   + "Elige otro nombre de máquina (o de disco, con --disco), u otro --prefijo.")
+                   + (remedio_examen(o) if o.examen else
+                      "Elige otro nombre de máquina (o de disco, con --disco), u otro --prefijo."))
 
     # En la pasada previa a la descarga solo se avisa; con --limpiar, la
     # eliminación se hace en la pasada definitiva
@@ -158,11 +177,14 @@ def comprobar_conflictos(o, solo_detectar=False):
             msg += "\n     (añade --limpiar si además existen los nodos)"
         fallar(21, msg)
 
-    print("--limpiar: se van a eliminar estos elementos (y solo estos):")
+    print("%s: se van a eliminar estos elementos (y solo estos):"
+          % (OPCION_EXAMEN if o.examen else "--limpiar"))
     for d in dominios:
         print("  dominio  %s" % d)
     for f in ficheros:
         print("  disco    %s" % f)
+    if o.examen and dominios:
+        print("OJO: se pierde todo lo que hayas hecho en esas máquinas (p.ej., el boletín 2).")
     if o.dry_run:
         print("  (--dry-run: no se elimina nada)")
         print()
@@ -170,10 +192,14 @@ def comprobar_conflictos(o, solo_detectar=False):
 
     if not confirmar(o, "¿Eliminar estos elementos?"):
         print("Cancelado: no se ha eliminado nada.")
-        print("No se ha creado nada. Usa otro nombre de máquina (o --prefijo) para no pisar lo "
-              "que ya tienes.")
+        if o.examen:
+            print("No se ha creado nada: tus máquinas siguen como estaban.")
+        else:
+            print("No se ha creado nada. Usa otro nombre de máquina (o --prefijo) para no pisar "
+                  "lo que ya tienes.")
         raise FinProvision(0)
 
+    o.eliminado_antes = True
     for d in dominios:
         virsh("destroy", d)
         if not virsh_ok("undefine", d, "--snapshots-metadata"):

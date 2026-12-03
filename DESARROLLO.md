@@ -150,10 +150,12 @@ tests/aceptacion/
   asistente.bats       los del asistente de ssoo-us (estos sí se editan)
   silo-red.bats        crear el silo y la red (de ssoo-us; se editan)
   espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
+  examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos y crear redes; el resto, al de mocks/) e ip,
-                       para silo-red.bats y espera.bats (de ssoo-us; se editan)
+                       para silo-red.bats, espera.bats y examen.bats (de ssoo-us;
+                       se editan)
   ORIGEN               de qué commit de ci-provision salen
   fases.txt            en qué fase del port tiene que pasar cada test
   ssoo-us-provision    el envoltorio
@@ -200,17 +202,18 @@ bash tools/aceptacion.sh --tap > /tmp/a.tap      # en formato TAP, para contarlo
 ```
 
 Usa el Python de `.venv` si existe y, si no, el `python3` del `PATH`
-(`SSOO_US_PYTHON` lo cambia). Tarda alrededor de un minuto.
+(`SSOO_US_PYTHON` lo cambia). El `bash` del `PATH` tiene que ser el 4 o posterior (en
+macOS, el de Homebrew por delante de `/bin`). Tarda alrededor de un minuto.
 
 `tests/aceptacion/fases.txt` reparte los 156 tests de `ci-provision.bats` y los
-de los otros tres ficheros entre las fases del port (una línea por test: la fase
+de los otros cuatro ficheros entre las fases del port (una línea por test: la fase
 y su nombre exacto); las fases son acumulativas y `--fase N` lanza los de las fases 0 a N. Un
 test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 8 de `silo-red.bats` y los 9 de `espera.bats`. Para
-comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 14 de
+`examen.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -415,6 +418,29 @@ Y uno de la 1.5.0 (2-dic), en `provision`:
     El código de salida de la máquina suelta y del clúster sigue siendo 0, también
     como entonces.
   - Tests en `tests/aceptacion/espera.bats`.
+
+Y uno de la 1.6.0 (David, 3-dic), en `provision`:
+
+- **`--examen-glusterfs`** (`aplicar_examen`): la infraestructura de los controles de
+  GlusterFS con una orden. Es un alias de `--limpiar --gluster-cluster --discos-nodo
+  7`: activa esas opciones y a partir de ahí el código es el del clúster. Solo
+  cambian los mensajes que no valdrían (los que sugieren `--limpiar`, `--base` u otro
+  nombre de máquina) y se avisa de lo que se pierde al eliminar.
+  - **Siete discos en todos los nodos**, para que la orden larga dé lo mismo. Un disco
+    vacío ocupa unos 200 KB.
+  - **No admite lo que cambia el estado de partida** (`--base`, `--imagen`, `--tam`,
+    `--ssh-pass`, `--no-wait`...): con `ubuntu-base`, `sudo` pide contraseña; con
+    `--no-wait`, los nodos se apagan en su primer reinicio. Error 10, el de siempre
+    para las opciones incompatibles.
+  - **Lo que sugieren los errores tiene en cuenta que elimina sin escribir
+    `--limpiar`**: la orden con `--ip-inicial` lleva el `--prefijo` y la `--red`, y si
+    algo responde en la IP de un nodo (suelen ser los del boletín hechos a mano y
+    encendidos) se dice cómo eliminarlo en lugar de proponer otras IP. Nunca se
+    aconseja `rm`: `--listar` enseña como sueltos los discos de otro prefijo.
+  - No está en el asistente, donde se llega a lo mismo con «Eliminar antes…» y «7
+    discos por nodo».
+  - Tests en `tests/aceptacion/examen.bats` y `test_provision_opciones.py`. En
+    `equivalencia.py` no hay casos: `ci-provision` no tiene esta opción.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

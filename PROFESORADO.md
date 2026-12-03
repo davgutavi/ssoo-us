@@ -28,7 +28,24 @@ lectura.
 
 ---
 
-# 2. 📦 Instalar o actualizar `ssoo-us` en un servidor
+# 2. 📝 Infraestructura de los controles de GlusterFS
+
+La orden para el anuncio del control:
+
+```bash
+ssoo-us provision --examen-glusterfs
+```
+
+Construye de cero los cuatro nodos, con siete discos extra cada uno (`vdb`..`vdh`;
+solo los tres primeros, formateados y montados). Hace lo mismo que `ssoo-us
+provision --limpiar --gluster-cluster --discos-nodo 7`, que sigue funcionando
+igual. Detalles y opciones que admite, en
+[la referencia](docs/provision.md#caso-examen). `ci-provision.sh` no tiene esta
+opción.
+
+---
+
+# 3. 📦 Instalar o actualizar `ssoo-us` en un servidor
 
 `ssoo-us` está instalado en cada servidor como una orden para todos los
 usuarios, así que todos usan la misma versión. Se ejecuta con los permisos de

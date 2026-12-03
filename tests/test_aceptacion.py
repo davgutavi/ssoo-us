@@ -23,6 +23,8 @@ class TestArnes(unittest.TestCase):
 
         cls.de_espera = re.findall(r'^@test "(.*)" \{$',
                                    leer(os.path.join(ACEPTACION, "espera.bats")), re.M)
+        cls.de_examen = re.findall(r'^@test "(.*)" \{$',
+                                   leer(os.path.join(ACEPTACION, "examen.bats")), re.M)
 
     def test_156_tests(self):
         self.assertEqual(len(self.nombres), 156)
@@ -40,6 +42,10 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(len(self.de_espera), 9)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_espera))
 
+    def test_los_del_examen(self):
+        self.assertEqual(len(self.de_examen), 14)
+        self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
+
     def test_cada_test_en_una_fase(self):
         fases = {}
         for linea in leer(os.path.join(ACEPTACION, "fases.txt")).splitlines():
@@ -50,7 +56,8 @@ class TestArnes(unittest.TestCase):
             self.assertNotIn(nombre, fases, "repetido en fases.txt: %s" % nombre)
             fases[nombre] = fase
         self.assertEqual(set(fases), set(self.nombres) | set(self.del_asistente)
-                         | set(self.de_silo_red) | set(self.de_espera))
+                         | set(self.de_silo_red) | set(self.de_espera)
+                         | set(self.de_examen))
 
     def test_envoltorio(self):
         envoltorio = os.path.join(ACEPTACION, "ssoo-us-provision")
