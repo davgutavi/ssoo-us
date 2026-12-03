@@ -405,9 +405,10 @@ Y uno de la 1.5.0 (2-dic), en `provision`:
   - En el clúster se sigue con los demás nodos. A las apagadas no se les da el
     aviso de `on_reboot` (al arrancarlas ya usan la definición definitiva), sino el
     de repetir con `--limpiar`: el medio de cloud-init ya no está en la definición
-    persistente, así que se supone que arrancarlas no completa la configuración
-    (sin probar en una máquina real). En el clúster se avisa de que `--limpiar`
-    rehace todos los nodos.
+    persistente y arrancarlas puede no completar la configuración (visto en
+    avantasia el 3-dic, apagándola a los 25 s con `virsh destroy`: al arrancarla no
+    se entraba por ssh en 90 s y cloud-init seguía sin terminar). En el clúster se
+    avisa de que `--limpiar` rehace todos los nodos.
   - El resumen y la ficha lo dicen («Estado» o «OJO»); de una eliminada no hay
     ninguno de los dos.
   - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
