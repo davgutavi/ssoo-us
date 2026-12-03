@@ -126,7 +126,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     assert_output --partial "→ $ORDEN --si --extra-disks server1 192.168.7.2"
     assert_output --partial "→ $ORDEN --si --eliminar server1"
     pantalla "elegir_varios: Marca las máquinas a eliminar (con sus discos y sus ficheros cloud-init): | server1=server1  (en ejecución)"
-    ! dominio_existe "${USUARIO}-server1"
+    [ ! -d "$MOCK_STATE/dominios/${USUARIO}-server1" ]
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     # Y su ficha, con ella
     assert_output --partial "✔ ficha $SILO/server1-ficha.txt eliminada"
@@ -192,7 +192,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     assert_success
     assert_output --partial "Interrumpido por el usuario."
     assert_output --partial "(el comando ha terminado con el código 130)"
-    ! dominio_existe "${USUARIO}-server1"
+    [ ! -d "$MOCK_STATE/dominios/${USUARIO}-server1" ]
     [ ! -e "$SILO/server1.qcow2" ]
 }
 
@@ -241,7 +241,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     assert_success
     assert_output --partial "→ $ORDEN --dry-run --ssh-pass •••••• web"
     assert_output --partial "MODO SIMULACIÓN"
-    ! dominio_existe "${USUARIO}-web"
+    [ ! -d "$MOCK_STATE/dominios/${USUARIO}-web" ]
     grep -q -- "provision --dry-run --ssh-pass - web" "$MOCK_STATE/argv"
     ! grep -q "Secreta1" "$MOCK_STATE/argv"
 }

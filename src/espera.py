@@ -80,11 +80,36 @@ def cloudinit_status(vm):
     return None
 
 
+# Si la máquina llega a uno de estos estados durante la espera, ya no va a
+# terminar: provision no la apaga hasta después. Lo más probable es que se haya
+# reiniciado por dentro (su primer reinicio la apaga, ver «Reinicio en frío»), que
+# la haya apagado el alumno o que haya fallado. Los demás estados («in shutdown»,
+# «paused»...) no cuentan.
+ESTADOS_PARADA = ("shut off", "crashed")
+
+
+def se_ha_parado(o, vm):
+    """¿Está apagada o ya no existe? Si es así, lo apunta en o.paradas. Que virsh
+    falle no basta para darla por eliminada: libvirt tiene que contestar con la
+    lista de máquinas, y ella no estar."""
+    codigo, estado, _ = virsh("domstate", vm)
+    if codigo == 0:
+        if estado.strip() in ESTADOS_PARADA:
+            o.paradas[vm] = "apagada"
+    else:
+        codigo, lista, _ = virsh("list", "--all", "--name")
+        if codigo == 0 and vm not in lineas_no_vacias(lista):
+            o.paradas[vm] = "eliminada"
+    return vm in o.paradas
+
+
 def maquina_lista(o, vm):
     """¿Está la máquina lista? Deja la IP en o.ips_detectadas y el estado en
-    o.estado_ci."""
+    o.estado_ci. Si se ha parado, queda en o.paradas."""
     ip = obtener_ip_agente(vm)
     if not ip:
+        # O todavía arranca o ya no está en marcha: solo entonces se pregunta
+        se_ha_parado(o, vm)
         return False
     o.ip_vista[vm] = ip
     # Si se pidió IP fija, se exige esa IP concreta
@@ -117,7 +142,8 @@ def maquina_lista(o, vm):
 
 def esperar_maquinas(o, vms):
     """Espera hasta que todas las máquinas estén operativas o se agote
-    WAIT_TIMEOUT. True si todas terminaron."""
+    WAIT_TIMEOUT. True si todas terminaron. A las que se apagan o se
+    eliminan (quedan en o.paradas) no se las espera más."""
     pendientes = list(vms)
     inicio = ahora()
     print("Esperando a que cloud-init termine de configurar %d máquina(s)." % len(pendientes))
@@ -139,11 +165,17 @@ def esperar_maquinas(o, vms):
                     print("✔ %s responde tras %ds. IP: %s" % (vm, transcurrido, ip))
                     print("  (no se ha podido consultar el estado de cloud-init; se da por "
                           "terminado)")
+            elif vm in o.paradas:
+                limpiar_linea()
+                print(("AVISO: %s se ha apagado tras %ds, antes de que constara que había "
+                       "terminado de configurarse." if o.paradas[vm] == "apagada" else
+                       "AVISO: %s ya no existe: se ha eliminado durante la espera (tras %ds).")
+                      % (vm, ahora() - inicio), file=sys.stderr)
             else:
                 restantes.append(vm)
         pendientes = restantes
         if not pendientes:
-            return True
+            return not any(vm in o.paradas for vm in vms)
 
         transcurrido = ahora() - inicio
         if transcurrido >= o.esperas["WAIT_TIMEOUT"]:
@@ -214,6 +246,42 @@ def aviso_on_reboot(vms):
     print("       Hazlo antes de tomar instantáneas.", file=err)
 
 
+def aviso_sin_terminar(o, vms):
+    """Lo que hay que hacer con las que no han terminado. Si se han apagado, la
+    configuración puede haberse quedado a medias, y arrancarlas no la completa.
+    Con las eliminadas no hay nada que hacer."""
+    encendidas = [vm for vm in vms if vm not in o.paradas]
+    apagadas = [vm for vm in vms if o.paradas.get(vm) == "apagada"]
+    if encendidas:
+        aviso_on_reboot(encendidas)
+    if apagadas:
+        err = sys.stderr
+        print("AVISO: puede que estas máquinas hayan quedado a medio configurar: %s"
+              % " ".join(apagadas), file=err)
+        if o.cluster:
+            print("       Lo más seguro es repetir la orden añadiendo --limpiar. OJO: elimina y "
+                  "vuelve a crear", file=err)
+            print("       los %d nodos, no solo esos." % len(CLUSTER_NODOS), file=err)
+            if not o.base_opt:
+                print("       Para aprovechar la imagen base, que está bien, añade también: "
+                      "--base %s" % os.path.basename(disco_base_cluster(o)), file=err)
+        else:
+            print("       Lo más seguro es crearla de nuevo: repite la orden añadiendo --limpiar.",
+                  file=err)
+        print("       Si vuelve a pasar, avisa a tu profesor con este mensaje.", file=err)
+
+
+def nota_de_parada(o, vm):
+    """Para el resumen y la ficha: "" si la máquina no se ha parado."""
+    if vm not in o.paradas:
+        return ""
+    if o.paradas[vm] == "eliminada":
+        return "eliminada mientras se creaba"
+    if o.estado_ci.get(vm):
+        return "apagada (arráncala con: virsh start %s)" % vm
+    return "se apagó durante la espera; puede estar a medio configurar"
+
+
 def reiniciar_en_frio(o, vms):
     print("→ Apagando y volviendo a arrancar %d máquina(s), para que usen su configuración "
           "definitiva…" % len(vms))
@@ -235,6 +303,11 @@ def reiniciar_en_frio(o, vms):
             ip = obtener_ip_agente(vm)
             if ip and (not o.ip_esperada.get(vm) or ip == o.ip_esperada[vm]):
                 o.ips_detectadas[vm] = ip
+            elif not ip and se_ha_parado(o, vm):
+                print("AVISO: %s" % (vm + " ya no existe: se ha eliminado."
+                                     if o.paradas[vm] == "eliminada" else
+                                     "%s se ha apagado después de volver a arrancarla. Arráncala "
+                                     "con: virsh start %s" % (vm, vm)), file=sys.stderr)
             else:
                 restantes.append(vm)
         pendientes = restantes
@@ -248,6 +321,8 @@ def reiniciar_en_frio(o, vms):
         time.sleep(o.esperas["POLL_SECS"])
 
     for vm in arrancadas:
+        if vm in o.paradas:
+            continue
         if on_reboot_vivo(vm) == "restart":
             print("✔ %s reiniciada: ya puedes reiniciarla desde dentro y tomar instantáneas." % vm)
         else:

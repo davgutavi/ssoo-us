@@ -167,6 +167,7 @@ class Opciones:
         self.asumido_desde = {}       # dominio → instante en que se empezó a asumir que está lista
         self.exigir_estado_ci = False  # True: no vale asumir (la base GlusterFS)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
+        self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
 
     @property
     def modo_gestion(self):

@@ -175,8 +175,10 @@ def ejecutar_maquina(o):
         eject_cloudinit_media(o.vm_name)
         reiniciar_en_frio(o, [o.vm_name])
     else:
-        aviso_on_reboot([o.vm_name])
+        aviso_sin_terminar(o, [o.vm_name])
 
+    if o.paradas.get(o.vm_name) == "eliminada":
+        return      # ni resumen ni ficha de una máquina que no existe
     con_ficha(o, [(ruta_ficha(o, o.maquina), "de la máquina %s" % o.vm_name)], print_summary)
     avisar_known_hosts(o, [o.ip or o.ips_detectadas.get(o.vm_name, "")])
 
@@ -230,6 +232,8 @@ def print_summary(o):
 
     print("-------------------------------------------")
     print("Máquina      : %s  (hostname: %s)" % (o.vm_name, o.host_name))
+    if nota_de_parada(o, o.vm_name):
+        print("Estado       : %s" % nota_de_parada(o, o.vm_name))
     print("Sistema      : %s" % descripcion_imagen(o.imagen))
     print("Disco        : %s (%s, copia COW de %s)" % (o.disco_main, o.tam_disco,
                                                        os.path.basename(o.base_img)))

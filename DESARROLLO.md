@@ -149,10 +149,11 @@ tests/aceptacion/
   ci-provision.bats    importado (no se edita)
   asistente.bats       los del asistente de ssoo-us (estos sí se editan)
   silo-red.bats        crear el silo y la red (de ssoo-us; se editan)
+  espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos y crear redes; el resto, al de mocks/) e ip,
-                       para silo-red.bats (de ssoo-us; se editan)
+                       para silo-red.bats y espera.bats (de ssoo-us; se editan)
   ORIGEN               de qué commit de ci-provision salen
   fases.txt            en qué fase del port tiene que pasar cada test
   ssoo-us-provision    el envoltorio
@@ -201,17 +202,19 @@ bash tools/aceptacion.sh --tap > /tmp/a.tap      # en formato TAP, para contarlo
 Usa el Python de `.venv` si existe y, si no, el `python3` del `PATH`
 (`SSOO_US_PYTHON` lo cambia). Tarda alrededor de un minuto.
 
-`tests/aceptacion/fases.txt` reparte los 156 tests (y los 11 de `asistente.bats`) entre las fases del port
-(una línea por test: la fase y su nombre exacto); las fases son acumulativas y
-`--fase N` lanza los de las fases 0 a N. Un test unitario comprueba que cada
-test de `ci-provision.bats` está en una fase y solo en una: si se reimportan
-tests nuevos, hay que asignarles fase.
+`tests/aceptacion/fases.txt` reparte los 156 tests de `ci-provision.bats` y los
+de los otros tres ficheros entre las fases del port (una línea por test: la fase
+y su nombre exacto); las fases son acumulativas y `--fase N` lanza los de las fases 0 a N. Un
+test unitario comprueba que cada test está en una fase y solo en una: si se
+reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats` y los 8 de `silo-red.bats`. Para comprobar el propio arnés se puede lanzar contra
-`ci-provision.sh` con un envoltorio que quite la palabra `provision`
+`asistente.bats`, los 8 de `silo-red.bats` y los 9 de `espera.bats`. Para
+comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
-menos los seis que dependen de las sustituciones de `$ORDEN` y de `--version`.
+los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
+`$ORDEN` y de `--version`.
 
 ### Tests de aceptación del asistente (`asistente.bats`)
 
@@ -272,8 +275,9 @@ y la lista del asistente, en la 3.0.3; la imagen por defecto de «máquina bási
 y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
 con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
-La ficha y la lectura de más de la lista de redes se quitan antes de comparar
-(`sin_lo_propio`), solo con esas líneas exactas. Las diferencias:
+La ficha, la lectura de más de la lista de redes y el `domstate` de la espera se
+quitan antes de comparar (`sin_lo_propio`), solo con esas líneas exactas. Las
+diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
   David el 10-nov): botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
@@ -386,6 +390,30 @@ Y uno de la 1.4.1 (2-dic), por la auditoría del manual 5.0.0:
   consola; si `root` no tiene contraseña (o no se sabe), con el procedimiento R
   antes. Lo deduce del user-data, que no cambia al dar la contraseña con R: por
   eso dice «si no se la ha dado ya» (1.4.2, visto en avantasia).
+
+Y uno de la 1.5.0 (2-dic), en `provision`:
+
+- **Si la máquina se apaga o se elimina durante la espera, se deja de esperarla**
+  (`se_ha_parado`, `o.paradas`). `ci-provision` sigue hasta agotar `WAIT_TIMEOUT`
+  y dice «Puede que siga(n) instalando paquetes» (visto el 24-nov en una máquina
+  de pruebas local). Vale para las dos esperas: a cloud-init (`esperar_maquinas`)
+  y a que responda tras el arranque final (`reiniciar_en_frio`).
+  - Solo se pregunta por `virsh domstate` cuando el agente no da la IP. Cuentan
+    `shut off` y `crashed`. Si `domstate` falla, solo se da por eliminada si
+    libvirt contesta con la lista de máquinas y ella no está: un fallo puntual no
+    basta.
+  - En el clúster se sigue con los demás nodos. A las apagadas no se les da el
+    aviso de `on_reboot` (al arrancarlas ya usan la definición definitiva), sino el
+    de repetir con `--limpiar`: el medio de cloud-init ya no está en la definición
+    persistente, así que se supone que arrancarlas no completa la configuración
+    (sin probar en una máquina real). En el clúster se avisa de que `--limpiar`
+    rehace todos los nodos.
+  - El resumen y la ficha lo dicen («Estado» o «OJO»); de una eliminada no hay
+    ninguno de los dos.
+  - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
+    El código de salida de la máquina suelta y del clúster sigue siendo 0, también
+    como entonces.
+  - Tests en `tests/aceptacion/espera.bats`.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

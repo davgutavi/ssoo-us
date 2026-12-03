@@ -178,6 +178,18 @@ reinicies desde dentro, y las instantáneas que tomes después conservan ese
 comportamiento. Al terminar muestra un resumen con los datos de la máquina y su
 IP.
 
+> ⚠️ Con `--no-wait` (o si la espera se agota) no se hace ese apagado y arranque
+> final, y la máquina **se apagaría en su primer reinicio**. Cuando termine de
+> configurarse, apágala y arráncala tú: `virsh shutdown NOMBRE` y, ya apagada,
+> `virsh start NOMBRE`.
+
+> ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la has
+> apagado o reiniciado tú), `ssoo-us provision` deja de esperarla, te avisa y lo
+> pone en el resumen. Puede haber quedado a medio configurar: lo más seguro es
+> repetir la orden añadiendo `--limpiar`. En la infraestructura GlusterFS se
+> termina con los demás nodos, pero `--limpiar` los elimina y los vuelve a crear
+> **todos**; con `--base gluster-base.qcow2` aprovechas la imagen base.
+
 ### 📄 La ficha de la máquina
 
 Ese resumen (IP, sistema, discos, cómo entrar, contraseñas) se guarda también en
@@ -193,10 +205,6 @@ Lleva también la fecha y la orden con la que se creó la máquina. Como puede
 llevar contraseñas, solo la puedes leer tú. Si la IP es por DHCP, puede cambiar
 con el tiempo: la de ahora te la da `ssoo-us provision --listar`. `--eliminar`
 la borra con la máquina. Si no la quieres, usa `--no-ficha`.
-
-> ⚠️ Con `--no-wait` (o si la espera se agota) ese último paso no se hace, y la
-> máquina **se apagaría en su primer reinicio**. Cuando termine de configurarse,
-> apágala y arráncala tú: `virsh shutdown NOMBRE` y, ya apagada, `virsh start NOMBRE`.
 
 ### 🧹 Sobre `--limpiar`
 
@@ -511,7 +519,7 @@ esos directorios los puedes borrar cuando quieras.
 | **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml TU_RED` |
 | **44** | Tienes varias redes virtuales | Indica cuál con `--red` |
 | **45** | Tu red virtual está inactiva | `virsh net-start TU_RED` |
-| **70** | No se ha podido confirmar que la imagen base GlusterFS haya terminado, o no se ha apagado | Reintentar; revisar la carga del servidor |
+| **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` |
 
 Los de `ssoo-us diagnosis` son otros: ver [su referencia](diagnosis.md#resultado).

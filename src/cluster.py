@@ -145,6 +145,11 @@ def crear_base_gluster(o, vm, host, disco):
     o.exigir_estado_ci = True
     lista = esperar_maquinas(o, [vm])
     o.exigir_estado_ci = False
+    if vm in o.paradas:
+        fallar(70, "La máquina '%s' se ha %s antes de que constara que cloud-init había\n"
+                   "terminado, así que no puede servir de base. Vuelve a intentarlo; si se repite, "
+                   "avisa\na tu profesor."
+               % (vm, "apagado" if o.paradas[vm] == "apagada" else "eliminado"))
     if not lista:
         fallar(70, "No se ha podido confirmar que cloud-init haya terminado en '%s' en %ds.\n"
                    "Sin esa confirmación no puede servir de base. Comprueba la carga del servidor "
@@ -195,7 +200,9 @@ def print_summary_cluster(o):
     print("Nodos        :")
     for host, ip_fija in zip(CLUSTER_NODOS, o.cluster_ips):
         vm = "%s-%s" % (o.prefijo_dominio, host)
-        print("  %-28s %-16s hostname %s" % (vm, o.ips_detectadas.get(vm) or ip_fija, host))
+        nota = nota_de_parada(o, vm)
+        print("  %-28s %-16s hostname %s%s" % (vm, o.ips_detectadas.get(vm) or ip_fija, host,
+                                               "  OJO: " + nota if nota else ""))
     print("RAM / vCPUs  : %d MB / %d por nodo" % (o.ram_mb, o.vcpus))
     print("Sistema      : %s" % descripcion_imagen(o.imagen))
     print("Discos       : %s..%s (%d × %s) en cada nodo" % (
@@ -263,9 +270,14 @@ def ejecutar_cluster(o):
         if listos:
             reiniciar_en_frio(o, listos)
         if sin_terminar:
-            aviso_on_reboot(sin_terminar)
+            aviso_sin_terminar(o, sin_terminar)
 
-    con_ficha(o, [(ruta_ficha(o, host), "del nodo %s-%s de la infraestructura GlusterFS"
-                   % (o.prefijo_dominio, host)) for host in CLUSTER_NODOS],
+    # Sin ficha de los nodos que ya no existen
+    existen = [(host, vm) for host, vm in zip(CLUSTER_NODOS, nodos)
+               if o.paradas.get(vm) != "eliminada"]
+    if not existen:
+        return
+    con_ficha(o, [(ruta_ficha(o, host), "del nodo %s de la infraestructura GlusterFS" % vm)
+                  for host, vm in existen],
               print_summary_cluster)
     avisar_known_hosts(o, o.cluster_ips)

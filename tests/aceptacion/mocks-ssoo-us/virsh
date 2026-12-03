@@ -1,5 +1,5 @@
 #!/bin/bash
-# virsh simulado de ssoo-us (tests/aceptacion/silo-red.bats). Añade al de
+# virsh simulado de ssoo-us (silo-red.bats y espera.bats). Añade al de
 # ci-provision (mocks/virsh, importado: no se toca) los silos (pool-*) y la
 # creación de redes (net-define, net-start, net-autostart, net-undefine); el
 # resto se lo pasa a él. Estado, en $MOCK_STATE, además del suyo:
@@ -8,10 +8,42 @@
 #   red-NOMBRE.autostart   si la red arranca sola
 #
 #   MOCK_FALLA="orden ..."  esas órdenes fallan (p.ej. "net-start pool-define-as")
+#   MOCK_DOMSTATE="a|b..."  lo que contestan las primeras llamadas a domstate: un
+#                           estado, FALLA (falla solo domstate) o CAIDO (falla
+#                           también el list --all siguiente)
+#   MOCK_SE_APAGA_AL_ARRANCAR=1  tras «virsh start», la máquina se apaga
 
 S="${MOCK_STATE:?MOCK_STATE no definido}"
 ORIGINAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mocks" && pwd)/virsh"
 cmd="${1:-}"
+
+if [[ "$cmd" == domstate && -n "${MOCK_DOMSTATE:-}" ]]; then
+    n=0
+    [[ -f "$S/domstate-n" ]] && n="$(cat "$S/domstate-n")"
+    IFS='|' read -r -a estados <<< "$MOCK_DOMSTATE"
+    if (( n < ${#estados[@]} )); then
+        echo "$(( n + 1 ))" > "$S/domstate-n"
+        echo "virsh $*" >> "$S/log"
+        [[ "${estados[n]}" == CAIDO ]] && touch "$S/libvirt-caido"
+        if [[ "${estados[n]}" == CAIDO || "${estados[n]}" == FALLA ]]; then
+            echo "error: fallo puntual (simulado)" >&2
+            exit 1
+        fi
+        echo "${estados[n]}"
+        exit 0
+    fi
+fi
+if [[ "$cmd" == list && -f "$S/libvirt-caido" ]]; then
+    rm "$S/libvirt-caido"
+    echo "virsh $*" >> "$S/log"
+    echo "error: failed to connect to the hypervisor (simulado)" >&2
+    exit 1
+fi
+if [[ "$cmd" == start && -n "${MOCK_SE_APAGA_AL_ARRANCAR:-}" ]]; then
+    "$ORIGINAL" "$@" || exit 1
+    echo "shut off" > "$S/dominios/$2/estado"
+    exit 0
+fi
 
 case "$cmd" in
     pool-*|net-define|net-start|net-autostart|net-undefine) ;;

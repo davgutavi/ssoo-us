@@ -13,6 +13,7 @@
 #      el nombre «ssoo-us asistente: …», en asistente.bats
 # Los de silo-red.bats (crear el silo y la red, de la 1.3.0) van en la fase de lo
 # que comprueban: 2 si no crean ninguna máquina, 3 si la crean, 5 el de --listar.
+# Los de espera.bats (la máquina se apaga durante la espera, de la 1.5.0), igual.
 0	ci-provision.sh está al día respecto a src/ y lib/
 0	auditoría 18: los fuentes funcionan sin generar el script (src/main.sh carga todas las librerías)
 1	muestra la ayuda con -h y con --help
@@ -190,3 +191,12 @@
 2	ssoo-us sin red, si ninguna arranca: prueba cinco, se deshace y error 40
 3	ssoo-us sin silo, si libvirt no deja registrarlo: avisa y sigue con el directorio
 3	ssoo-us sin red y con una IP fija de otra: crea la red, error 41 con las IP libres; con una de ellas, la máquina
+3	ssoo-us la máquina se apaga durante la espera: deja de esperarla, lo dice y propone --limpiar
+3	ssoo-us la máquina falla (crashed) durante la espera: igual que si se apaga
+4	ssoo-us la base GlusterFS se apaga durante la espera: error 70 y se deshace
+4	ssoo-us un nodo del clúster se apaga durante la espera: los demás se terminan
+4	ssoo-us un nodo se apaga y la base se ha construido en la misma orden: propone aprovecharla con --base
+3	ssoo-us la máquina se elimina durante la espera: deja de esperarla, sin resumen ni ficha
+4	ssoo-us un nodo se elimina durante la espera: ficha solo de los demás
+3	ssoo-us ni un fallo puntual de virsh ni otros estados cuentan como apagada
+3	ssoo-us la máquina se apaga tras el arranque final: no agota el tiempo ni dice que está reiniciada

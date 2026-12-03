@@ -552,8 +552,9 @@ def normalizar(texto, orden):
 
 # Lo que ssoo-us añade a propósito: la ficha de la máquina (1.2.0) y, al buscar si
 # hay que ofrecer crear la red (1.3.0, con --si), otra lectura de la lista de
-# redes. Solo se quitan estas líneas exactas; cualquier otra diferencia sigue
-# saliendo.
+# redes. Desde la 1.5.0, además, pregunta el estado de la máquina cuando su agente
+# no responde. Solo se quitan estas líneas exactas; cualquier otra diferencia
+# sigue saliendo.
 LINEAS_DE_LA_FICHA = re.compile(
     r"^(El resumen final se guardaría en \S+-ficha\.txt \(sin ella: --no-ficha\)\."
     r"|Estos datos quedan guardados en \S+-ficha\.txt"
@@ -563,6 +564,11 @@ LINEAS_DE_LA_FICHA = re.compile(
     r"|  ficha    \S+-ficha\.txt"
     r"|  ✔ ficha \S+-ficha\.txt eliminada)\n", flags=re.M)
 LISTA_DE_REDES = "virsh net-list --all --name\n"
+ESTADO_EN_LA_ESPERA = re.compile(
+    r"^(virsh domifaddr (\S+) --source agent\n)virsh domstate \2\n"
+    # Si el agente dio la IP, lo siguiente es preguntarle por cloud-init (o, tras
+    # reiniciarla, mirar su definición): entonces no debía preguntar el estado
+    r"(?!virsh (?:qemu-agent-command|dumpxml) \2\b)", flags=re.M)
 REGISTRO = "(registro de los mocks)"
 
 
@@ -575,6 +581,8 @@ def sin_lo_propio(b, ea, eb):
             eb[REGISTRO].count(LISTA_DE_REDES) == ea[REGISTRO].count(LISTA_DE_REDES) + 1:
         # La de más va justo antes de la otra (en la preparación puede haber más)
         eb[REGISTRO] = eb[REGISTRO].replace(LISTA_DE_REDES * 2, LISTA_DE_REDES, 1)
+    if REGISTRO in eb:
+        eb[REGISTRO] = ESTADO_EN_LA_ESPERA.sub(r"\1", eb[REGISTRO])
     return b, eb
 
 
