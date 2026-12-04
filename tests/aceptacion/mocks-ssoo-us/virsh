@@ -12,6 +12,14 @@
 #                           estado, FALLA (falla solo domstate) o CAIDO (falla
 #                           también el list --all siguiente)
 #   MOCK_SE_APAGA_AL_ARRANCAR=1  tras «virsh start», la máquina se apaga
+#   MOCK_SHUTDOWN_NUNCA_DESDE="DOMINIO:N"  desde su N-ésimo «virsh shutdown», ese
+#                           dominio ya no se apaga
+#   MOCK_EJECT_CONFIG_FALLA_PRIMERA=1  el primer «change-media --eject --config» de
+#                           cada dominio falla sin expulsar; los siguientes, normal
+#
+# Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
+# estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
+# instantáneas y no se le pasa --snapshots-metadata.
 
 S="${MOCK_STATE:?MOCK_STATE no definido}"
 ORIGINAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mocks" && pwd)/virsh"
@@ -45,8 +53,34 @@ if [[ "$cmd" == start && -n "${MOCK_SE_APAGA_AL_ARRANCAR:-}" ]]; then
     exit 0
 fi
 
+if [[ "$cmd" == shutdown && -n "${MOCK_SHUTDOWN_NUNCA_DESDE:-}" &&
+      "$2" == "${MOCK_SHUTDOWN_NUNCA_DESDE%%:*}" ]]; then
+    n=0
+    [[ -f "$S/shutdown-n-$2" ]] && n="$(cat "$S/shutdown-n-$2")"
+    n=$(( n + 1 ))
+    echo "$n" > "$S/shutdown-n-$2"
+    if (( n >= ${MOCK_SHUTDOWN_NUNCA_DESDE##*:} )); then
+        echo "virsh $*" >> "$S/log"
+        echo "Domain '$2' is being shutdown"
+        exit 0
+    fi
+fi
+if [[ "$cmd" == change-media && " $* " == *" --config "* &&
+      -n "${MOCK_EJECT_CONFIG_FALLA_PRIMERA:-}" && ! -e "$S/dominios/$2/eject-config-fallado" ]]; then
+    touch "$S/dominios/$2/eject-config-fallado"
+    echo "virsh $*" >> "$S/log"
+    echo "error: fallo puntual al expulsar (simulado)" >&2
+    exit 1
+fi
+if [[ "$cmd" == undefine && " $* " != *" --snapshots-metadata "* ]] &&
+   compgen -G "$S/dominios/$2/instantanea-*" > /dev/null; then
+    echo "virsh $*" >> "$S/log"
+    echo "error: Requested operation is not valid: cannot delete inactive domain with snapshots" >&2
+    exit 1
+fi
+
 case "$cmd" in
-    pool-*|net-define|net-start|net-autostart|net-undefine) ;;
+    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as) ;;
     *) exec "$ORIGINAL" "$@" ;;
 esac
 
@@ -87,6 +121,11 @@ case "$cmd" in
     net-autostart)
         [[ -f "$S/red-$1.xml" ]] || exit 1
         touch "$S/red-$1.autostart" ;;
+    snapshot-create-as)
+        # snapshot-create-as DOMINIO NOMBRE [--description TEXTO]
+        [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }
+        cp "$S/dominios/$1/estado" "$S/dominios/$1/instantanea-$2"
+        echo "Domain snapshot $2 created" ;;
     net-undefine)
         rm -f "$S/red-$1.xml" "$S/red-$1.inactiva"
         grep -vx "$1" "$S/redes.txt" > "$S/redes.tmp" || true

@@ -201,6 +201,12 @@
 3	ssoo-us ni un fallo puntual de virsh ni otros estados cuentan como apagada
 3	ssoo-us la máquina se apaga tras el arranque final: no agota el tiempo ni dice que está reiniciada
 4	ssoo-us --examen-glusterfs: cuatro nodos con siete discos, tres formateados
+4	ssoo-us --examen-glusterfs: tras el reinicio final los deja apagados, con la instantánea estado_inicial
+4	ssoo-us --examen-glusterfs y un nodo no se apaga: sigue con los demás y dice cómo tomarla
+4	ssoo-us --examen-glusterfs y falla la instantánea: avisa, quedan apagados y no da la orden de revertir
+4	ssoo-us --examen-glusterfs y un nodo no se apaga en el reinicio en frío: encendido, sin instantánea y fuera de la orden de revertir
+4	ssoo-us --examen-glusterfs y los nodos se apagan tras el arranque final: sin instantánea, y lo dice
+4	ssoo-us --examen-glusterfs con la ISO de cloud-init en la definición persistente: la quita antes, o no toma la instantánea
 4	ssoo-us --examen-glusterfs crea lo mismo que --limpiar --gluster-cluster --discos-nodo 7
 4	ssoo-us --examen-glusterfs con un clúster anterior: pregunta, avisa y lo rehace
 4	ssoo-us --dry-run --examen-glusterfs: no toca nada y enseña los siete discos

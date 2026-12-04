@@ -31,8 +31,8 @@ src/cloudinit.py  provision: user-data, meta-data y network-config
 src/virsh.py      provision: llamadas a virsh y análisis de su salida
 src/limpieza.py   provision: quién usa cada disco, qué se puede borrar,
                   conflictos con lo que ya existe y --limpiar (con confirmación)
-src/espera.py     provision: espera a cloud-init por el agente, apagado y
-                  reinicio en frío
+src/espera.py     provision: espera a cloud-init por el agente, apagado,
+                  reinicio en frío e instantánea de --examen-glusterfs
 src/maquina.py    provision: orden de virt-install, plan, creación y resumen de
                   una máquina suelta
 src/cluster.py    provision: base GlusterFS (--glusterfs y fase 1 del clúster)
@@ -153,7 +153,7 @@ tests/aceptacion/
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
-  mocks-ssoo-us/       virsh (silos y crear redes; el resto, al de mocks/) e ip,
+  mocks-ssoo-us/       virsh (silos, crear redes e instantáneas; el resto, al de mocks/) e ip,
                        para silo-red.bats, espera.bats y examen.bats (de ssoo-us;
                        se editan)
   ORIGEN               de qué commit de ci-provision salen
@@ -212,7 +212,7 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 14 de
+`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 20 de
 `examen.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -422,10 +422,10 @@ Y uno de la 1.5.0 (2-dic), en `provision`:
 Y uno de la 1.6.0 (David, 3-dic), en `provision`:
 
 - **`--examen-glusterfs`** (`aplicar_examen`): la infraestructura de los controles de
-  GlusterFS con una orden. Es un alias de `--limpiar --gluster-cluster --discos-nodo
-  7`: activa esas opciones y a partir de ahí el código es el del clúster. Solo
-  cambian los mensajes que no valdrían (los que sugieren `--limpiar`, `--base` u otro
-  nombre de máquina) y se avisa de lo que se pierde al eliminar.
+  GlusterFS con una orden. Activa `--limpiar --gluster-cluster --discos-nodo 7` y usa
+  el código del clúster, con dos diferencias: los mensajes que no valdrían (los que
+  sugieren `--limpiar`, `--base` u otro nombre de máquina, y el aviso de lo que se
+  pierde al eliminar) y la entrega, apagados y con instantánea (abajo).
   - **Siete discos en todos los nodos**, para que la orden larga dé lo mismo. Un disco
     vacío ocupa unos 200 KB.
   - **No admite lo que cambia el estado de partida** (`--base`, `--imagen`, `--tam`,
@@ -437,8 +437,21 @@ Y uno de la 1.6.0 (David, 3-dic), en `provision`:
     algo responde en la IP de un nodo (suelen ser los del boletín hechos a mano y
     encendidos) se dice cómo eliminarlo en lugar de proponer otras IP. Nunca se
     aconseja `rm`: `--listar` enseña como sueltos los discos de otro prefijo.
-  - No está en el asistente, donde se llega a lo mismo con «Eliminar antes…» y «7
-    discos por nodo».
+  - **Entrega los nodos apagados, con la instantánea `estado_inicial`** (David, 4-dic;
+    `apagar_con_instantanea` en `espera.py`): tras el reinicio en frío, los que han
+    vuelto a responder se apagan y se toma de cada uno una instantánea interna con la
+    máquina apagada (`--atomic`; guarda los discos qcow2 y la definición
+    persistente). Si la definición persistente aún tiene la ISO de cloud-init, se
+    intenta expulsar otra vez y, si sigue, no se toma (al revertirla fallaría: S1 de
+    la FAQ). Un nodo que no se apaga o se queda sin instantánea es un AVISO, no un
+    error: el resumen dice en su nota por qué y si está encendido o apagado
+    (`anotar_sin_instantanea` mira `domstate`), la orden de revertir solo lleva los
+    que la tienen y, si falta en alguno, propone repetir la orden. La orden larga
+    sigue igual (encendidos, sin instantánea).
+    Apagar todas las máquinas de `provision` queda para la 1.7.0, y las instantáneas
+    del boletín, para cuando se vea si chocan con sus enunciados.
+  - No está en el asistente, donde se llega a la misma infraestructura con «Eliminar
+    antes…» y «7 discos por nodo» (sin el apagado ni la instantánea).
   - Tests en `tests/aceptacion/examen.bats` y `test_provision_opciones.py`. En
     `equivalencia.py` no hay casos: `ci-provision` no tiene esta opción.
 

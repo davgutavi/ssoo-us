@@ -132,11 +132,39 @@ antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso
 ssoo-us provision --examen-glusterfs
 ```
 
-Solo si te lo pide tu profesor. Crea de cero la misma infraestructura con siete
-discos por nodo (`vdb`..`vdh`); solo los tres primeros se formatean y se montan.
+Solo si te lo pide tu profesor. Deja recién creados, desde cero, la imagen base
+`gluster-base.qcow2` y los cuatro nodos `server1`..`server4`:
+
+- IP fija `.10` a `.13` de tu red, 1 GB de RAM y 1 vCPU cada uno.
+- **Siete discos extra** de 40G en cada nodo (`vdb`..`vdh`): `vdb`, `vdc` y `vdd`
+  en xfs y montados en `/gluster1`..`/gluster3`; `vde`..`vdh`, sin formatear.
+- `glusterd` habilitado (arranca con el nodo) y `/etc/hosts` con los cuatro nombres.
+- Se entra con `ssh administrador@IP` (tu clave pública) y, por consola, como
+  `root` (contraseña `s1st3mas`).
+
+Tarda unos cuatro minutos. Los deja **apagados**, cada uno con la instantánea
+`estado_inicial`. Para arrancarlos (con tu usuario en lugar de `usuario`):
+
+```bash
+for n in server1 server2 server3 server4; do virsh start usuario-$n; done
+```
+
+Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde lo
+que hayas hecho en ellos), revierte la instantánea y arráncalos después:
+
+```bash
+for n in server1 server2 server3 server4; do virsh destroy usuario-$n; virsh snapshot-revert usuario-$n estado_inicial; done
+```
+
+El resumen del final te da estas órdenes con tus nombres, y quedan también en la
+ficha de cada nodo (`~/imagenesMV/server1-ficha.txt`...).
 
 > ⚠️ **Elimina antes** `server1`..`server4`, la imagen base y sus discos, si
-> existen, con todo lo que hayas hecho en ellos. Te enseña la lista y te pregunta.
+> existen, con todo lo que hayas hecho en ellos. Te enseña la lista y te
+> pregunta; si contestas que no, no toca nada.
+
+Detalles, opciones y qué hacer si falla, en la
+[referencia completa](docs/provision.md#caso-examen).
 
 <a id="asistente"></a>
 ## 🧭 Asistente con menús

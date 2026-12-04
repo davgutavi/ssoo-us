@@ -324,8 +324,75 @@ def reiniciar_en_frio(o, vms):
         if vm in o.paradas:
             continue
         if on_reboot_vivo(vm) == "restart":
-            print("✔ %s reiniciada: ya puedes reiniciarla desde dentro y tomar instantáneas." % vm)
+            if o.examen:
+                print("✔ %s reiniciada con su configuración definitiva." % vm)
+            else:
+                print("✔ %s reiniciada: ya puedes reiniciarla desde dentro y tomar instantáneas."
+                      % vm)
         else:
             fallidas.append(vm)
     if fallidas:
         aviso_on_reboot(fallidas)
+    # Las que han vuelto a arrancar bien y responden
+    return [vm for vm in arrancadas
+            if vm not in o.paradas and vm not in fallidas and vm not in pendientes]
+
+
+# Entrega de --examen-glusterfs: apagadas y con una instantánea
+#
+# Tras el reinicio en frío (ya con la definición persistente y respondiendo),
+# se apagan y se toma de cada una la instantánea estado_inicial. Apagada, la
+# instantánea es interna a sus discos qcow2 y guarda la definición persistente
+# (on_reboot=restart): al revertirla, la máquina queda como recién creada y
+# apagada. Se dejan apagadas. Si la definición persistente aún tiene la ISO de
+# cloud-init, no se toma: al revertirla fallaría (fallo S1 de la FAQ).
+
+INSTANTANEA_INICIAL = "estado_inicial"
+
+
+def apagar_con_instantanea(o, vms):
+    if not vms:
+        return
+    print("→ Apagando %d máquina(s) y tomando de cada una la instantánea %s…"
+          % (len(vms), INSTANTANEA_INICIAL))
+    for vm in vms:
+        virsh("shutdown", vm)
+    err = sys.stderr
+    for vm in vms:
+        if not esperar_apagada(o, vm):
+            o.notas_entrega[vm] = "encendida y sin la instantánea %s" % INSTANTANEA_INICIAL
+            print("AVISO: %s no se ha apagado en %ds: sigue encendida y sin la instantánea."
+                  % (vm, o.esperas["SHUTDOWN_TIMEOUT"]), file=err)
+            print("       Apágala (virsh shutdown %s) y, ya apagada, tómala tú:" % vm, file=err)
+            print("         virsh snapshot-create-as %s %s --atomic" % (vm, INSTANTANEA_INICIAL),
+                  file=err)
+            continue
+        unidad = cloudinit_unidad(vm)
+        if unidad:
+            virsh("change-media", vm, unidad, "--eject", "--config")
+            if cloudinit_unidad(vm):
+                o.notas_entrega[vm] = "apagada, pero sin la instantánea %s" % INSTANTANEA_INICIAL
+                print("AVISO: %s está apagada, pero no se toma su instantánea: sigue enganchada la"
+                      % vm, file=err)
+                print("       ISO de cloud-init (unidad %s), y al revertirla fallaría. Quítala y"
+                      % unidad, file=err)
+                print("       tómala tú:", file=err)
+                print("         virsh change-media %s %s --eject --config" % (vm, unidad), file=err)
+                print("         virsh snapshot-create-as %s %s --atomic"
+                      % (vm, INSTANTANEA_INICIAL), file=err)
+                continue
+        codigo, _, errores = virsh("snapshot-create-as", vm, INSTANTANEA_INICIAL,
+                                   "--description", "Recién creada por ssoo-us provision %s"
+                                   % OPCION_EXAMEN, "--atomic")
+        if codigo == 0:
+            o.con_instantanea.append(vm)
+            print("✔ %s apagada, con la instantánea %s." % (vm, INSTANTANEA_INICIAL))
+        else:
+            o.notas_entrega[vm] = "apagada, pero sin la instantánea %s" % INSTANTANEA_INICIAL
+            print("AVISO: %s está apagada, pero no se ha podido tomar su instantánea:" % vm,
+                  file=err)
+            for linea in lineas_no_vacias(errores):
+                print("       %s" % linea, file=err)
+            print("       La máquina está bien. Si quieres la instantánea, tómala tú:", file=err)
+            print("         virsh snapshot-create-as %s %s --atomic" % (vm, INSTANTANEA_INICIAL),
+                  file=err)

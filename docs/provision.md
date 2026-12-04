@@ -391,23 +391,93 @@ ssoo-us provision --limpiar --gluster-cluster
 ssoo-us provision --examen-glusterfs
 ```
 
-Equivale a `--limpiar --gluster-cluster --discos-nodo 7`: cuatro nodos con siete
-discos extra (`vdb`..`vdh`), de los que solo se formatean y se montan los tres
-primeros. No está en el asistente.
+Solo si te lo pide tu profesor. Deja la infraestructura de los controles de
+GlusterFS **recién creada, desde cero**, con una sola orden. No está en el
+asistente.
 
-- **Elimina antes** los nodos, la imagen base y sus discos si ya existen, con todo
-  lo que hayas hecho en ellos. Te enseña la lista y te pregunta (con `--si`, no).
-- **Se combina solo con** `--si`, `--prefijo`, `--ip-inicial`, `--red`, `--ram`,
-  `--vcpus`, `--no-root`, `--no-virt-viewer`, `--no-ficha` y `--dry-run`
-  (`--limpiar` se admite, pero no hace falta). Con otra opción de crear o gestionar
-  máquinas, o con un nombre de máquina, error 10.
-- **Si te dice que hay discos que no se pueden eliminar** (error 21), es que los usa
-  otra máquina o que hay copias suyas. Pasa, por ejemplo, con nodos hechos a mano
-  cuyos discos se llaman de otra forma: elimínalos antes con `--eliminar`, que borra
-  los discos que tienen conectados. Si los discos de una máquina tuya están fuera del
-  silo, tienes que eliminarla tú con `virsh`.
-- **Si te dice que algo responde ya en una IP** (error 42), suele ser un nodo hecho a
-  mano que está encendido: elimínalo también con `--eliminar`.
+**Qué hace, en este orden:**
+
+1. **Elimina lo que ya tengas** de esta infraestructura: las máquinas
+   `usuario-server1`..`usuario-server4`, sus discos (`server1.qcow2`,
+   `server1-vdb.qcow2`...), la imagen base `gluster-base.qcow2`, sus ficheros
+   cloud-init y sus fichas. **Se pierde todo lo que hayas hecho en esas
+   máquinas** (por ejemplo, el boletín 2). Antes te enseña la lista exacta de lo
+   que va a eliminar y te pregunta; si contestas que no, no crea ni elimina nada.
+   Nunca toca otras máquinas ni otros ficheros de tu silo.
+2. **Construye la imagen base** `gluster-base.qcow2`, como en el
+   [boletín 2](#caso-cluster): Ubuntu 24.04 con `glusterfs-server` instalado y
+   `glusterd` habilitado.
+3. **Crea los cuatro nodos** y espera a que terminen de configurarse. Después
+   los apaga y los vuelve a arrancar, para que usen su configuración definitiva.
+4. **Los apaga y toma de cada uno la instantánea `estado_inicial`**, con la
+   máquina apagada. **Los deja apagados.**
+
+**La infraestructura que queda:**
+
+| | Cada nodo (`server1`..`server4`) |
+|---|---|
+| Máquina | `usuario-server1`..`usuario-server4`, con nombre de host `server1`..`server4` |
+| IP fija | `192.168.XXX.10`, `.11`, `.12` y `.13` de tu red |
+| Sistema | Ubuntu 24.04, copia COW de `gluster-base.qcow2` |
+| RAM y vCPU | 1 GB y 1 vCPU |
+| Discos extra | **Siete** de 40G: `vdb`..`vdh` |
+| Formateados | `vdb`, `vdc` y `vdd`, en xfs y montados en `/gluster1`, `/gluster2` y `/gluster3` (desde `/etc/fstab`) |
+| Sin formatear | `vde`, `vdf`, `vdg` y `vdh`: sin particiones ni sistema de ficheros |
+| GlusterFS | `glusterfs-server` instalado y `glusterd` habilitado (arranca con el nodo) |
+| `/etc/hosts` | Con los cuatro nombres (`server1`..`server4`) y sus IP |
+| Acceso | `ssh administrador@IP` con tu clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
+
+Tarda unos cuatro minutos. Al terminar enseña un resumen con todo esto y con las
+órdenes de abajo, que queda también en la ficha de cada nodo
+(`server1-ficha.txt`..`server4-ficha.txt`).
+
+Para **arrancarlos** (en lugar de `usuario`, tu usuario, o tu `--prefijo` si usaste
+uno):
+
+```bash
+for n in server1 server2 server3 server4; do virsh start usuario-$n; done
+```
+
+Para **volver a dejarlos como recién creados** sin construirlos de nuevo, se
+revierte la instantánea `estado_inicial` de los cuatro. Se pierde todo lo que hayas
+hecho en ellos. Quedan apagados; después, arráncalos como arriba:
+
+```bash
+for n in server1 server2 server3 server4; do virsh destroy usuario-$n; virsh snapshot-revert usuario-$n estado_inicial; done
+```
+
+En los que ya estén apagados, `virsh destroy` da un error: no pasa nada. Si algún
+nodo se quedó sin la instantánea, el resumen ya te da la orden sin él.
+
+> ⚠️ **No borres `gluster-base.qcow2`** mientras existan los nodos: son copias suyas.
+
+**Opciones:** se combina solo con `--si`, `--prefijo`, `--ip-inicial`, `--red`,
+`--ram`, `--vcpus`, `--no-root`, `--no-virt-viewer`, `--no-ficha` y `--dry-run`
+(`--limpiar` se admite, pero no hace falta). Con cualquier otra opción de crear o
+gestionar máquinas, o con un nombre de máquina, da el error 10 y no toca nada.
+Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
+
+**Crea lo mismo que** `ssoo-us provision --limpiar --gluster-cluster --discos-nodo
+7`, que sigue funcionando igual (esa orden deja los nodos encendidos y sin
+instantánea).
+
+**Si algo falla:**
+
+- **Discos que no se pueden eliminar** (error 21): los usa otra máquina o hay
+  copias suyas. Pasa, por ejemplo, con nodos hechos a mano cuyos discos se llaman
+  de otra forma: elimínalos antes con `--eliminar`, que borra los discos que tienen
+  conectados. Si los discos de una máquina tuya están fuera del silo, tienes que
+  eliminarla tú con `virsh`.
+- **Algo responde ya en una IP** (error 42): suele ser un nodo hecho a mano que
+  está encendido. Elimínalo también con `--eliminar`.
+- **Un nodo se apaga durante la espera**: puede haber quedado a medio configurar.
+  Repite la orden tal cual.
+- **Algún nodo se queda sin la instantánea** (se agota la espera, no se apaga, no
+  vuelve a responder tras el reinicio, falla la instantánea...): el resumen lo dice
+  en su nota, junto con si ha quedado encendido o apagado. La orden para revertir
+  solo lleva los nodos que la tienen. Lo más seguro es repetir la orden, que los
+  elimina y los vuelve a crear todos (el resumen te la da). En algunos casos, el
+  aviso te da también la orden para tomarla tú.
 
 <a id="caso-base-propia"></a>
 ### **Si ya tienes tu imagen base y solo quieres los nodos**

@@ -41,6 +41,105 @@ huella() {
     done
 }
 
+@test "ssoo-us --examen-glusterfs: tras el reinicio final los deja apagados, con la instantánea estado_inicial" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "Estado       : apagados, cada uno con la instantánea estado_inicial (recién creado)"
+    assert_output --partial "for n in server1 server2 server3 server4; do virsh start ${USUARIO}-\$n; done"
+    assert_output --partial "virsh destroy ${USUARIO}-\$n; virsh snapshot-revert ${USUARIO}-\$n estado_inicial; done"
+    refute_output --partial "AVISO"
+    local n d ultimo_start instantanea
+    for n in server1 server2 server3 server4; do
+        d="$MOCK_STATE/dominios/${USUARIO}-$n"
+        assert_equal "$(cat "$d/estado")" "shut off"
+        # Tomada con la máquina apagada, y después del reinicio en frío
+        assert_equal "$(cat "$d/instantanea-estado_inicial")" "shut off"
+        ultimo_start="$(grep -n "^virsh start ${USUARIO}-$n\$" "$MOCK_STATE/log" | tail -1 | cut -d: -f1)"
+        instantanea="$(grep -n "^virsh snapshot-create-as ${USUARIO}-$n estado_inicial " "$MOCK_STATE/log" | cut -d: -f1)"
+        [ -n "$ultimo_start" ] && [ "$instantanea" -gt "$ultimo_start" ]
+        grep -q "^virsh snapshot-create-as ${USUARIO}-$n estado_inicial .* --atomic\$" "$MOCK_STATE/log"
+        grep -qF "snapshot-revert ${USUARIO}-\$n estado_inicial" "$SILO/$n-ficha.txt"
+        grep -qF "Estado       : apagados" "$SILO/$n-ficha.txt"
+    done
+    # Repetirla elimina también las instantáneas (undefine --snapshots-metadata)
+    run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "dominio ${USUARIO}-server1 eliminado"
+    assert_equal "$(grep -c "snapshot-create-as" "$MOCK_STATE/log")" 8
+}
+
+@test "ssoo-us --examen-glusterfs y un nodo no se apaga: sigue con los demás y dice cómo tomarla" {
+    export CI_PROVISION_SHUTDOWN_TIMEOUT=2
+    # server3 se apaga en el reinicio en frío, pero no en el apagado final
+    MOCK_SHUTDOWN_NUNCA_DESDE="${USUARIO}-server3:2" run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "AVISO: ${USUARIO}-server3 no se ha apagado en 2s: sigue encendida y sin la instantánea."
+    assert_output --partial "virsh snapshot-create-as ${USUARIO}-server3 estado_inicial --atomic"
+    assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
+    assert_output --partial "Estado       : 3 de los 4 nodos, apagados y con la instantánea estado_inicial; los"
+    # La orden de revertir, solo con los que la tienen; y cómo tenerla en todos
+    assert_output --partial "for n in server1 server2 server4; do virsh destroy"
+    assert_output --partial "Para tenerla en todos, lo más seguro es repetir la orden"
+    [ ! -e "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial" ]
+    [ -e "$MOCK_STATE/dominios/${USUARIO}-server4/instantanea-estado_inicial" ]
+}
+
+@test "ssoo-us --examen-glusterfs y un nodo no se apaga en el reinicio en frío: encendido, sin instantánea y fuera de la orden de revertir" {
+    export CI_PROVISION_SHUTDOWN_TIMEOUT=2
+    MOCK_SHUTDOWN_NUNCA_DESDE="${USUARIO}-server3:1" run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "${USUARIO}-server3"
+    assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
+    assert_output --partial "for n in server1 server2 server4; do virsh destroy"
+    refute_output --regexp "snapshot-revert ${USUARIO}-server3"
+    assert_equal "$(grep -c "snapshot-create-as ${USUARIO}-server3 " "$MOCK_STATE/log")" 0
+    assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server3/estado")" "running"
+}
+
+@test "ssoo-us --examen-glusterfs y los nodos se apagan tras el arranque final: sin instantánea, y lo dice" {
+    MOCK_SE_APAGA_AL_ARRANCAR=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial (mira la nota de cada uno)"
+    assert_output --partial "; sin la instantánea estado_inicial"
+    assert_output --partial "Para tenerla en todos, lo más seguro es repetir la orden"
+    assert_output --partial "provision --si --examen-glusterfs"
+    refute_output --partial "snapshot-revert"
+    run grep -c "snapshot-create-as" "$MOCK_STATE/log"
+    assert_output "0"
+}
+
+@test "ssoo-us --examen-glusterfs con la ISO de cloud-init en la definición persistente: la quita antes, o no toma la instantánea" {
+    # Si se expulsa, instantánea
+    MOCK_ISO_PERSISTENTE=1 run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "Estado       : apagados, cada uno con la instantánea estado_inicial (recién creado)"
+    # También si no sale al terminar cloud-init, pero sí al volver a intentarlo, ya apagada
+    MOCK_ISO_PERSISTENTE=1 MOCK_EJECT_CONFIG_FALLA_PRIMERA=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "AVISO: no se ha podido expulsar el medio de cloud-init de ${USUARIO}-server1"
+    assert_output --partial "Estado       : apagados, cada uno con la instantánea estado_inicial (recién creado)"
+    # Si no, ninguna: al revertirla fallaría
+    MOCK_ISO_PERSISTENTE=1 MOCK_EJECT_NUNCA=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "pero no se toma su instantánea: sigue enganchada la"
+    assert_output --partial "virsh change-media ${USUARIO}-server1 sda --eject --config"
+    assert_output --partial "OJO: apagada, pero sin la instantánea estado_inicial"
+    assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial"
+    [ ! -e "$MOCK_STATE/dominios/${USUARIO}-server1/instantanea-estado_inicial" ]
+}
+
+@test "ssoo-us --examen-glusterfs y falla la instantánea: avisa, quedan apagados y no da la orden de revertir" {
+    MOCK_FALLA="snapshot-create-as" run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "está apagada, pero no se ha podido tomar su instantánea:"
+    assert_output --partial "snapshot-create-as ha fallado (simulado)"
+    assert_output --partial "OJO: apagada, pero sin la instantánea estado_inicial"
+    assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial"
+    assert_output --partial "do virsh start ${USUARIO}-"
+    refute_output --partial "snapshot-revert"
+    assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server1/estado")" "shut off"
+}
+
 @test "ssoo-us --examen-glusterfs crea lo mismo que --limpiar --gluster-cluster --discos-nodo 7" {
     run bash "$SCRIPT" --no-ficha --examen-glusterfs </dev/null
     assert_success
@@ -53,6 +152,11 @@ huella() {
     refute_output --partial "se pierde todo"
     refute_output --partial "--examen-glusterfs"
     huella > "$BATS_TEST_TMPDIR/larga"
+    # La larga no cambia: encendidos y sin instantánea
+    refute_output --partial "estado_inicial"
+    run grep -c "snapshot-create-as" "$MOCK_STATE/log"
+    assert_output "0"
+    assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server1/estado")" "running"
     [ -s "$BATS_TEST_TMPDIR/corta" ]
     diff "$BATS_TEST_TMPDIR/corta" "$BATS_TEST_TMPDIR/larga"
 }
@@ -94,6 +198,7 @@ huella() {
     assert_output --partial "(--dry-run: no se elimina nada)"
     assert_output --partial "Fase 2: 4 nodos, cada uno con 7 discos extra de 40G"
     assert_output --partial "server1-vdh.qcow2"
+    assert_output --partial "Después se apagarían y se tomaría de cada uno la instantánea estado_inicial"
     dominio_existe "${USUARIO}-server1"
     [ ! -e "$SILO/server1-vde.qcow2" ]
 }

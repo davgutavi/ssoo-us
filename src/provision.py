@@ -171,6 +171,9 @@ class Opciones:
         self.exigir_estado_ci = False  # True: no vale asumir (la base GlusterFS)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
         self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
+        # Entrega de --examen-glusterfs (espera.py: apagar_con_instantanea)
+        self.con_instantanea = []     # nodos apagados con la instantánea estado_inicial
+        self.notas_entrega = {}       # nodo → por qué no la tiene
 
     @property
     def modo_gestion(self):
@@ -227,10 +230,11 @@ Opciones:
   --discos-nodo N      Discos extra por nodo del clúster, de {discos_nodo} a {max_discos_nodo} (por defecto
                        {discos_nodo}, como el boletín; con {max_discos_nodo}, como crea-entorno.sh). Solo los
                        tres primeros se formatean y se montan.
-  {opcion_examen}   La infraestructura de los controles de GlusterFS. Equivale a
+  {opcion_examen}   La infraestructura de los controles de GlusterFS. Como
                        --limpiar --gluster-cluster --discos-nodo {max_discos_nodo}: ELIMINA los nodos, la
                        imagen base y sus discos si ya existen (previa confirmación) y
-                       los crea de nuevo. Solo se combina con --si, --prefijo,
+                       los crea de nuevo; al terminar, los deja apagados y con la
+                       instantánea {instantanea}. Solo se combina con --si, --prefijo,
                        --ip-inicial, --red, --ram, --vcpus, --no-root,
                        --no-virt-viewer, --no-ficha y --dry-run (--limpiar sobra).
   --ip-inicial N       Último número de la IP del primer nodo del clúster (por defecto
@@ -314,7 +318,7 @@ Ejemplos (XXX es el tercer número de tu red virtual; lo ves en el resumen de --
 def texto_ayuda(o):
     return AYUDA_PROVISION.format(
         programa=PROGRAMA, version=VERSION, orden=orden_provision(), silo=o.silo,
-        opcion_examen=OPCION_EXAMEN,
+        opcion_examen=OPCION_EXAMEN, instantanea=INSTANTANEA_INICIAL,
         usuario=o.usuario, imagen_noble=IMAGEN_NOBLE, imagen_debian=IMAGEN_DEBIAN,
         tam_extra=TAM_DISCO_EXTRA, compartido=o.dir_compartido, cluster_base=CLUSTER_BASE,
         n_nodos=len(CLUSTER_NODOS), nodos=" ".join(CLUSTER_NODOS),
@@ -479,7 +483,7 @@ def aplicar_examen(o):
         ("--ssh-pass", o.ssh_pass), ("--no-wait", o.no_wait)) if dada]
     if sobran:
         fallar(10, "%s no se combina con %s.\n"
-                   "Ya equivale a --limpiar --gluster-cluster --discos-nodo %d. Solo admite --si, "
+                   "Ya hace lo de --limpiar --gluster-cluster --discos-nodo %d. Solo admite --si, "
                    "--prefijo,\n--ip-inicial, --red, --ram, --vcpus, --no-root, --no-virt-viewer, "
                    "--no-ficha y --dry-run (y --limpiar, que sobra)."
                % (OPCION_EXAMEN, ", ".join(sobran), len(UNIDADES_POSIBLES_NODO)))

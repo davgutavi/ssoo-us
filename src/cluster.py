@@ -124,6 +124,10 @@ def mostrar_plan_cluster(o):
     print()
     print("Al terminar cloud-init en los nodos, se expulsaría su medio y se apagarían y se")
     print("volverían a arrancar, para que se ejecuten con su configuración definitiva.")
+    if o.examen:
+        print("Después se apagarían y se tomaría de cada uno la instantánea %s; se"
+              % INSTANTANEA_INICIAL)
+        print("quedarían apagados.")
     print()
     print("No se ha creado ni modificado ninguna máquina, disco ni red.")
 
@@ -191,6 +195,62 @@ def crear_base_gluster(o, vm, host, disco):
           % (os.path.basename(disco), vm))
 
 
+def anotar_sin_instantanea(o, nodos):
+    """--examen-glusterfs: por qué no tiene la instantánea cada nodo que no pasó por
+    apagar_con_instantanea (espera agotada, no volvió a responder, no se pudo
+    reiniciar...). Lo que importa es cómo ha quedado: encendido o apagado."""
+    for vm in nodos:
+        if vm in o.con_instantanea or vm in o.notas_entrega or vm in o.paradas:
+            continue
+        apagada = virsh_salida("domstate", vm).strip() == "shut off"
+        o.notas_entrega[vm] = "%s y sin la instantánea %s" % (
+            "apagada" if apagada else "encendida", INSTANTANEA_INICIAL)
+
+
+def nota_nodo(o, vm):
+    """Lo que se dice de un nodo en el resumen: "" si todo ha ido bien."""
+    nota = nota_de_parada(o, vm)
+    if not o.examen or vm in o.con_instantanea or o.paradas.get(vm) == "eliminada":
+        return nota
+    if nota:
+        return "%s; sin la instantánea %s" % (nota, INSTANTANEA_INICIAL)
+    return o.notas_entrega.get(vm, "sin la instantánea %s" % INSTANTANEA_INICIAL)
+
+
+def resumen_entrega_examen(o):
+    """--examen-glusterfs: cómo quedan los nodos, cómo arrancarlos y cómo volver
+    a dejarlos como recién creados."""
+    con = [host for host in CLUSTER_NODOS
+           if "%s-%s" % (o.prefijo_dominio, host) in o.con_instantanea]
+    if len(con) == len(CLUSTER_NODOS):
+        print("Estado       : apagados, cada uno con la instantánea %s (recién creado)"
+              % INSTANTANEA_INICIAL)
+    elif con:
+        print("Estado       : %d de los %d nodos, apagados y con la instantánea %s; los"
+              % (len(con), len(CLUSTER_NODOS), INSTANTANEA_INICIAL))
+        print("               demás, sin ella (mira su nota)")
+    else:
+        print("Estado       : ningún nodo tiene la instantánea %s (mira la nota de cada uno)"
+              % INSTANTANEA_INICIAL)
+    print()
+    print("Para arrancarlos:")
+    print("  for n in %s; do virsh start %s-$n; done"
+          % (" ".join(CLUSTER_NODOS), o.prefijo_dominio))
+    if con:
+        print()
+        print("Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde")
+        print("lo que hayas hecho en ellos), y después arrancarlos como arriba:")
+        print("  for n in %s; do virsh destroy %s-$n; virsh snapshot-revert %s-$n %s; done"
+              % (" ".join(con), o.prefijo_dominio, o.prefijo_dominio, INSTANTANEA_INICIAL))
+        print("  (en los que ya estén apagados, virsh destroy da un error: no pasa nada)")
+    if len(con) < len(CLUSTER_NODOS):
+        print()
+        print("Para tenerla en todos, lo más seguro es repetir la orden (elimina los %d nodos"
+              % len(CLUSTER_NODOS))
+        print("y los vuelve a crear):")
+        print("  %s" % orden_ejecutada(o))
+
+
 def print_summary_cluster(o):
     base_disco = disco_base_cluster(o)
     print("-------------------------------------------")
@@ -201,7 +261,7 @@ def print_summary_cluster(o):
     print("Nodos        :")
     for host, ip_fija in zip(CLUSTER_NODOS, o.cluster_ips):
         vm = "%s-%s" % (o.prefijo_dominio, host)
-        nota = nota_de_parada(o, vm)
+        nota = nota_nodo(o, vm)
         print("  %-28s %-16s hostname %s%s" % (vm, o.ips_detectadas.get(vm) or ip_fija, host,
                                                "  OJO: " + nota if nota else ""))
     print("RAM / vCPUs  : %d MB / %d por nodo" % (o.ram_mb, o.vcpus))
@@ -211,6 +271,8 @@ def print_summary_cluster(o):
     print("               %s%s" % (texto_discos_montados(o), texto_discos_sin_formatear(o)))
     print("GlusterFS    : glusterfs-server instalado y glusterd habilitado en todos")
     print("/etc/hosts   : con los %d nombres, en todos" % len(CLUSTER_NODOS))
+    if o.examen:
+        resumen_entrega_examen(o)
     print()
     print("Acceso (igual en todos los nodos, con la IP de cada uno):")
     vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_NODOS[0])
@@ -269,9 +331,13 @@ def ejecutar_cluster(o):
         for vm in listos:
             eject_cloudinit_media(vm)
         if listos:
-            reiniciar_en_frio(o, listos)
+            reiniciados = reiniciar_en_frio(o, listos)
+            if o.examen:
+                apagar_con_instantanea(o, reiniciados)
         if sin_terminar:
             aviso_sin_terminar(o, sin_terminar)
+        if o.examen:
+            anotar_sin_instantanea(o, nodos)
 
     # Sin ficha de los nodos que ya no existen
     existen = [(host, vm) for host, vm in zip(CLUSTER_NODOS, nodos)
