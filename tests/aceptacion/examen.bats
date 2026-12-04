@@ -46,7 +46,8 @@ huella() {
     assert_success
     assert_output --partial "Estado       : apagados, cada uno con la instantánea estado_inicial (recién creado)"
     assert_output --partial "for n in server1 server2 server3 server4; do virsh start ${USUARIO}-\$n; done"
-    assert_output --partial "virsh destroy ${USUARIO}-\$n; virsh snapshot-revert ${USUARIO}-\$n estado_inicial; done"
+    assert_output --partial "do virsh snapshot-revert ${USUARIO}-\$n estado_inicial; done"
+    refute_output --partial "virsh destroy"
     refute_output --partial "AVISO"
     local n d ultimo_start instantanea
     for n in server1 server2 server3 server4; do
@@ -78,7 +79,7 @@ huella() {
     assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
     assert_output --partial "Estado       : 3 de los 4 nodos, apagados y con la instantánea estado_inicial; los"
     # La orden de revertir, solo con los que la tienen; y cómo tenerla en todos
-    assert_output --partial "for n in server1 server2 server4; do virsh destroy"
+    assert_output --partial "for n in server1 server2 server4; do virsh snapshot-revert"
     assert_output --partial "Para tenerla en todos, lo más seguro es repetir la orden"
     [ ! -e "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial" ]
     [ -e "$MOCK_STATE/dominios/${USUARIO}-server4/instantanea-estado_inicial" ]
@@ -90,7 +91,7 @@ huella() {
     assert_success
     assert_output --partial "${USUARIO}-server3"
     assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
-    assert_output --partial "for n in server1 server2 server4; do virsh destroy"
+    assert_output --partial "for n in server1 server2 server4; do virsh snapshot-revert"
     refute_output --regexp "snapshot-revert ${USUARIO}-server3"
     assert_equal "$(grep -c "snapshot-create-as ${USUARIO}-server3 " "$MOCK_STATE/log")" 0
     assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server3/estado")" "running"

@@ -150,10 +150,11 @@ for n in server1 server2 server3 server4; do virsh start usuario-$n; done
 ```
 
 Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde lo
-que hayas hecho en ellos), revierte la instantánea y arráncalos después:
+que hayas hecho en ellos), revierte la instantánea (los que estén encendidos se
+apagan) y arráncalos después:
 
 ```bash
-for n in server1 server2 server3 server4; do virsh destroy usuario-$n; virsh snapshot-revert usuario-$n estado_inicial; done
+for n in server1 server2 server3 server4; do virsh snapshot-revert usuario-$n estado_inicial; done
 ```
 
 El resumen del final te da estas órdenes con tus nombres, y quedan también en la

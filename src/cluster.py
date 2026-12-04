@@ -239,10 +239,10 @@ def resumen_entrega_examen(o):
     if con:
         print()
         print("Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde")
-        print("lo que hayas hecho en ellos), y después arrancarlos como arriba:")
-        print("  for n in %s; do virsh destroy %s-$n; virsh snapshot-revert %s-$n %s; done"
-              % (" ".join(con), o.prefijo_dominio, o.prefijo_dominio, INSTANTANEA_INICIAL))
-        print("  (en los que ya estén apagados, virsh destroy da un error: no pasa nada)")
+        print("lo que hayas hecho en ellos; si están encendidos, se apagan), y después")
+        print("arrancarlos como arriba:")
+        print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
+              % (" ".join(con), o.prefijo_dominio, INSTANTANEA_INICIAL))
     if len(con) < len(CLUSTER_NODOS):
         print()
         print("Para tenerla en todos, lo más seguro es repetir la orden (elimina los %d nodos"

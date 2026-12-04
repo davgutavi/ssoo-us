@@ -440,14 +440,14 @@ for n in server1 server2 server3 server4; do virsh start usuario-$n; done
 
 Para **volver a dejarlos como recién creados** sin construirlos de nuevo, se
 revierte la instantánea `estado_inicial` de los cuatro. Se pierde todo lo que hayas
-hecho en ellos. Quedan apagados; después, arráncalos como arriba:
+hecho en ellos. No hace falta apagarlos antes: los que estén encendidos se apagan.
+Quedan apagados; después, arráncalos como arriba:
 
 ```bash
-for n in server1 server2 server3 server4; do virsh destroy usuario-$n; virsh snapshot-revert usuario-$n estado_inicial; done
+for n in server1 server2 server3 server4; do virsh snapshot-revert usuario-$n estado_inicial; done
 ```
 
-En los que ya estén apagados, `virsh destroy` da un error: no pasa nada. Si algún
-nodo se quedó sin la instantánea, el resumen ya te da la orden sin él.
+Si algún nodo se quedó sin la instantánea, el resumen ya te da la orden sin él.
 
 > ⚠️ **No borres `gluster-base.qcow2`** mientras existan los nodos: son copias suyas.
 
