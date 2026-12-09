@@ -429,7 +429,7 @@ asistente.
 | `/etc/hosts` | Con los cuatro nombres (`server1`..`server4`) y sus IP |
 | Acceso | `ssh administrador@IP` con tu clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
 
-Tarda unos cuatro minutos. Al terminar enseña un resumen con todo esto y con las
+Tarda entre cuatro y cinco minutos. Al terminar enseña un resumen con todo esto y con las
 órdenes de abajo, que queda también en la ficha de cada nodo
 (`server1-ficha.txt`..`server4-ficha.txt`).
 

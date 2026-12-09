@@ -143,7 +143,7 @@ Solo si te lo pide tu profesor. Deja recién creados, desde cero, la imagen base
 - Se entra con `ssh administrador@IP` (tu clave pública) y, por consola, como
   `root` (contraseña `s1st3mas`).
 
-Tarda unos cuatro minutos. Los deja **apagados**, cada uno con la instantánea
+Tarda entre cuatro y cinco minutos. Los deja **apagados**, cada uno con la instantánea
 `estado_inicial`. Para arrancarlos (con tu usuario en lugar de `usuario`):
 
 ```bash
