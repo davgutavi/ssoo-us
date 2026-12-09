@@ -580,23 +580,20 @@ desarrollo:
   `tests/test_diagnosis_admin.py`. `diagnosis` corre con el usuario del alumno
   y no recibe la terminal del profesor:
   - `ssoo-us-admin` se relanza con `sudo` como root (`--programa` le pasa el
-    `ssoo-us` elegido, porque sudo borra `SSOO_US`). Con `Defaults use_pty`,
-    `sudo -u ALUMNO` crearía una terminal intermedia a nombre del alumno, que
-    este podría abrir desde otra sesión suya para escribir en la pantalla del
-    profesor y leer lo que teclea (comprobado en Ubuntu 22.04 con sudo 1.9.9);
-    con root, esa terminal es de root.
+    `ssoo-us` elegido, porque sudo borra `SSOO_US`).
   - Como root, lanza `diagnosis` en un proceso con sesión propia, los grupos,
-    el gid y el uid del alumno, el entorno de `sudo -u ALUMNO -H`, la entrada
-    en `/dev/null` y la salida por una tubería, y la reenvía sin caracteres de
-    control. Ctrl+C o el cierre de la terminal terminan su grupo de procesos.
-  - Python va aislado (`-I`, sin los paquetes de usuario del alumno) y sin
-    búfer (`-u`).
+    el gid y el uid del alumno, un entorno mínimo (`HOME`, `USER`, `LOGNAME`,
+    `SHELL`, `PATH` y `LANG`), la entrada en `/dev/null` y la salida por una
+    tubería, y la reenvía sin caracteres de control.
+  - Ctrl+C o el cierre de la terminal terminan el grupo de procesos de
+    `diagnosis`. Las órdenes externas de `ejecutar_lectura()` van en su propia
+    sesión, fuera de ese grupo.
+  - Python va aislado (`-I`) y sin búfer (`-u`).
   - El cambio de usuario solo se puede ejecutar como root: los tests lo
     sustituyen (`preparar_hijo(None)`) y se prueba en una máquina virtual.
 
-  `ejecutar_lectura()` lanza además cada orden externa en una sesión propia,
-  sin terminal, también cuando el alumno ejecuta `diagnosis` o `acceso` en la
-  suya.
+  `ejecutar_lectura()` lanza cada orden externa en una sesión propia, sin
+  terminal.
 
 ## Lo que conviene saber antes de tocar el código
 

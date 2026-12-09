@@ -8,9 +8,9 @@ Uso:
 Busca en libvirt los silos y las máquinas del alumno, elige el directorio en el
 que trabaja (su silo <uvus>-imagenesMV, o ~/imagenesMV) y lanza «ssoo-us
 diagnosis» COMO EL ALUMNO: así revisa sus archivos, sus claves y su acceso por
-ssh como los vería él (sin los paquetes de Python de su cuenta). Se relanza
-con sudo como root, que pide la contraseña del profesor; diagnosis corre sin la
-terminal del profesor, y su salida se muestra sin caracteres de control.
+ssh como los vería él. Se relanza con sudo como root, que pide la contraseña
+del profesor; diagnosis corre sin la terminal del profesor, y su salida se
+muestra sin colores ni caracteres de control.
 
   serverX         la máquina que se revisa (server1, 1 o <uvus>-server1). Si no
                   se indica, diagnosis la toma del meta-data del alumno.
