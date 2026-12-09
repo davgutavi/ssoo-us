@@ -11,7 +11,10 @@ import builtins
 import glob
 import os
 import symtable
+import sys
+import tempfile
 import unittest
+from unittest import mock
 
 from comun import RAIZ, leer, su
 
@@ -161,6 +164,20 @@ class TestSoloLee(unittest.TestCase):
         codigo, _, err = su.ejecutar_lectura(["ssh-keygen", "-l", "-f", "/no/existe"])
         self.assertNotEqual(codigo, 0)
         self.assertIn("No such file", err)
+
+    def test_ejecutar_lectura_sin_la_terminal(self):
+        # Un ssh de prueba que dice en qué sesión corre. Si fuera la del
+        # programa, heredaría su terminal, y con ella lo que lance desde la
+        # configuración de la cuenta (ProxyCommand de ~/.ssh/config)
+        with tempfile.TemporaryDirectory() as d:
+            ssh = os.path.join(d, "ssh")
+            with open(ssh, "w") as f:
+                f.write("#!%s\nimport os\nprint(os.getsid(0))\n" % sys.executable)
+            os.chmod(ssh, 0o755)
+            with mock.patch.dict(os.environ, {"PATH": d}):
+                codigo, salida, _ = su.ejecutar_lectura(["ssh", "-V"])
+        self.assertEqual(codigo, 0)
+        self.assertNotEqual(int(salida), os.getsid(0))
 
 
 if __name__ == "__main__":

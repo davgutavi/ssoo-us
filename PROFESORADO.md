@@ -9,8 +9,9 @@ necesitas está en el [README](README.md).
 
 `ssoo-us-admin` lanza `ssoo-us diagnosis` sobre la cuenta de un alumno, **como
 si la ejecutara él**: revisa sus archivos, sus claves y su acceso por ssh tal y
-como los vería él. Necesita `sudo`, así que solo sirve al profesorado. Está
-instalado en `/usr/local/sbin`, en los tres servidores.
+como los vería él (sin los paquetes de Python que tenga instalados en su
+cuenta). Necesita `sudo`, así que solo sirve al profesorado. Está instalado en
+`/usr/local/sbin`, en los tres servidores.
 
 ```bash
 ssoo-us-admin UVUS            # la máquina de su meta-data
@@ -18,10 +19,12 @@ ssoo-us-admin UVUS server2    # otra máquina
 ssoo-us-admin UVUS server1 --acceso
 ```
 
-Muestra sus silos y sus máquinas, elige el directorio en el que trabaja (su silo
-`UVUS-imagenesMV`, o `~/imagenesMV`; `--dir DIRECTORIO` para indicar otro) y
-ejecuta `ssoo-us diagnosis` como el alumno con `sudo`, que pide tu contraseña.
-Las opciones `--antes`, `--acceso` e `--ip IP` se le pasan tal cual.
+Se relanza con `sudo` como root, que pide tu contraseña. Muestra sus silos y sus
+máquinas, elige el directorio en el que trabaja (su silo `UVUS-imagenesMV`, o
+`~/imagenesMV`; `--dir DIRECTORIO` para indicar otro) y ejecuta `ssoo-us
+diagnosis` como el alumno, sin tu terminal: lo que escribe se muestra sin
+colores ni caracteres de control. Las opciones `--antes`, `--acceso` e `--ip IP`
+se le pasan tal cual.
 
 **Solo lee:** no cambia nada en la cuenta del alumno, y libvirt se abre en solo
 lectura.
