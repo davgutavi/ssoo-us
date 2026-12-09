@@ -107,6 +107,9 @@ def mostrar_plan_cluster(o):
     print("Fase 2: %d nodos, cada uno con %d discos extra de %s"
           % (len(CLUSTER_NODOS), len(o.unidades_cluster), TAM_DISCO_EXTRA))
     print("    %s%s." % (texto_discos_montados(o), texto_discos_sin_formatear(o)))
+    if o.examen:
+        print("    %s, además, instala Podman al crearse (apt install %s)."
+              % (NODO_PODMAN, PAQUETE_PODMAN))
     comando_primero = []
     for i, (host, ip) in enumerate(zip(CLUSTER_NODOS, o.cluster_ips)):
         vm = "%s-%s" % (o.prefijo_dominio, host)
@@ -217,6 +220,21 @@ def nota_nodo(o, vm):
     return o.notas_entrega.get(vm, "sin la instantánea %s" % INSTANTANEA_INICIAL)
 
 
+def linea_podman(o):
+    """--examen-glusterfs: la línea del resumen sobre Podman, o None si ese nodo
+    se ha eliminado. Solo se da por instalado si consta que cloud-init terminó
+    bien en él (si falla apt, informa de errores; si no se pudo consultar o no
+    terminó a tiempo, no consta)."""
+    vm = "%s-%s" % (o.prefijo_dominio, NODO_PODMAN)
+    if o.paradas.get(vm) == "eliminada":
+        return None
+    if o.estado_ci.get(vm) == "done":
+        return "Podman       : instalado en %s" % NODO_PODMAN
+    return ("Podman       : en %s, sin confirmar (no consta que cloud-init haya terminado\n"
+            "               bien en él); compruébalo dentro con: %s --version"
+            % (NODO_PODMAN, PAQUETE_PODMAN))
+
+
 def resumen_entrega_examen(o):
     """--examen-glusterfs: cómo quedan los nodos, cómo arrancarlos y cómo volver
     a dejarlos como recién creados."""
@@ -272,6 +290,9 @@ def print_summary_cluster(o):
     print("GlusterFS    : glusterfs-server instalado y glusterd habilitado en todos")
     print("/etc/hosts   : con los %d nombres, en todos" % len(CLUSTER_NODOS))
     if o.examen:
+        podman = linea_podman(o)
+        if podman:
+            print(podman)
         resumen_entrega_examen(o)
     print()
     print("Acceso (igual en todos los nodos, con la IP de cada uno):")
@@ -325,6 +346,10 @@ def ejecutar_cluster(o):
         print("      No se expulsa el medio de cloud-init ni se reinician en frío.")
         aviso_on_reboot(nodos)
     else:
+        if o.examen:
+            # server4 instala Podman con apt: darlo por terminado sin saberlo
+            # podría cortar la instalación con el reinicio en frío
+            o.exigir_estado_ci_de.add("%s-%s" % (o.prefijo_dominio, NODO_PODMAN))
         esperar_maquinas(o, nodos)
         listos = [vm for vm in nodos if o.estado_ci.get(vm)]
         sin_terminar = [vm for vm in nodos if not o.estado_ci.get(vm)]

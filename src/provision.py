@@ -27,6 +27,9 @@ UNIDADES_POSIBLES_NODO = ("vdb", "vdc", "vdd", "vde", "vdf", "vdg", "vdh")
 DISCOS_NODO_DEFECTO = 3
 # Infraestructura de los controles: el clúster con todos los discos, de cero
 OPCION_EXAMEN = "--examen-glusterfs"
+# En la infraestructura de los controles, este nodo lleva además Podman (apt, al crearlo)
+NODO_PODMAN = "server4"
+PAQUETE_PODMAN = "podman"
 
 # Recursos por defecto de una máquina suelta
 RAM_MB_DEFECTO = 2048
@@ -169,6 +172,7 @@ class Opciones:
         self.fallos_consulta = {}     # dominio → veces seguidas sin poder consultar cloud-init
         self.asumido_desde = {}       # dominio → instante en que se empezó a asumir que está lista
         self.exigir_estado_ci = False  # True: no vale asumir (la base GlusterFS)
+        self.exigir_estado_ci_de = set()  # dominios a los que tampoco (server4 con Podman)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
         self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
         # Entrega de --examen-glusterfs (espera.py: apagar_con_instantanea)
@@ -233,10 +237,11 @@ Opciones:
   {opcion_examen}   La infraestructura de los controles de GlusterFS. Como
                        --limpiar --gluster-cluster --discos-nodo {max_discos_nodo}: ELIMINA los nodos, la
                        imagen base y sus discos si ya existen (previa confirmación) y
-                       los crea de nuevo; al terminar, los deja apagados y con la
-                       instantánea {instantanea}. Solo se combina con --si, --prefijo,
-                       --ip-inicial, --red, --ram, --vcpus, --no-root,
-                       --no-virt-viewer, --no-ficha y --dry-run (--limpiar sobra).
+                       los crea de nuevo, con Podman en {nodo_podman}; al terminar, los
+                       deja apagados y con la instantánea {instantanea}. Solo se
+                       combina con --si, --prefijo, --ip-inicial, --red, --ram,
+                       --vcpus, --no-root, --no-virt-viewer, --no-ficha y --dry-run
+                       (--limpiar sobra).
   --ip-inicial N       Último número de la IP del primer nodo del clúster (por defecto
                        {ip_inicial}: .{ip_inicial} a .{ip_final}). Útil si el DHCP de tu red las ocupa.
   --base FICHERO       Imagen del silo de la que hacer la copia COW (p.ej. una
@@ -319,6 +324,7 @@ def texto_ayuda(o):
     return AYUDA_PROVISION.format(
         programa=PROGRAMA, version=VERSION, orden=orden_provision(), silo=o.silo,
         opcion_examen=OPCION_EXAMEN, instantanea=INSTANTANEA_INICIAL,
+        nodo_podman=NODO_PODMAN,
         usuario=o.usuario, imagen_noble=IMAGEN_NOBLE, imagen_debian=IMAGEN_DEBIAN,
         tam_extra=TAM_DISCO_EXTRA, compartido=o.dir_compartido, cluster_base=CLUSTER_BASE,
         n_nodos=len(CLUSTER_NODOS), nodos=" ".join(CLUSTER_NODOS),

@@ -69,6 +69,60 @@ huella() {
     assert_equal "$(grep -c "snapshot-create-as" "$MOCK_STATE/log")" 8
 }
 
+@test "ssoo-us --examen-glusterfs: server4 lleva además Podman, los demás nodos y la base no" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "Podman       : instalado en server4"
+    local n u
+    for n in server1 server2 server3 server4 gluster-base; do
+        u="$SILO/cloudinit-${USUARIO}-$n/cip-user.yaml"
+        if [ "$n" = server4 ]; then
+            grep -qx "package_update: true" "$u"
+            grep -qx "  - podman" "$u"
+            # Y el resto del nodo, igual que los demás
+            grep -qx "manage_etc_hosts: false" "$u"
+            grep -q "device: /dev/vdd" "$u"
+        else
+            run grep -c "podman" "$u"
+            assert_output "0"
+        fi
+    done
+    grep -qF "Podman       : instalado en server4" "$SILO/server4-ficha.txt"
+    grep -qF "Podman       : instalado en server4" "$SILO/server1-ficha.txt"
+    # La orden larga no lo instala ni lo menciona
+    run bash "$SCRIPT" --si --limpiar --gluster-cluster --discos-nodo 7 </dev/null
+    assert_success
+    refute_output --partial "Podman"
+    run grep -c "podman" "$SILO/cloudinit-${USUARIO}-server4/cip-user.yaml"
+    assert_output "0"
+}
+
+@test "ssoo-us --examen-glusterfs y cloud-init falla en server4: no da Podman por instalado" {
+    MOCK_CI_RESULT_DE="${USUARIO}-server4:error" run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "cloud-init informa de errores"
+    refute_output --partial "Podman       : instalado"
+    assert_output --partial "Podman       : en server4, sin confirmar (no consta que cloud-init haya terminado"
+    assert_output --partial "compruébalo dentro con: podman --version"
+}
+
+@test "ssoo-us --examen-glusterfs y no se puede consultar cloud-init en server4: no lo da por terminado" {
+    # A una máquina suelta o a un nodo sin apt se les daría por terminados
+    # («responde tras... se da por terminado»); a server4 (apt), no
+    export CI_PROVISION_WAIT_TIMEOUT=8
+    MOCK_EXEC_UNSUPPORTED_DE="${USUARIO}-server4" run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "${USUARIO}-server1 operativa tras"
+    refute_output --partial "se da por terminado"
+    assert_output --partial "AVISO: no ha(n) terminado en 8s: ${USUARIO}-server4"
+    assert_output --partial "Podman       : en server4, sin confirmar"
+    # Sin reinicio en frío ni instantánea: sigue encendido
+    run grep -c "^virsh shutdown ${USUARIO}-server4" "$MOCK_STATE/log"
+    assert_output "0"
+    [ ! -e "$MOCK_STATE/dominios/${USUARIO}-server4/instantanea-estado_inicial" ]
+    [ -e "$MOCK_STATE/dominios/${USUARIO}-server1/instantanea-estado_inicial" ]
+}
+
 @test "ssoo-us --examen-glusterfs y un nodo no se apaga: sigue con los demás y dice cómo tomarla" {
     export CI_PROVISION_SHUTDOWN_TIMEOUT=2
     # server3 se apaga en el reinicio en frío, pero no en el apagado final
@@ -159,7 +213,11 @@ huella() {
     assert_output "0"
     assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server1/estado")" "running"
     [ -s "$BATS_TEST_TMPDIR/corta" ]
-    diff "$BATS_TEST_TMPDIR/corta" "$BATS_TEST_TMPDIR/larga"
+    # Lo único distinto: Podman en server4
+    run bash -c "diff '$BATS_TEST_TMPDIR/corta' '$BATS_TEST_TMPDIR/larga' | grep '^[<>]'"
+    assert_output "$(printf '< package_update: true\n< packages:\n<   - podman\n> package_update: false')"
+    run grep -c "podman" "$SILO/cloudinit-${USUARIO}-server4/cip-user.yaml"
+    assert_output "0"
 }
 
 @test "ssoo-us --examen-glusterfs con un clúster anterior: pregunta, avisa y lo rehace" {
@@ -200,6 +258,11 @@ huella() {
     assert_output --partial "Fase 2: 4 nodos, cada uno con 7 discos extra de 40G"
     assert_output --partial "server1-vdh.qcow2"
     assert_output --partial "Después se apagarían y se tomaría de cada uno la instantánea estado_inicial"
+    assert_output --partial "server4, además, instala Podman al crearse (apt install podman)."
+    # La orden larga, no
+    run bash "$SCRIPT" --dry-run --limpiar --gluster-cluster --discos-nodo 7 </dev/null
+    assert_success
+    refute_output --partial "odman"
     dominio_existe "${USUARIO}-server1"
     [ ! -e "$SILO/server1-vde.qcow2" ]
 }

@@ -37,11 +37,11 @@ ssoo-us provision --examen-glusterfs
 ```
 
 Construye de cero los cuatro nodos, con siete discos extra cada uno (`vdb`..`vdh`;
-solo los tres primeros, formateados y montados). Crea lo mismo que `ssoo-us
-provision --limpiar --gluster-cluster --discos-nodo 7`, que sigue funcionando
-igual, pero deja los nodos **apagados**, cada uno con la instantánea
-`estado_inicial`: el alumno los arranca con `virsh start` y puede volver a ella en
-lugar de reconstruirlos. Detalles y opciones que admite, en
+solo los tres primeros, formateados y montados), y Podman instalado en `server4`.
+Crea lo mismo que `ssoo-us provision --limpiar --gluster-cluster --discos-nodo 7`
+(que sigue funcionando igual) más Podman en `server4`, y deja los nodos
+**apagados**, cada uno con la instantánea `estado_inicial`: el alumno los arranca
+con `virsh start` y puede volver a ella en lugar de reconstruirlos. Detalles y opciones que admite, en
 [la referencia](docs/provision.md#caso-examen). `ci-provision.sh` no tiene esta
 opción.
 

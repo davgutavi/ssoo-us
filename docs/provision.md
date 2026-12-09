@@ -407,7 +407,8 @@ asistente.
 2. **Construye la imagen base** `gluster-base.qcow2`, como en el
    [boletín 2](#caso-cluster): Ubuntu 24.04 con `glusterfs-server` instalado y
    `glusterd` habilitado.
-3. **Crea los cuatro nodos** y espera a que terminen de configurarse. Después
+3. **Crea los cuatro nodos** (a `server4` le instala además Podman) y espera a
+   que terminen de configurarse. Después
    los apaga y los vuelve a arrancar, para que usen su configuración definitiva.
 4. **Los apaga y toma de cada uno la instantánea `estado_inicial`**, con la
    máquina apagada. **Los deja apagados.**
@@ -424,6 +425,7 @@ asistente.
 | Formateados | `vdb`, `vdc` y `vdd`, en xfs y montados en `/gluster1`, `/gluster2` y `/gluster3` (desde `/etc/fstab`) |
 | Sin formatear | `vde`, `vdf`, `vdg` y `vdh`: sin particiones ni sistema de ficheros |
 | GlusterFS | `glusterfs-server` instalado y `glusterd` habilitado (arranca con el nodo) |
+| Podman | Instalado **solo en `server4`** |
 | `/etc/hosts` | Con los cuatro nombres (`server1`..`server4`) y sus IP |
 | Acceso | `ssh administrador@IP` con tu clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
 
@@ -458,8 +460,8 @@ gestionar máquinas, o con un nombre de máquina, da el error 10 y no toca nada.
 Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
 
 **Crea lo mismo que** `ssoo-us provision --limpiar --gluster-cluster --discos-nodo
-7`, que sigue funcionando igual (esa orden deja los nodos encendidos y sin
-instantánea).
+7`, que sigue funcionando igual, salvo dos cosas: esa orden no instala Podman en
+`server4` y deja los nodos encendidos y sin instantánea.
 
 **Si algo falla:**
 
@@ -472,6 +474,10 @@ instantánea).
   está encendido. Elimínalo también con `--eliminar`.
 - **Un nodo se apaga durante la espera**: puede haber quedado a medio configurar.
   Repite la orden tal cual.
+- **Podman sin confirmar en `server4`**: si no consta que cloud-init haya terminado
+  bien en ese nodo (por ejemplo, porque no ha podido instalar Podman o no ha
+  terminado a tiempo), el resumen no lo da por instalado. Compruébalo dentro con
+  `podman --version`; si no está, repite la orden.
 - **Algún nodo se queda sin la instantánea** (se agota la espera, no se apaga, no
   vuelve a responder tras el reinicio, falla la instantánea...): el resumen lo dice
   en su nota, junto con si ha quedado encendido o apagado. La orden para revertir

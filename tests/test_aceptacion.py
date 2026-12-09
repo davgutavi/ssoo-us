@@ -43,7 +43,7 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_espera))
 
     def test_los_del_examen(self):
-        self.assertEqual(len(self.de_examen), 20)
+        self.assertEqual(len(self.de_examen), 23)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
 
     def test_cada_test_en_una_fase(self):

@@ -42,7 +42,7 @@ except ImportError:  # diagnosis: sin PyYAML se omiten las comprobaciones de est
 # Cada instalación en los servidores lleva su versión (tools/instalar.sh no
 # instala un ssoo-us distinto con la misma): se sube con cada una. X.Y.Z:
 # Z para correcciones, Y para novedades, X si cambia la forma de usarlo.
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 PROGRAMA = "ssoo-us"
 
 
@@ -955,9 +955,14 @@ def yaml_paquetes_y_ficheros(o, modo, host):
         return l
     if modo != "nodo":
         return []
-    # La base ya tiene todo instalado: no hace falta tocar apt
-    l = ["package_update: false",
-         # Resolución por nombre entre los nodos (epígrafe 2.4 c). Se fija
+    if o.examen and host == NODO_PODMAN:
+        # --examen-glusterfs: este nodo lleva además Podman. Se instala al crearlo
+        # (no en la base), para que los demás nodos sigan como los del boletín
+        l = ["package_update: true", "packages:", "  - %s" % PAQUETE_PODMAN]
+    else:
+        # La base ya tiene todo instalado: no hace falta tocar apt
+        l = ["package_update: false"]
+    l += [  # Resolución por nombre entre los nodos (epígrafe 2.4 c). Se fija
          # manage_etc_hosts a false para que cloud-init no regenere /etc/hosts
          # en cada arranque y pise lo escrito aquí.
          "manage_etc_hosts: false", "write_files:", "  - path: /etc/hosts",
@@ -1839,7 +1844,7 @@ def maquina_lista(o, vm):
     # No se ha podido consultar cloud-init. Si pasa varias veces seguidas, se da
     # la máquina por lista en cuanto lleve GRACE_SECS respondiendo.
     o.fallos_consulta[vm] = o.fallos_consulta.get(vm, 0) + 1
-    if o.fallos_consulta[vm] >= 3 and not o.exigir_estado_ci:
+    if o.fallos_consulta[vm] >= 3 and not (o.exigir_estado_ci or vm in o.exigir_estado_ci_de):
         if vm not in o.asumido_desde:
             o.asumido_desde[vm] = ahora()
         elif ahora() - o.asumido_desde[vm] >= o.esperas["GRACE_SECS"]:
@@ -2605,6 +2610,9 @@ def mostrar_plan_cluster(o):
     print("Fase 2: %d nodos, cada uno con %d discos extra de %s"
           % (len(CLUSTER_NODOS), len(o.unidades_cluster), TAM_DISCO_EXTRA))
     print("    %s%s." % (texto_discos_montados(o), texto_discos_sin_formatear(o)))
+    if o.examen:
+        print("    %s, además, instala Podman al crearse (apt install %s)."
+              % (NODO_PODMAN, PAQUETE_PODMAN))
     comando_primero = []
     for i, (host, ip) in enumerate(zip(CLUSTER_NODOS, o.cluster_ips)):
         vm = "%s-%s" % (o.prefijo_dominio, host)
@@ -2715,6 +2723,21 @@ def nota_nodo(o, vm):
     return o.notas_entrega.get(vm, "sin la instantánea %s" % INSTANTANEA_INICIAL)
 
 
+def linea_podman(o):
+    """--examen-glusterfs: la línea del resumen sobre Podman, o None si ese nodo
+    se ha eliminado. Solo se da por instalado si consta que cloud-init terminó
+    bien en él (si falla apt, informa de errores; si no se pudo consultar o no
+    terminó a tiempo, no consta)."""
+    vm = "%s-%s" % (o.prefijo_dominio, NODO_PODMAN)
+    if o.paradas.get(vm) == "eliminada":
+        return None
+    if o.estado_ci.get(vm) == "done":
+        return "Podman       : instalado en %s" % NODO_PODMAN
+    return ("Podman       : en %s, sin confirmar (no consta que cloud-init haya terminado\n"
+            "               bien en él); compruébalo dentro con: %s --version"
+            % (NODO_PODMAN, PAQUETE_PODMAN))
+
+
 def resumen_entrega_examen(o):
     """--examen-glusterfs: cómo quedan los nodos, cómo arrancarlos y cómo volver
     a dejarlos como recién creados."""
@@ -2770,6 +2793,9 @@ def print_summary_cluster(o):
     print("GlusterFS    : glusterfs-server instalado y glusterd habilitado en todos")
     print("/etc/hosts   : con los %d nombres, en todos" % len(CLUSTER_NODOS))
     if o.examen:
+        podman = linea_podman(o)
+        if podman:
+            print(podman)
         resumen_entrega_examen(o)
     print()
     print("Acceso (igual en todos los nodos, con la IP de cada uno):")
@@ -2823,6 +2849,10 @@ def ejecutar_cluster(o):
         print("      No se expulsa el medio de cloud-init ni se reinician en frío.")
         aviso_on_reboot(nodos)
     else:
+        if o.examen:
+            # server4 instala Podman con apt: darlo por terminado sin saberlo
+            # podría cortar la instalación con el reinicio en frío
+            o.exigir_estado_ci_de.add("%s-%s" % (o.prefijo_dominio, NODO_PODMAN))
         esperar_maquinas(o, nodos)
         listos = [vm for vm in nodos if o.estado_ci.get(vm)]
         sin_terminar = [vm for vm in nodos if not o.estado_ci.get(vm)]
@@ -4032,6 +4062,9 @@ UNIDADES_POSIBLES_NODO = ("vdb", "vdc", "vdd", "vde", "vdf", "vdg", "vdh")
 DISCOS_NODO_DEFECTO = 3
 # Infraestructura de los controles: el clúster con todos los discos, de cero
 OPCION_EXAMEN = "--examen-glusterfs"
+# En la infraestructura de los controles, este nodo lleva además Podman (apt, al crearlo)
+NODO_PODMAN = "server4"
+PAQUETE_PODMAN = "podman"
 
 # Recursos por defecto de una máquina suelta
 RAM_MB_DEFECTO = 2048
@@ -4174,6 +4207,7 @@ class Opciones:
         self.fallos_consulta = {}     # dominio → veces seguidas sin poder consultar cloud-init
         self.asumido_desde = {}       # dominio → instante en que se empezó a asumir que está lista
         self.exigir_estado_ci = False  # True: no vale asumir (la base GlusterFS)
+        self.exigir_estado_ci_de = set()  # dominios a los que tampoco (server4 con Podman)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
         self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
         # Entrega de --examen-glusterfs (espera.py: apagar_con_instantanea)
@@ -4238,10 +4272,11 @@ Opciones:
   {opcion_examen}   La infraestructura de los controles de GlusterFS. Como
                        --limpiar --gluster-cluster --discos-nodo {max_discos_nodo}: ELIMINA los nodos, la
                        imagen base y sus discos si ya existen (previa confirmación) y
-                       los crea de nuevo; al terminar, los deja apagados y con la
-                       instantánea {instantanea}. Solo se combina con --si, --prefijo,
-                       --ip-inicial, --red, --ram, --vcpus, --no-root,
-                       --no-virt-viewer, --no-ficha y --dry-run (--limpiar sobra).
+                       los crea de nuevo, con Podman en {nodo_podman}; al terminar, los
+                       deja apagados y con la instantánea {instantanea}. Solo se
+                       combina con --si, --prefijo, --ip-inicial, --red, --ram,
+                       --vcpus, --no-root, --no-virt-viewer, --no-ficha y --dry-run
+                       (--limpiar sobra).
   --ip-inicial N       Último número de la IP del primer nodo del clúster (por defecto
                        {ip_inicial}: .{ip_inicial} a .{ip_final}). Útil si el DHCP de tu red las ocupa.
   --base FICHERO       Imagen del silo de la que hacer la copia COW (p.ej. una
@@ -4324,6 +4359,7 @@ def texto_ayuda(o):
     return AYUDA_PROVISION.format(
         programa=PROGRAMA, version=VERSION, orden=orden_provision(), silo=o.silo,
         opcion_examen=OPCION_EXAMEN, instantanea=INSTANTANEA_INICIAL,
+        nodo_podman=NODO_PODMAN,
         usuario=o.usuario, imagen_noble=IMAGEN_NOBLE, imagen_debian=IMAGEN_DEBIAN,
         tam_extra=TAM_DISCO_EXTRA, compartido=o.dir_compartido, cluster_base=CLUSTER_BASE,
         n_nodos=len(CLUSTER_NODOS), nodos=" ".join(CLUSTER_NODOS),

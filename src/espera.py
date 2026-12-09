@@ -131,7 +131,7 @@ def maquina_lista(o, vm):
     # No se ha podido consultar cloud-init. Si pasa varias veces seguidas, se da
     # la máquina por lista en cuanto lleve GRACE_SECS respondiendo.
     o.fallos_consulta[vm] = o.fallos_consulta.get(vm, 0) + 1
-    if o.fallos_consulta[vm] >= 3 and not o.exigir_estado_ci:
+    if o.fallos_consulta[vm] >= 3 and not (o.exigir_estado_ci or vm in o.exigir_estado_ci_de):
         if vm not in o.asumido_desde:
             o.asumido_desde[vm] = ahora()
         elif ahora() - o.asumido_desde[vm] >= o.esperas["GRACE_SECS"]:

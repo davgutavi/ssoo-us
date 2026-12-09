@@ -139,6 +139,7 @@ Solo si te lo pide tu profesor. Deja recién creados, desde cero, la imagen base
 - **Siete discos extra** de 40G en cada nodo (`vdb`..`vdh`): `vdb`, `vdc` y `vdd`
   en xfs y montados en `/gluster1`..`/gluster3`; `vde`..`vdh`, sin formatear.
 - `glusterd` habilitado (arranca con el nodo) y `/etc/hosts` con los cuatro nombres.
+- **Podman** instalado en `server4` (solo en ese nodo).
 - Se entra con `ssh administrador@IP` (tu clave pública) y, por consola, como
   `root` (contraseña `s1st3mas`).
 

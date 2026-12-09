@@ -16,6 +16,10 @@
 #                           dominio ya no se apaga
 #   MOCK_EJECT_CONFIG_FALLA_PRIMERA=1  el primer «change-media --eject --config» de
 #                           cada dominio falla sin expulsar; los siguientes, normal
+#   MOCK_CI_RESULT_DE="DOMINIO:ESTADO"  el MOCK_CI_RESULT del original, solo para
+#                           ese dominio (p.ej., que falle apt en un nodo)
+#   MOCK_EXEC_UNSUPPORTED_DE=DOMINIO  el MOCK_EXEC_UNSUPPORTED del original (no se
+#                           puede consultar cloud-init), solo para ese dominio
 #
 # Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
 # estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
@@ -40,6 +44,13 @@ if [[ "$cmd" == domstate && -n "${MOCK_DOMSTATE:-}" ]]; then
         echo "${estados[n]}"
         exit 0
     fi
+fi
+if [[ "$cmd" == qemu-agent-command && -n "${MOCK_CI_RESULT_DE:-}" &&
+      "${2:-}" == "${MOCK_CI_RESULT_DE%%:*}" ]]; then
+    MOCK_CI_RESULT="${MOCK_CI_RESULT_DE#*:}" exec "$ORIGINAL" "$@"
+fi
+if [[ "$cmd" == qemu-agent-command && "${2:-}" == "${MOCK_EXEC_UNSUPPORTED_DE:-}" ]]; then
+    MOCK_EXEC_UNSUPPORTED=1 exec "$ORIGINAL" "$@"
 fi
 if [[ "$cmd" == list && -f "$S/libvirt-caido" ]]; then
     rm "$S/libvirt-caido"

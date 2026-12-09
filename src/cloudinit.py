@@ -134,9 +134,14 @@ def yaml_paquetes_y_ficheros(o, modo, host):
         return l
     if modo != "nodo":
         return []
-    # La base ya tiene todo instalado: no hace falta tocar apt
-    l = ["package_update: false",
-         # Resolución por nombre entre los nodos (epígrafe 2.4 c). Se fija
+    if o.examen and host == NODO_PODMAN:
+        # --examen-glusterfs: este nodo lleva además Podman. Se instala al crearlo
+        # (no en la base), para que los demás nodos sigan como los del boletín
+        l = ["package_update: true", "packages:", "  - %s" % PAQUETE_PODMAN]
+    else:
+        # La base ya tiene todo instalado: no hace falta tocar apt
+        l = ["package_update: false"]
+    l += [  # Resolución por nombre entre los nodos (epígrafe 2.4 c). Se fija
          # manage_etc_hosts a false para que cloud-init no regenere /etc/hosts
          # en cada arranque y pise lo escrito aquí.
          "manage_etc_hosts: false", "write_files:", "  - path: /etc/hosts",

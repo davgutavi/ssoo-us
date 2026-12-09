@@ -153,7 +153,8 @@ tests/aceptacion/
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
-  mocks-ssoo-us/       virsh (silos, crear redes e instantáneas; el resto, al de mocks/) e ip,
+  mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
+                       agente en un solo dominio; el resto, al de mocks/) e ip,
                        para silo-red.bats, espera.bats y examen.bats (de ssoo-us;
                        se editan)
   ORIGEN               de qué commit de ci-provision salen
@@ -212,7 +213,7 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 20 de
+`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 23 de
 `examen.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -423,9 +424,10 @@ Y uno de la 1.6.0 (David, 3-dic), en `provision`:
 
 - **`--examen-glusterfs`** (`aplicar_examen`): la infraestructura de los controles de
   GlusterFS con una orden. Activa `--limpiar --gluster-cluster --discos-nodo 7` y usa
-  el código del clúster, con dos diferencias: los mensajes que no valdrían (los que
+  el código del clúster, con tres diferencias: los mensajes que no valdrían (los que
   sugieren `--limpiar`, `--base` u otro nombre de máquina, y el aviso de lo que se
-  pierde al eliminar) y la entrega, apagados y con instantánea (abajo).
+  pierde al eliminar), la entrega, apagados y con instantánea, y, desde la 1.7.0,
+  Podman en `server4` (abajo).
   - **Siete discos en todos los nodos**, para que la orden larga dé lo mismo. Un disco
     vacío ocupa unos 200 KB.
   - **No admite lo que cambia el estado de partida** (`--base`, `--imagen`, `--tam`,
@@ -448,12 +450,28 @@ Y uno de la 1.6.0 (David, 3-dic), en `provision`:
     (`anotar_sin_instantanea` mira `domstate`), la orden de revertir solo lleva los
     que la tienen y, si falta en alguno, propone repetir la orden. La orden larga
     sigue igual (encendidos, sin instantánea).
-    Apagar todas las máquinas de `provision` queda para la 1.7.0, y las instantáneas
+    Apagar todas las máquinas de `provision` queda para una versión posterior, y las instantáneas
     del boletín, para cuando se vea si chocan con sus enunciados.
   - No está en el asistente, donde se llega a la misma infraestructura con «Eliminar
-    antes…» y «7 discos por nodo» (sin el apagado ni la instantánea).
-  - Tests en `tests/aceptacion/examen.bats` y `test_provision_opciones.py`. En
+    antes…» y «7 discos por nodo» (sin el apagado, la instantánea ni Podman).
+  - Tests en `tests/aceptacion/examen.bats`, `test_provision_opciones.py` y
+    `test_provision_podman.py`. En
     `equivalencia.py` no hay casos: `ci-provision` no tiene esta opción.
+  - **1.7.0: Podman en `server4`** (David, 9-dic; solo con esta opción y solo en ese
+    nodo; la orden larga y el boletín, igual). Va en el cloud-init del nodo
+    (`yaml_paquetes_y_ficheros`, `NODO_PODMAN`): `package_update: true` y el paquete,
+    en lugar del `package_update: false` de los demás nodos. No va en la base para que
+    los otros tres sigan como los del boletín. Si apt falla, cloud-init informa de
+    errores (el aviso de siempre) y el nodo sigue su camino (reinicio en frío e
+    instantánea). A `server4` no se le da por terminado si no se puede consultar
+    cloud-init (`exigir_estado_ci_de`, como a la base): el reinicio en frío podría
+    cortar apt a medias; si no consta, se agota la espera y queda encendido y sin
+    instantánea. El resumen solo dice «instalado» si consta que cloud-init terminó
+    bien en él, y no dice nada de Podman si `server4` se ha eliminado
+    (`linea_podman`). Con la orden larga, el único cambio en los ficheros cloud-init
+    son esas líneas (lo comprueba `examen.bats`). `MOCK_CI_RESULT_DE` y
+    `MOCK_EXEC_UNSUPPORTED_DE` (simulado de `mocks-ssoo-us`) hacen fallar cloud-init,
+    o su consulta, en un solo dominio.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

@@ -210,6 +210,8 @@ class TestAyuda(unittest.TestCase):
         self.assertIn("(por defecto\n                       10: .10 a .13)", texto)
         self.assertIn("/h/imagenesMV", texto)
         self.assertIn("/h/.ssh/id_rsa.pub", texto)
+        self.assertIn("--examen-glusterfs", texto)
+        self.assertIn("con Podman en server4", texto)
 
 
 if __name__ == "__main__":
