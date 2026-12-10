@@ -7,7 +7,8 @@
 #   silo-NOMBRE.activo     si está activo
 #   red-NOMBRE.autostart   si la red arranca sola
 #
-#   MOCK_FALLA="orden ..."  esas órdenes fallan (p.ej. "net-start pool-define-as")
+#   MOCK_FALLA="orden ..."  esas órdenes fallan, también las que atiende el
+#                           original (p.ej. "net-start pool-define-as domblklist")
 #   MOCK_DOMSTATE="a|b..."  lo que contestan las primeras llamadas a domstate: un
 #                           estado, FALLA (falla solo domstate) o CAIDO (falla
 #                           también el list --all siguiente)
@@ -90,6 +91,12 @@ if [[ "$cmd" == undefine && " $* " != *" --snapshots-metadata "* ]] &&
     exit 1
 fi
 
+if [[ " ${MOCK_FALLA:-} " == *" $cmd "* ]]; then
+    echo "virsh $*" >> "$S/log"
+    echo "error: $cmd ha fallado (simulado)" >&2
+    exit 1
+fi
+
 case "$cmd" in
     pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as) ;;
     *) exec "$ORIGINAL" "$@" ;;
@@ -97,10 +104,6 @@ esac
 
 echo "virsh $*" >> "$S/log"
 shift
-if [[ " ${MOCK_FALLA:-} " == *" $cmd "* ]]; then
-    echo "error: $cmd ha fallado (simulado)" >&2
-    exit 1
-fi
 
 case "$cmd" in
     pool-info)

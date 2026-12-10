@@ -96,18 +96,23 @@ class TestEliminar(unittest.TestCase):
 
 
 
-def libvirt_que_falla(dominios, falla, listas=None):
+def libvirt_que_falla(dominios, falla, listas=None, ordenes=None):
     """Como libvirt_simulado, pero las órdenes de falla (tuplas de argumentos,
     o solo el nombre de la orden) fallan. listas: las sucesivas respuestas de
-    «list» (la última se repite); por defecto, siempre los mismos dominios."""
+    «list» (la última se repite; None, que falla); por defecto, siempre los
+    mismos dominios. ordenes: una lista donde anotar cada orden."""
     listas = list(listas) if listas else [list(dominios)]
     base = libvirt_simulado(dominios).new
 
     def virsh(*argumentos):
+        if ordenes is not None:
+            ordenes.append(argumentos)
         if argumentos in falla or argumentos[0] in falla:
             return 1, "", "error: failed to connect to the hypervisor\n"
         if argumentos[0] == "list":
             actuales = listas.pop(0) if len(listas) > 1 else listas[0]
+            if actuales is None:
+                return 1, "", "error: failed to connect to the hypervisor\n"
             return 0, "".join(d + "\n" for d in actuales) + "\n", ""
         return base(*argumentos)
     return mock.patch.object(su, "virsh", virsh)
@@ -179,19 +184,76 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
         self.assertEqual(c.exception.codigo, 38)
         self.assertTrue(os.path.exists(s.ruta("server1.qcow2")))
 
-    def test_sin_la_imagen_base_de_un_disco_que_se_conserva(self):
+    def test_sin_la_imagen_base_de_un_disco_que_se_conserva_error_22(self):
         # de-otra.qcow2 lo usa otra máquina y no se puede leer de qué es copia:
-        # podría serlo de suelto.qcow2, así que suelto.qcow2 no se borra
+        # podría serlo de cualquiera de los otros, así que no se borra nada
         s = self.silo_con_discos("--eliminar-todo")
         dominios = {"alu0001-otra": ("running", [s.ruta("de-otra.qcow2")])}
         with libvirt_simulado(dominios), self.respaldos(s, ilegibles={"de-otra.qcow2"}), \
-                contextlib.redirect_stdout(io.StringIO()) as salida:
-            with self.assertRaises(su.ErrorProvision) as c:
-                su.eliminar_todo(s.o)
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_todo(s.o)
         self.assertEqual(c.exception.codigo, 22)
         self.assertEqual(len(os.listdir(s.o.silo)), 3)
-        self.assertIn("no se ha podido leer la imagen base de de-otra.qcow2",
-                      salida.getvalue() + c.exception.mensaje)
+        self.assertIn("ls -l %s" % s.ruta("de-otra.qcow2"), c.exception.mensaje)
+
+    def test_eliminar_con_una_imagen_base_ilegible_no_toca_la_maquina(self):
+        s = self.silo_con_discos("--eliminar", "server1")
+        open(s.ruta("otro-roto.qcow2"), "w").close()
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")])}
+        ordenes = []
+        with libvirt_que_falla(dominios, set(), ordenes=ordenes), \
+                self.respaldos(s, ilegibles={"de-otra.qcow2", "otro-roto.qcow2"}), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_maquinas(s.o, ["server1"])
+        self.assertEqual(c.exception.codigo, 22)
+        self.assertNotIn("undefine", [orden[0] for orden in ordenes])
+        self.assertTrue(os.path.exists(s.ruta("server1.qcow2")))
+        self.assertIn("de-otra.qcow2", c.exception.mensaje)
+        self.assertIn("otro-roto.qcow2", c.exception.mensaje)
+
+    def test_un_disco_suelto_ilegible_se_puede_eliminar(self):
+        # De lo que se elimina no hace falta saber de qué es copia (sin
+        # máquinas: con ellas, sus discos se deciden antes, con los sueltos
+        # como si se conservaran)
+        s = self.silo_con_discos("--eliminar-todo")
+        os.remove(s.ruta("de-otra.qcow2"))
+        with libvirt_simulado({}), self.respaldos(s, ilegibles={"suelto.qcow2"}), \
+                contextlib.redirect_stdout(io.StringIO()):
+            su.eliminar_todo(s.o)
+        self.assertEqual(os.listdir(s.o.silo), [])
+
+    def test_crear_con_un_disco_que_existe_y_una_imagen_base_ilegible_error_21(self):
+        s = self.silo_con_discos("server1")
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        with libvirt_simulado({}), self.respaldos(s, ilegibles={"de-otra.qcow2"}), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.comprobar_conflictos(s.o)
+        self.assertEqual(c.exception.codigo, 21)
+        self.assertIn("ls -l %s" % s.ruta("de-otra.qcow2"), c.exception.mensaje)
+
+    def test_si_la_lista_falla_al_repetirla_error_38(self):
+        # Falla el domblklist y, al comprobar si la máquina sigue, también el list
+        dominios = {"alu0001-otra": ("running", ["/x/de-otra.qcow2"])}
+        falla = {("domblklist", "alu0001-otra", "--inactive")}
+        with libvirt_que_falla(dominios, falla, [None]), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.discos_persistentes("alu0001-otra")
+        self.assertEqual(c.exception.codigo, 38)
+
+    def test_sin_los_discos_de_una_maquina_propia_error_38(self):
+        # No se toma por una máquina de otro: no se sabe de quién es
+        s = self.silo_con_discos("--limpiar", "server1")
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")])}
+        falla = {("domblklist", "alu0000-server1", "--inactive")}
+        with libvirt_que_falla(dominios, falla), self.respaldos(s), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.comprobar_conflictos(s.o)
+        self.assertEqual(c.exception.codigo, 38)
+        self.assertIn("alu0000-server1", c.exception.mensaje)
 
     def test_leer_respaldo_distingue_sin_imagen_base_de_ilegible(self):
         respuestas = {"/s/copia.qcow2": (0, '{"backing-filename": "base.qcow2"}', ""),

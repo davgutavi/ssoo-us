@@ -12,27 +12,18 @@
 #   - las imágenes cloud de partida;
 #   - un dominio cuyos discos no están en el silo (no lo ha creado el alumno
 #     con este script, aunque su nombre lo parezca: p.ej. con --prefijo).
+# Si alguna no se puede hacer (virsh o qemu-img fallan), no se elimina nada.
 
 
 def cargar_dominios_vecinos(o):
     """Dominios «vecinos»: TODOS los del servidor que no son objetivo de esta
     ejecución. Cualquiera de ellos podría estar usando un fichero de este silo.
-    Deja en o.disco_usado_por, para cada fichero, el primer vecino que lo usa.
-    Si no se pueden leer los discos de un vecino, error 38, salvo que ya no
-    exista (otro usuario puede eliminar su máquina mientras tanto)."""
+    Deja en o.disco_usado_por, para cada fichero, el primer vecino que lo usa."""
     o.disco_usado_por = {}
     for d in dominios_del_servidor():
         if d in o.obj_dominios:
             continue
-        salida = virsh_lectura("domblklist", d, "--inactive")
-        if salida is None:
-            if d not in dominios_del_servidor():
-                continue
-            fallar(38, "No se ha podido preguntar a libvirt qué discos usa la máquina '%s' (ha "
-                       "fallado «virsh domblklist»).\nSin eso no se sabe qué discos se pueden "
-                       "eliminar, así que no se sigue adelante.\nVuelve a intentarlo dentro de "
-                       "un rato; si sigue pasando, avisa a tu profesor." % d)
-        for f in fuentes_de_domblklist(salida):
+        for f in discos_persistentes(d):
             o.disco_usado_por.setdefault(f, d)
 
 
@@ -72,14 +63,14 @@ def copias_directas(o, ruta):
     return sorted(c for c, b in cargar_respaldos(o).items() if b == ruta)
 
 
-def filtrar_borrables(o, ficheros):
+def filtrar_borrables(o, ficheros, codigo=22):
     """Decide cuáles de estos ficheros se pueden eliminar. Se conservan:
       - las imágenes cloud de partida;
       - los que use una máquina que no se va a eliminar;
       - aquellos de los que dependa una copia que se conserva, aunque sea a
-        través de otra (si una copia se queda, se queda toda su cadena);
-      - todos, si de algún fichero que se conserva no se ha podido leer su
-        imagen base: podría ser cualquiera de ellos.
+        través de otra (si una copia se queda, se queda toda su cadena).
+    Si de algún fichero que se conserva no se puede leer su imagen base (podría
+    ser cualquiera de ellos), termina con el error «codigo» sin decidir nada.
     Devuelve (borrables, conservados), con «nombre: motivo» en conservados.
     Antes hay que llamar a cargar_dominios_vecinos.
 
@@ -110,12 +101,14 @@ def filtrar_borrables(o, ficheros):
                     cambio = True
                     break
     ilegibles = sorted(c for c in respaldos if respaldos[c] is None and c not in candidatos)
-    if ilegibles:
-        for f in sorted(candidatos):
-            conservados.append("%s: no se ha podido leer la imagen base de %s, que se conserva "
-                               "(podría ser este)" % (os.path.basename(f),
-                                                      os.path.basename(ilegibles[0])))
-        candidatos = []
+    if ilegibles and candidatos:
+        fallar(codigo, "No se puede leer de qué imagen es copia%s (falla «qemu-img info»):\n%s"
+                       "Cualquiera de los discos que se iban a eliminar podría ser su imagen "
+                       "base, así que no se sigue adelante.\nSi es un disco tuyo, comprueba que "
+                       "puedes leerlo (y, si no lo necesitas, elimínalo con rm).\nSi no sabes "
+                       "de dónde ha salido o no es tuyo, avisa a tu profesor."
+               % ("" if len(ilegibles) == 1 else " cada uno de estos ficheros",
+                  "".join("  ls -l %s\n" % c for c in ilegibles)))
     return [f for f in ficheros if f in candidatos], conservados
 
 
@@ -163,7 +156,7 @@ def comprobar_conflictos(o, solo_detectar=False):
     # Entonces ni se elimina ni se aconseja eliminarlo.
     if ficheros:
         cargar_dominios_vecinos(o)
-        _, conservados = filtrar_borrables(o, ficheros)
+        _, conservados = filtrar_borrables(o, ficheros, codigo=21)
         if conservados:
             fallar(21, "Algunos de los discos que este script tendría que crear ya existen y no "
                        "se pueden eliminar:\n" + "".join("  %s\n" % x for x in conservados)

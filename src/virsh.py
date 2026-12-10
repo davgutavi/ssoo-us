@@ -60,9 +60,18 @@ def fuentes_de_domblklist(salida, admitir_guion=False):
 
 
 def discos_persistentes(dominio, admitir_guion=False):
-    """Fuentes de los discos de la definición persistente de un dominio."""
-    return fuentes_de_domblklist(virsh_salida("domblklist", dominio, "--inactive"),
-                                 admitir_guion)
+    """Fuentes de los discos de la definición persistente de un dominio. Si
+    virsh falla, ninguna si el dominio ya no existe (otro usuario puede
+    eliminar su máquina mientras tanto) y, si sigue existiendo, error 38."""
+    salida = virsh_lectura("domblklist", dominio, "--inactive")
+    if salida is None:
+        if dominio not in dominios_del_servidor():
+            return []
+        fallar(38, "No se ha podido preguntar a libvirt qué discos usa la máquina '%s' (ha "
+                   "fallado «virsh domblklist»),\nasí que no se sigue adelante. Vuelve a "
+                   "intentarlo dentro de un rato; si sigue pasando,\navisa a tu profesor."
+               % dominio)
+    return fuentes_de_domblklist(salida, admitir_guion)
 
 
 def red_existe(nombre):

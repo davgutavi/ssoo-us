@@ -1,6 +1,8 @@
 #!/usr/bin/env bats
 # Tests de aceptación de ssoo-us (no se importan de ci-provision): si el alumno
-# no tiene silo o red virtual, provision ofrece crearlos. Con el entorno de
+# no tiene silo o red virtual, provision ofrece crearlos; y, al eliminar, si
+# libvirt o qemu-img no contestan sobre los discos del silo, no se elimina
+# nada. Con el entorno de
 # ci-provision.bats y un virsh que, además, sabe de silos y crea redes
 # (mocks-ssoo-us/virsh). Sin terminal, no se puede preguntar: con --si.
 
@@ -101,4 +103,27 @@ setup() {
     run bash "$SCRIPT" --si --no-wait --extra-disks server1 192.168.1.2 </dev/null
     assert_success
     dominio_existe "${USUARIO}-server1"
+}
+
+@test "ssoo-us --eliminar-todo si libvirt no dice qué discos usa una máquina: error 38, sin eliminar nada" {
+    run bash "$SCRIPT" --si --no-wait server1 </dev/null
+    assert_success
+    MOCK_FALLA=domblklist run bash "$SCRIPT" --si --eliminar-todo </dev/null
+    assert_failure 38
+    assert_output --partial "virsh domblklist"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+}
+
+@test "ssoo-us --eliminar con un disco del silo que no se puede leer: error 22, sin eliminar nada" {
+    run bash "$SCRIPT" --si --no-wait server1 </dev/null
+    assert_success
+    qemu-img create -f qcow2 "$SILO/roto.qcow2" 1G >/dev/null
+    chmod 000 "$SILO/roto.qcow2"
+    run bash "$SCRIPT" --si --eliminar server1 </dev/null
+    chmod 644 "$SILO/roto.qcow2"
+    assert_failure 22
+    assert_output --partial "ls -l $SILO/roto.qcow2"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
 }
