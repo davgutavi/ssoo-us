@@ -25,6 +25,8 @@ class TestArnes(unittest.TestCase):
                                    leer(os.path.join(ACEPTACION, "espera.bats")), re.M)
         cls.de_examen = re.findall(r'^@test "(.*)" \{$',
                                    leer(os.path.join(ACEPTACION, "examen.bats")), re.M)
+        cls.de_marcha_atras = re.findall(r'^@test "(.*)" \{$',
+                                         leer(os.path.join(ACEPTACION, "marcha-atras.bats")), re.M)
 
     def test_156_tests(self):
         self.assertEqual(len(self.nombres), 156)
@@ -46,6 +48,16 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(len(self.de_examen), 23)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
 
+    def test_los_de_la_marcha_atras(self):
+        self.assertEqual(len(self.de_marcha_atras), 4)
+        self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_marcha_atras))
+
+    def test_aceptacion_sh_los_lanza_todos(self):
+        guion = leer(os.path.join(RAIZ, "tools", "aceptacion.sh"))
+        for fichero in sorted(os.listdir(ACEPTACION)):
+            if fichero.endswith(".bats"):
+                self.assertIn("tests/aceptacion/%s" % fichero, guion)
+
     def test_cada_test_en_una_fase(self):
         fases = {}
         for linea in leer(os.path.join(ACEPTACION, "fases.txt")).splitlines():
@@ -57,7 +69,7 @@ class TestArnes(unittest.TestCase):
             fases[nombre] = fase
         self.assertEqual(set(fases), set(self.nombres) | set(self.del_asistente)
                          | set(self.de_silo_red) | set(self.de_espera)
-                         | set(self.de_examen))
+                         | set(self.de_examen) | set(self.de_marcha_atras))
 
     def test_envoltorio(self):
         envoltorio = os.path.join(ACEPTACION, "ssoo-us-provision")

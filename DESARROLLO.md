@@ -166,13 +166,16 @@ tests/aceptacion/
                        no contestan (de ssoo-us; se editan)
   espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
+  marcha-atras.bats    la marcha atrás termina siempre, y virsh tiene límite de
+                       tiempo (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
                        agente en un solo dominio, cualquier orden que falle con
-                       MOCK_FALLA; el resto, al de mocks/) e ip,
-                       para silo-red.bats, espera.bats y examen.bats (de ssoo-us;
-                       se editan)
+                       MOCK_FALLA o que no conteste con MOCK_CUELGA; el resto, al
+                       de mocks/), virt-install (el de mocks/) e ip; y senal.bash,
+                       con el que virsh y virt-install mandan una señal a
+                       provision (MOCK_SENAL); para los .bats de ssoo-us (se editan)
   ORIGEN               de qué commit de ci-provision salen
   fases.txt            en qué fase del port tiene que pasar cada test
   ssoo-us-provision    el envoltorio
@@ -229,8 +232,8 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats` y los 23 de
-`examen.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
+`examen.bats` y los 4 de `marcha-atras.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -506,7 +509,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y uno de la 1.7.2, en `provision`:
+Y dos de la 1.7.2, en `provision`:
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -528,6 +531,31 @@ Y uno de la 1.7.2, en `provision`:
   mismas y en el mismo orden. Lo comprueban `test_provision_gestion.py`
   (`TestSiLibvirtOQemuImgFallan`) y dos tests de `silo-red.bats` (con
   `MOCK_FALLA=domblklist` y con un disco en 0000).
+
+- **La marcha atrás termina siempre.** En `ci-provision`, el `trap` de INT, TERM
+  y HUP sigue activo mientras deshace, y un fallo al escribir en una terminal
+  cerrada la corta. Aquí, en cuanto se empieza a salir con error:
+  - se ignoran SIGINT, SIGTERM y SIGHUP (`ignorar_senales`), también en los
+    `virsh` que se lanzan desde ahí, que heredan la señal ignorada;
+  - los avisos se escriben con `avisar()`, que no falla si la terminal ya no
+    está, y al final se descarta lo que quede por escribir (`soltar_terminal`),
+    para que el código de salida sea el de provision (130) y no el de Python;
+  - el aviso dice «Deshaciendo lo que se había creado en esta ejecución (espera
+    a que termine):» (`tools/equivalencia.py` quita el paréntesis al comparar).
+- **`virsh` y `qemu-img info` tienen límite de tiempo:** 60 s (300 s para
+  `snapshot-create-as`; en los tests, `CI_PROVISION_VIRSH_TIMEOUT`). Si se agota,
+  `ejecutar` lanza `TiempoAgotado` y `virsh` lo convierte en `LibvirtNoContesta`
+  (error 38, «libvirt no ha contestado en 60 s a «virsh ORDEN»»). En la marcha
+  atrás, en cambio, no se para: deja de llamar a `virsh`, borra los discos y los
+  ficheros de cloud-init y dice cómo eliminar cada dominio a mano. Las órdenes
+  que escriben en la terminal (`virt-install`, `cp`, `qemu-img convert`,
+  `wget`) no tienen límite: pueden tardar mucho sin que nada vaya mal, y se
+  pueden cortar con Ctrl+C.
+
+  Lo comprueban `test_provision_crear.py` (`TestMarchaAtrasSinInterrupciones`),
+  `test_provision_gestion.py` (`TestLimiteDeTiempo`) y `marcha-atras.bats` (un
+  segundo Ctrl+C, la terminal que se cierra y `virsh` que no contesta, con
+  `MOCK_SENAL` y `MOCK_CUELGA`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -646,6 +674,11 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   `virsh_salida()` (devuelve `""`); para las imágenes base, `leer_respaldo()`
   distingue `""` (no tiene) de `None` (no se ha podido leer). Ver las
   diferencias de la 1.7.2.
+
+- **`virsh()` puede lanzar `LibvirtNoContesta`** (error 38) en vez de devolver
+  un código. Fuera de la marcha atrás no hace falta capturarla: termina como
+  cualquier error. Dentro (`revertir_cambios`), sí: ver las diferencias de la
+  1.7.2.
 
 - **`diagnosis` y `acceso` solo leen.** Sus órdenes externas, solo con
   `ejecutar_lectura()` (lista blanca: `qemu-img`, `ssh-keygen`, `ssh`,

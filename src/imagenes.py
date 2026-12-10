@@ -74,13 +74,21 @@ def elegir_imagen(o):
 
 # --- qemu-img ------------------------------------------------------------------
 
+QEMU_INFO_LIMITE = 60
+
+
 def qemu_info(ruta, forzar=True, cadena=False):
     """«qemu-img info --output=json» ya leído (un diccionario o, con cadena, una
     lista), o None si falla. forzar: con -U (force-share), para poder leer la
     imagen aunque una máquina en ejecución la tenga abierta."""
     orden = ["qemu-img", "info"] + (["-U"] if forzar else [])
     orden += (["--backing-chain"] if cadena else []) + ["--output=json", ruta]
-    codigo, salida, _ = ejecutar(orden)
+    try:
+        codigo, salida, _ = ejecutar(orden, timeout=QEMU_INFO_LIMITE)
+    except TiempoAgotado:
+        fallar(38, "«qemu-img info» no ha contestado en %d s al leer %s (el servidor puede estar\n"
+                   "muy cargado), así que no se sigue adelante. Vuelve a intentarlo dentro de un "
+                   "rato;\nsi sigue pasando, avisa a tu profesor." % (QEMU_INFO_LIMITE, ruta))
     if codigo != 0:
         return None
     try:

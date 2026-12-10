@@ -1,8 +1,10 @@
 """provision, fase 3: confirmaciones y deshacer lo creado (sin libvirt)."""
 
 import contextlib
+import errno
 import io
 import os
+import signal
 import sys
 import unittest
 from unittest import mock
@@ -73,6 +75,103 @@ class TestDeshacer(unittest.TestCase):
         self.assertTrue(os.path.exists(s.ruta("server1.qcow2")))
         self.assertIn("Interrumpido por el usuario.", errores.getvalue())
         self.assertIn("OJO: no se ha expulsado el medio", errores.getvalue())
+
+
+class TerminalCerrada(io.StringIO):
+    """Una salida de errores en la que no se puede escribir (sesión SSH caída)."""
+
+    def write(self, texto):
+        raise OSError(errno.EIO, "Input/output error")
+
+
+class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
+    """La marcha atrás termina aunque llegue otra señal, no se pueda escribir
+    en la terminal o libvirt deje de contestar."""
+
+    def setUp(self):
+        anteriores = {s: signal.getsignal(s) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        self.addCleanup(lambda: [signal.signal(s, h) for s, h in anteriores.items()])
+        self.s = Silo("server1")
+        for nombre in ("server1.qcow2", "server1-vdb.qcow2"):
+            open(self.s.ruta(nombre), "w").close()
+        su.generar_cloudinit(self.s.o, "alu0000-server1", "server1", "", "normal")
+        self.s.o.discos_creados = [self.s.ruta("server1.qcow2"), self.s.ruta("server1-vdb.qcow2")]
+        self.s.o.dominios_creados = ["alu0000-server1"]
+        self.ordenes = []
+
+    def libvirt(self, al_llamar=None):
+        def ejecutar(argv, **_):
+            self.ordenes.append(" ".join(argv))
+            if al_llamar:
+                al_llamar(argv)
+            return 0, "", ""
+        return mock.patch.object(su, "ejecutar", ejecutar)
+
+    def comprobar_deshecho(self):
+        self.assertEqual(os.listdir(self.s.o.silo), [])
+        self.assertIn("virsh undefine alu0000-server1 --snapshots-metadata", self.ordenes)
+
+    def test_un_segundo_ctrl_c_no_la_corta(self):
+        for senal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(senal, su.senal_recibida)
+
+        def ctrl_c(argv):
+            if argv[1] == "destroy":
+                os.kill(os.getpid(), signal.SIGINT)
+        with self.libvirt(ctrl_c), contextlib.redirect_stderr(io.StringIO()):
+            su.al_salir(self.s.o, 130, interrumpido=True)
+        self.comprobar_deshecho()
+
+    def test_sin_terminal_se_deshace_igual(self):
+        with self.libvirt(), mock.patch.object(sys, "stderr", TerminalCerrada()):
+            su.al_salir(self.s.o, 130, interrumpido=True)
+        self.comprobar_deshecho()
+
+    def test_sin_terminal_el_error_no_impide_deshacer(self):
+        def falla(o, argv):
+            o.discos_creados.extend(self.s.o.discos_creados)
+            su.fallar(21, "algo ya existe")
+        with self.libvirt(), mock.patch.object(su, "ejecutar_provision", falla), \
+                mock.patch.object(su, "Opciones", lambda: self.s.o), \
+                mock.patch.object(sys, "stderr", TerminalCerrada()):
+            self.assertEqual(su.provision(["server1"]), 21)
+        self.comprobar_deshecho()
+
+    def test_un_ctrl_c_al_escribir_el_error_no_corta_nada(self):
+        def falla(o, argv):
+            o.discos_creados.extend(self.s.o.discos_creados)
+            su.fallar(21, "algo ya existe")
+        avisar = su.avisar
+
+        def ctrl_c_al_avisar(texto=""):
+            if texto.startswith("ERROR ["):
+                os.kill(os.getpid(), signal.SIGINT)
+            avisar(texto)
+        with self.libvirt(), mock.patch.object(su, "ejecutar_provision", falla), \
+                mock.patch.object(su, "Opciones", lambda: self.s.o), \
+                mock.patch.object(su, "avisar", ctrl_c_al_avisar), \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(su.provision(["server1"]), 21)
+        self.comprobar_deshecho()
+
+    def test_si_libvirt_no_contesta_se_borra_lo_demas(self):
+        self.s.o.dominios_creados = ["alu0000-server1", "alu0000-server2"]
+
+        def no_contesta(argv):
+            if argv[1] == "destroy":
+                raise su.TiempoAgotado(argv, 60)
+        with self.libvirt(no_contesta), contextlib.redirect_stderr(io.StringIO()) as errores:
+            su.al_salir(self.s.o, 130, interrumpido=True)
+        self.assertEqual(os.listdir(self.s.o.silo), [])
+        # Tras la primera orden sin respuesta, no se le pregunta nada más a libvirt
+        self.assertEqual(self.ordenes, ["virsh dominfo alu0000-server1",
+                                        "virsh destroy alu0000-server1"])
+        texto = errores.getvalue()
+        for dominio in ("alu0000-server1", "alu0000-server2"):
+            self.assertIn("virsh destroy %s; virsh undefine %s --snapshots-metadata"
+                          % (dominio, dominio), texto)
+        self.assertIn("libvirt no contesta", texto)
+        self.assertIn("(espera a que termine)", texto)
 
 
 if __name__ == "__main__":

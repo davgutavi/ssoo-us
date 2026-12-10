@@ -76,22 +76,33 @@ def entorno_ordenes(extra=None):
     return entorno
 
 
+class TiempoAgotado(Exception):
+    """Una orden externa no ha terminado en su límite de tiempo (ya está muerta)."""
+
+    def __init__(self, argv, limite):
+        Exception.__init__(self, argv, limite)
+        self.argv = argv
+        self.limite = limite
+
+
 def ejecutar(argv, timeout=None, entrada=None, entorno=None):
     """Ejecuta una orden externa sin teclado y con entorno_ordenes().
 
-    entrada: texto que recibe por la entrada estándar; sin ella, /dev/null (una
-    orden que pregunte no puede quedarse esperando). entorno: variables que se
-    añaden a las de entorno_ordenes().
+    timeout: segundos; si la orden no termina antes, se mata y se lanza
+    TiempoAgotado. entrada: texto que recibe por la entrada estándar; sin ella,
+    /dev/null (una orden que pregunte no puede quedarse esperando). entorno:
+    variables que se añaden a las de entorno_ordenes().
 
-    Devuelve (código, salida, errores). El código es None si la orden no existe
-    o no termina a tiempo.
+    Devuelve (código, salida, errores). El código es None si la orden no existe.
     """
     extra = ({"input": entrada.encode("utf-8")} if entrada is not None
              else {"stdin": subprocess.DEVNULL})
     try:
         p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            env=entorno_ordenes(entorno), timeout=timeout, **extra)
-    except (OSError, subprocess.TimeoutExpired):
+    except subprocess.TimeoutExpired:
+        raise TiempoAgotado(argv, timeout)
+    except OSError:
         return None, "", ""
     return (p.returncode, p.stdout.decode("utf-8", "replace"),
             p.stderr.decode("utf-8", "replace"))

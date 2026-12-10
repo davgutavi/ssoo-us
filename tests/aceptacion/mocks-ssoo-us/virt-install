@@ -1,0 +1,8 @@
+#!/bin/bash
+# virt-install simulado de ssoo-us: el de ci-provision (mocks/virt-install,
+# importado: no se toca) más MOCK_SENAL="virt-install:SEÑAL" (ver senal.bash).
+ORIGINAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mocks" && pwd)/virt-install"
+# shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
+. "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
+mandar_senal_si_toca virt-install "virt-install $*"
+exec "$ORIGINAL" "$@"

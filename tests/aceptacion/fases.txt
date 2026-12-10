@@ -15,6 +15,8 @@
 # que comprueban: 2 si no crean ninguna máquina, 3 si la crean, 5 los de --listar
 # y los de eliminar.
 # Los de espera.bats (la máquina se apaga durante la espera, de la 1.5.0), igual.
+# Los de marcha-atras.bats (la marcha atrás termina siempre y virsh tiene límite,
+# de la 1.7.2), igual.
 0	ci-provision.sh está al día respecto a src/ y lib/
 0	auditoría 18: los fuentes funcionan sin generar el script (src/main.sh carga todas las librerías)
 1	muestra la ayuda con -h y con --help
@@ -226,3 +228,7 @@
 4	ssoo-us --examen-glusterfs y falla un nodo: dice que lo anterior ya se eliminó y que repita la orden
 4	ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace
 4	ssoo-us --examen-glusterfs --eliminar server1: dice que no se combinan, y no elimina nada
+3	ssoo-us con un segundo Ctrl+C mientras deshace: lo deshace todo
+3	ssoo-us si se cierra la terminal durante la creación: lo deshace igual
+5	ssoo-us --listar si libvirt no contesta: error 38 sin quedarse esperando
+3	ssoo-us si libvirt deja de contestar mientras deshace: borra lo demás y dice qué falta

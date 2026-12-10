@@ -54,6 +54,16 @@ class ErrorProvision(Exception):
         self.mensaje = mensaje
 
 
+class LibvirtNoContesta(ErrorProvision):
+    """Una orden de virsh no ha contestado en su límite de tiempo: error 38."""
+
+    def __init__(self, orden, limite):
+        ErrorProvision.__init__(
+            self, 38, "libvirt no ha contestado en %d s a «virsh %s» (puede estar muy cargado),\n"
+                      "así que no se sigue adelante. Vuelve a intentarlo dentro de un rato; si "
+                      "sigue pasando,\navisa a tu profesor." % (limite, orden))
+
+
 class FinProvision(Exception):
     """Terminar ya con este código, sin error (la ayuda, --version, cancelar)."""
 
@@ -926,70 +936,107 @@ def comprobar_ip_en_uso(o, ip, vm):
 # Solo se eliminan los elementos creados por ESTA ejecución: los dominios y los
 # discos que el propio script acaba de crear. Nada preexistente se toca.
 
+def avisar(texto=""):
+    """Escribe en la salida de errores. Si la terminal ya no está (la sesión SSH
+    se ha cortado), no pasa nada: la marcha atrás sigue."""
+    try:
+        print(texto, file=sys.stderr)
+    except OSError:
+        pass
+
+
+def soltar_terminal():
+    """Si la terminal ya no está, lo que quede por escribir se descarta: si no,
+    Python no podría vaciarlo al terminar y saldría con su código (120) en vez
+    del de provision."""
+    for flujo in (sys.stdout, sys.stderr):
+        try:
+            flujo.flush()
+        except OSError:
+            try:
+                os.dup2(os.open(os.devnull, os.O_WRONLY), flujo.fileno())
+            except (OSError, ValueError):
+                pass
+
+
+def ignorar_senales():
+    """Ctrl+C, TERM y HUP dejan de interrumpir (también a las órdenes que se
+    lancen desde aquí, que heredan la señal ignorada): la marcha atrás termina
+    siempre, y en un tiempo acotado porque cada virsh tiene su límite."""
+    for senal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(senal, signal.SIG_IGN)
+
+
 def revertir_cambios(o):
     if not o.dominios_creados and not o.discos_creados:
         return
-    err = sys.stderr
-    print(file=err)
-    print("Deshaciendo lo que se había creado en esta ejecución:", file=err)
+    avisar()
+    avisar("Deshaciendo lo que se había creado en esta ejecución (espera a que termine):")
+    libvirt_contesta = True
     for dominio in o.dominios_creados:
-        # Se registra antes de lanzar virt-install: puede que no llegara a definirlo
-        if not virsh_ok("dominfo", dominio):
-            continue
-        virsh("destroy", dominio)
-        if virsh_ok("undefine", dominio, "--snapshots-metadata"):
-            print("  - dominio '%s' eliminado" % dominio, file=err)
-        else:
-            print("  - dominio '%s': no se ha podido eliminar. Hazlo tú: virsh undefine %s "
-                  "--snapshots-metadata" % (dominio, dominio), file=err)
+        if libvirt_contesta:
+            try:
+                # Se registra antes de lanzar virt-install: puede que no llegara a definirlo
+                if not virsh_ok("dominfo", dominio):
+                    continue
+                virsh("destroy", dominio)
+                if virsh_ok("undefine", dominio, "--snapshots-metadata"):
+                    avisar("  - dominio '%s' eliminado" % dominio)
+                else:
+                    avisar("  - dominio '%s': no se ha podido eliminar. Hazlo tú: virsh undefine "
+                           "%s --snapshots-metadata" % (dominio, dominio))
+                continue
+            except LibvirtNoContesta:
+                libvirt_contesta = False
+        avisar("  - dominio '%s': libvirt no contesta. Cuando vuelva, elimínalo tú (si existe):\n"
+               "      virsh destroy %s; virsh undefine %s --snapshots-metadata"
+               % (dominio, dominio, dominio))
     for disco in o.discos_creados:
         if not os.path.exists(disco):
             continue
         borrar_si_existe(disco)
-        print("  - disco '%s' eliminado" % disco, file=err)
+        avisar("  - disco '%s' eliminado" % disco)
     for directorio in o.dirs_creados:
         if os.path.isdir(directorio):
             borrar_ruta(directorio)
-            print("  - ficheros cloud-init '%s' eliminados" % directorio, file=err)
+            avisar("  - ficheros cloud-init '%s' eliminados" % directorio)
     if o.base_conservada and os.path.exists(o.base_conservada):
         nombre = os.path.basename(o.base_conservada)
-        print("  - la imagen base %s ya estaba terminada y se conserva:" % nombre, file=err)
+        avisar("  - la imagen base %s ya estaba terminada y se conserva:" % nombre)
         if o.examen:
-            print("    al repetir la orden se elimina y se vuelve a construir", file=err)
+            avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
-            print("    puedes reutilizarla con --base %s" % nombre, file=err)
+            avisar("    puedes reutilizarla con --base %s" % nombre)
     if o.examen and o.eliminado_antes:
-        print("  (lo que existía antes se eliminó al empezar, como te avisó: repite la orden)",
-              file=err)
+        avisar("  (lo que existía antes se eliminó al empezar, como te avisó: repite la orden)")
     else:
-        print("  (nada que existiera antes de ejecutar el script se ha tocado)", file=err)
+        avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 
 
 def al_salir(o, codigo, interrumpido=False, inesperado=False):
-    """Lo que hace el «trap al_salir EXIT» de ci-provision.sh."""
+    """Lo que hace el «trap al_salir EXIT» de ci-provision.sh. Desde aquí, nada
+    lo interrumpe (ignorar_senales) ni le impide terminar (avisar)."""
     if codigo == 0:
         return
-    err = sys.stderr
+    ignorar_senales()
     if interrumpido:
-        print(file=err)
-        print("Interrumpido por el usuario.", file=err)
+        avisar()
+        avisar("Interrumpido por el usuario.")
     elif inesperado:
-        print(file=err)
-        print("ERROR: el script ha terminado de forma inesperada (código %d)." % codigo, file=err)
-        print("       Si el problema persiste, avisa a tu profesor indicando el comando usado.",
-              file=err)
+        avisar()
+        avisar("ERROR: el script ha terminado de forma inesperada (código %d)." % codigo)
+        avisar("       Si el problema persiste, avisa a tu profesor indicando el comando usado.")
     if o.creacion_completa:
-        print("Lo creado se conserva: no se deshace nada. Comprueba su estado con:", file=err)
-        print("  virsh list --all", file=err)
+        avisar("Lo creado se conserva: no se deshace nada. Comprueba su estado con:")
+        avisar("  virsh list --all")
         if interrumpido:
-            print("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
-                  "primer", file=err)
-            print("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera",
-                  file=err)
-            print("     (virsh shutdown NOMBRE; virsh start NOMBRE) antes de tomar instantáneas.",
-                  file=err)
+            avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
+                   "primer")
+            avisar("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera")
+            avisar("     (virsh shutdown NOMBRE; virsh start NOMBRE) antes de tomar instantáneas.")
     else:
         revertir_cambios(o)
+    soltar_terminal()
 
 
 def senal_recibida(numero, marco):
@@ -1008,7 +1055,8 @@ def provision(argv):
     except FinProvision as e:
         return e.codigo
     except ErrorProvision as e:
-        print("ERROR [%d] %s" % (e.codigo, e.mensaje), file=sys.stderr)
+        ignorar_senales()
+        avisar("ERROR [%d] %s" % (e.codigo, e.mensaje))
         al_salir(o, e.codigo)
         return e.codigo
     except FalloInesperado as e:
@@ -1018,7 +1066,8 @@ def provision(argv):
         al_salir(o, 130, interrumpido=True)
         return 130
     except Exception as e:   # un error de programación: se deshace igual
-        print("(%s: %s)" % (type(e).__name__, e), file=sys.stderr)
+        ignorar_senales()
+        avisar("(%s: %s)" % (type(e).__name__, e))
         al_salir(o, 1, inesperado=True)
         return 1
     return codigo

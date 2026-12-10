@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import time
 import unittest
 from unittest import mock
 
@@ -259,7 +260,7 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
         respuestas = {"/s/copia.qcow2": (0, '{"backing-filename": "base.qcow2"}', ""),
                       "/s/suelto.qcow2": (0, '{"format": "qcow2"}', ""),
                       "/s/cerrado.qcow2": (1, "", "Permission denied\n")}
-        with mock.patch.object(su, "ejecutar", lambda orden: respuestas[orden[-1]]):
+        with mock.patch.object(su, "ejecutar", lambda orden, **_: respuestas[orden[-1]]):
             self.assertEqual(su.leer_respaldo("/s/copia.qcow2"), "/s/base.qcow2")
             self.assertEqual(su.leer_respaldo("/s/suelto.qcow2"), "")
             self.assertIsNone(su.leer_respaldo("/s/cerrado.qcow2"))
@@ -269,6 +270,66 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
         with libvirt_simulado({}), self.respaldos(s, ilegibles={"suelto.qcow2"}):
             self.assertEqual(su.descripcion_disco_suelto(s.o, s.ruta("suelto.qcow2")),
                              "disco suelto")
+
+class TestLimiteDeTiempo(unittest.TestCase):
+    """Las consultas a libvirt y a qemu-img tienen límite de tiempo."""
+
+    def limites(self, *ordenes):
+        vistos = []
+
+        def ejecutar(argv, timeout=None, **_):
+            vistos.append(timeout)
+            return 0, "{}", ""
+        with mock.patch.object(su, "ejecutar", ejecutar):
+            for orden in ordenes:
+                orden()
+        return vistos
+
+    def test_ejecutar_distingue_el_tiempo_agotado(self):
+        inicio = time.monotonic()
+        with self.assertRaises(su.TiempoAgotado) as c:
+            su.ejecutar(["sleep", "5"], timeout=0.3)
+        self.assertLess(time.monotonic() - inicio, 3)
+        self.assertEqual((c.exception.argv, c.exception.limite), (["sleep", "5"], 0.3))
+        self.assertIsNone(su.ejecutar(["orden-que-no-existe"])[0])
+        self.assertIsNone(su.ejecutar(["orden-que-no-existe"], timeout=5)[0])
+
+    def test_virsh_y_qemu_img_llevan_limite(self):
+        with mock.patch.dict(os.environ, {"CI_PROVISION_VIRSH_TIMEOUT": ""}):
+            self.assertEqual(self.limites(lambda: su.virsh("list", "--all"),
+                                          lambda: su.virsh("snapshot-create-as", "x", "y"),
+                                          lambda: su.qemu_info("/no/existe")),
+                             [60, 300, 60])
+        with mock.patch.dict(os.environ, {"CI_PROVISION_VIRSH_TIMEOUT": "2"}):
+            self.assertEqual(self.limites(lambda: su.virsh("list", "--all"),
+                                          lambda: su.virsh("snapshot-create-as", "x", "y")),
+                             [2, 2])
+
+    def test_virsh_que_no_contesta_error_38(self):
+        def no_contesta(argv, timeout=None, **_):
+            raise su.TiempoAgotado(argv, timeout)
+        with mock.patch.object(su, "ejecutar", no_contesta), \
+                mock.patch.dict(os.environ, {"CI_PROVISION_VIRSH_TIMEOUT": ""}):
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.virsh("list", "--all", "--name")
+            self.assertEqual(c.exception.codigo, 38)
+            self.assertIn("no ha contestado en 60 s a «virsh list»", c.exception.mensaje)
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.qemu_info("/silo/disco.qcow2")
+            self.assertEqual(c.exception.codigo, 38)
+            self.assertIn("«qemu-img info» no ha contestado en 60 s", c.exception.mensaje)
+            self.assertIn("/silo/disco.qcow2", c.exception.mensaje)
+
+    def test_las_demas_ordenes_con_limite_siguen_igual(self):
+        def no_contesta(argv, timeout=None, **_):
+            raise su.TiempoAgotado(argv, timeout)
+        with mock.patch.object(su, "ejecutar", no_contesta):
+            self.assertEqual(su.rutas_del_servidor(), [])
+            s = Silo("server1")
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.crear_clave(s.o)
+            self.assertEqual(c.exception.codigo, 31)
+
 
 if __name__ == "__main__":
     unittest.main()

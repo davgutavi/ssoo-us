@@ -68,8 +68,11 @@ def crear_clave(o):
     directorio = o.home + "/.ssh"
     os.makedirs(directorio, mode=0o700, exist_ok=True)
     ruta = directorio + "/id_rsa"
-    codigo, _, errores = ejecutar(["ssh-keygen", "-q", "-t", "rsa", "-N", "", "-f", ruta],
-                                  timeout=60)
+    try:
+        codigo, _, errores = ejecutar(["ssh-keygen", "-q", "-t", "rsa", "-N", "", "-f", ruta],
+                                      timeout=60)
+    except TiempoAgotado:
+        codigo, errores = None, "no ha terminado en 60 s"
     if codigo != 0 or not os.path.isfile(ruta + ".pub"):
         fallar(31, "No se ha podido crear la clave con ssh-keygen%s.\nCréala tú con: ssh-keygen"
                % (": " + errores.strip() if errores.strip() else ""))

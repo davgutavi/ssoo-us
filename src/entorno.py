@@ -174,8 +174,11 @@ def rutas_del_servidor():
     """Las redes IPv4 de las rutas del servidor (ip -4 route, de todas las
     tablas): las de sus interfaces, las redes de libvirt activas, las VPN, las
     que bloquea (blackhole, unreachable...)."""
-    codigo, salida, _ = ejecutar(["ip", "-4", "route", "show", "table", "all"], timeout=10)
     redes = []
+    try:
+        codigo, salida, _ = ejecutar(["ip", "-4", "route", "show", "table", "all"], timeout=10)
+    except TiempoAgotado:
+        return redes
     if codigo != 0:
         return redes
     for linea in salida.split("\n"):

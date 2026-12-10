@@ -5,9 +5,21 @@
 # Todas pasan por ejecutar(), con LIBVIRT_DEFAULT_URI=qemu:///system.
 
 
+# Límite de cada orden, en segundos: si libvirt no contesta, no se espera sin fin.
+# La instantánea del examen copia el estado de la máquina y tarda más.
+VIRSH_LIMITE = 60
+VIRSH_LIMITE_LARGO = {"snapshot-create-as": 300}
+
+
 def virsh(*argumentos):
-    """(código, salida, errores) de «virsh ARGUMENTOS»."""
-    return ejecutar(["virsh"] + list(argumentos))
+    """(código, salida, errores) de «virsh ARGUMENTOS». Si no contesta en su
+    límite (CI_PROVISION_VIRSH_TIMEOUT en los tests), LibvirtNoContesta (38)."""
+    limite = (int(os.environ.get("CI_PROVISION_VIRSH_TIMEOUT") or 0)
+              or VIRSH_LIMITE_LARGO.get(argumentos[0], VIRSH_LIMITE))
+    try:
+        return ejecutar(["virsh"] + list(argumentos), timeout=limite)
+    except TiempoAgotado:
+        raise LibvirtNoContesta(argumentos[0], limite)
 
 
 def virsh_ok(*argumentos):

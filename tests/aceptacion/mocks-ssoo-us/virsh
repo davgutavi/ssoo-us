@@ -21,6 +21,10 @@
 #                           ese dominio (p.ej., que falle apt en un nodo)
 #   MOCK_EXEC_UNSUPPORTED_DE=DOMINIO  el MOCK_EXEC_UNSUPPORTED del original (no se
 #                           puede consultar cloud-init), solo para ese dominio
+#   MOCK_CUELGA="orden ..."  esas órdenes no contestan (como libvirt bloqueado):
+#                           esperan hasta que las maten
+#   MOCK_SENAL, MOCK_SENAL_CIERRA  mandar una señal a provision antes de una
+#                           orden de virsh (ver senal.bash)
 #
 # Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
 # estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
@@ -89,6 +93,15 @@ if [[ "$cmd" == undefine && " $* " != *" --snapshots-metadata "* ]] &&
     echo "virsh $*" >> "$S/log"
     echo "error: Requested operation is not valid: cannot delete inactive domain with snapshots" >&2
     exit 1
+fi
+
+# shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
+. "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
+mandar_senal_si_toca "$cmd" "virsh $*"
+
+if [[ " ${MOCK_CUELGA:-} " == *" $cmd "* ]]; then
+    echo "virsh $* (no contesta)" >> "$S/log"
+    exec sleep 30
 fi
 
 if [[ " ${MOCK_FALLA:-} " == *" $cmd "* ]]; then
