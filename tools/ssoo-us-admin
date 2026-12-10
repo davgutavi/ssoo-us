@@ -37,6 +37,7 @@ import xml.etree.ElementTree as ET
 URI = "qemu:///system"
 INSTALADO = "/usr/local/bin/ssoo-us"
 PYTHON = "/usr/bin/python3"
+RUNUSER = "/usr/sbin/runuser"
 # El PATH de sudo en Ubuntu (secure_path)
 RUTA_SEGURA = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 # Lo que hace el alumno: entrar en el directorio y ejecutar el programa ($0) con
@@ -145,8 +146,12 @@ def orden_elevar(admin, ssoo_us, argv):
     return ["sudo", "-u", "root", "--", PYTHON, "-I", admin, "--programa", ssoo_us] + list(argv)
 
 
-def orden_alumno(directorio, pasar, ssoo_us):
-    return ["/bin/bash", "-c", LANZADOR, ssoo_us, directorio] + list(pasar)
+def orden_alumno(uvus, directorio, pasar, ssoo_us):
+    """diagnosis como el alumno. runuser cambia de usuario (sus grupos, para
+    libvirt) pasando por PAM, que le aplica sus límites (limits.conf), y no
+    crea ninguna terminal."""
+    return ([RUNUSER, "-u", uvus, "--", "/bin/bash", "-c", LANZADOR, ssoo_us, directorio]
+            + list(pasar))
 
 
 def entorno_del_alumno(usuario, lang):
@@ -154,22 +159,6 @@ def entorno_del_alumno(usuario, lang):
     el idioma."""
     return {"HOME": usuario.pw_dir, "USER": usuario.pw_name, "LOGNAME": usuario.pw_name,
             "SHELL": usuario.pw_shell or "/bin/sh", "PATH": RUTA_SEGURA, "LANG": lang}
-
-
-def preparar_hijo(usuario):
-    """Lo que hace el hijo antes de ejecutar diagnosis: una sesión propia, sin
-    terminal, y la identidad del alumno (sus grupos, para libvirt). Con
-    usuario None no cambia de usuario (los tests, que no son root).
-
-    Va en preexec_fn porque Popen(user=, extra_groups=) no existe en Python
-    3.8; ssoo-us-admin no usa hilos, así que preexec_fn es seguro."""
-    def preparar():
-        os.setsid()
-        if usuario is not None:
-            os.initgroups(usuario.pw_name, usuario.pw_gid)
-            os.setgid(usuario.pw_gid)
-            os.setuid(usuario.pw_uid)
-    return preparar
 
 
 def limpiar(texto):
@@ -209,9 +198,9 @@ def _terminar(hijo):
             signal.signal(s, anterior)
 
 
-def lanzar(orden, entorno, preparar, salida=None):
-    """Ejecuta diagnosis sin la terminal (entrada vacía; salida y errores por
-    una tubería) y reenvía lo que escribe sin caracteres de control. Devuelve
+def lanzar(orden, entorno, salida=None):
+    """Ejecuta diagnosis en una sesión propia y sin la terminal (entrada vacía;
+    salida y errores por una tubería) y reenvía lo que escribe sin caracteres de control. Devuelve
     su código de salida, o 128 más la señal si se interrumpe o muere por ella.
     Si se sale antes de que termine (Ctrl+C, la terminal se cierra, nadie lee
     la salida o cualquier error), se le termina."""
@@ -223,7 +212,7 @@ def lanzar(orden, entorno, preparar, salida=None):
         for s in senales:
             signal.signal(s, _al_recibir)
         hijo = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, env=entorno, preexec_fn=preparar)
+                                stderr=subprocess.STDOUT, env=entorno, start_new_session=True)
         for linea in hijo.stdout:
             salida.write(limpiar(linea.decode("utf-8", "replace").replace("\r\n", "\n")))
             salida.flush()
@@ -326,9 +315,8 @@ def main(argv=None):
     print(limpiar("Revisión desde %s, como %s." % (directorio, uvus)))
     print()
     sys.stdout.flush()
-    return lanzar(orden_alumno(directorio, pasar, ssoo_us),
-                  entorno_del_alumno(usuario, os.environ.get("LANG") or "C.UTF-8"),
-                  preparar_hijo(usuario))
+    return lanzar(orden_alumno(uvus, directorio, pasar, ssoo_us),
+                  entorno_del_alumno(usuario, os.environ.get("LANG") or "C.UTF-8"))
 
 
 if __name__ == "__main__":

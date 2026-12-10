@@ -132,23 +132,13 @@ class TestOrden(unittest.TestCase):
                                  "--programa", "/usr/local/bin/ssoo-us",
                                  UVUS, "server1", "--acceso"])
 
-    def test_cambia_de_identidad_en_orden(self):
-        # setsid antes que nada; los grupos y el gid mientras aún es root; el
-        # uid el último (después, setgid ya no se podría hacer)
-        usuario = mock.Mock(pw_name=UVUS, pw_uid=1002, pw_gid=1003)
-        llamadas = mock.Mock()
-        with mock.patch.multiple(adm.os, setsid=llamadas.setsid, initgroups=llamadas.initgroups,
-                                 setgid=llamadas.setgid, setuid=llamadas.setuid):
-            adm.preparar_hijo(usuario)()
-        self.assertEqual(llamadas.mock_calls, [mock.call.setsid(),
-                                               mock.call.initgroups(UVUS, 1003),
-                                               mock.call.setgid(1003),
-                                               mock.call.setuid(1002)])
-
     def test_orden_del_alumno(self):
-        orden = adm.orden_alumno("/home/alu0000/imagenesMV", ["server1", "--acceso"],
+        # runuser cambia de usuario pasando por PAM (los límites del alumno, de
+        # limits.conf) sin crear ninguna terminal
+        orden = adm.orden_alumno(UVUS, "/home/alu0000/imagenesMV", ["server1", "--acceso"],
                                  "/usr/local/bin/ssoo-us")
-        self.assertEqual(orden, ["/bin/bash", "-c", adm.LANZADOR, "/usr/local/bin/ssoo-us",
+        self.assertEqual(orden, ["/usr/sbin/runuser", "-u", UVUS, "--",
+                                 "/bin/bash", "-c", adm.LANZADOR, "/usr/local/bin/ssoo-us",
                                  "/home/alu0000/imagenesMV", "server1", "--acceso"])
 
     def test_entorno_del_alumno(self):
@@ -234,11 +224,11 @@ class TestOrden(unittest.TestCase):
             codigo = adm.main(["--programa", comun.SCRIPT, UVUS, "server1"])
         self.assertEqual(codigo, 1)
         execvp.assert_not_called()
-        orden, entorno, preparar = lanzar.call_args[0]
-        self.assertEqual(orden, adm.orden_alumno("/home/" + UVUS, ["server1"], comun.SCRIPT))
+        orden, entorno = lanzar.call_args[0]
+        self.assertEqual(orden, adm.orden_alumno(UVUS, "/home/" + UVUS, ["server1"],
+                                                 comun.SCRIPT))
         self.assertEqual(entorno["HOME"], "/home/" + UVUS)
         self.assertEqual(entorno["USER"], UVUS)
-        self.assertTrue(callable(preparar))
         self.assertIn("Alumno: %s" % UVUS, salida.getvalue())
         # Los nombres que vienen de libvirt, sin caracteres de control
         self.assertIn(UVUS + "-server1]52;c;QUJD (apagada)", salida.getvalue())
@@ -300,8 +290,8 @@ class TestOrden(unittest.TestCase):
 
 
 class TestLanzar(unittest.TestCase):
-    """lanzar(), con el usuario de los tests: el cambio de usuario solo se
-    puede hacer como root (se prueba en una máquina virtual)."""
+    """lanzar(), con órdenes de prueba en lugar de runuser, que solo puede
+    ejecutar root (se prueba en una máquina virtual)."""
 
     def lanzar(self, codigo, salida=None):
         with tempfile.TemporaryDirectory() as d:
@@ -311,8 +301,7 @@ class TestLanzar(unittest.TestCase):
             salida = salida or io.StringIO()
             anteriores = {s: signal.getsignal(s)
                           for s in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)}
-            r = adm.lanzar([sys.executable, prueba], dict(os.environ),
-                           adm.preparar_hijo(None), salida)
+            r = adm.lanzar([sys.executable, prueba], dict(os.environ), salida)
             # Las señales, como estaban
             self.assertEqual({s: signal.getsignal(s) for s in anteriores}, anteriores)
             return r, salida.getvalue()

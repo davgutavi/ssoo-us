@@ -582,8 +582,9 @@ desarrollo:
   - `ssoo-us-admin` se relanza con `sudo -u root` (`--programa` le pasa el
     `ssoo-us` elegido, porque sudo borra `SSOO_US`; si llega `--programa` y
     no es root, termina con un error en vez de volver a llamar a sudo).
-  - Como root, lanza `diagnosis` en un proceso con sesión propia, los grupos,
-    el gid y el uid del alumno, un entorno mínimo (`HOME`, `USER`, `LOGNAME`,
+  - Como root, lanza `diagnosis` con `runuser -u ALUMNO` (que pasa por PAM
+    y le aplica sus límites de `limits.conf`, sin crear terminal) en un
+    proceso con sesión propia, un entorno mínimo (`HOME`, `USER`, `LOGNAME`,
     `SHELL`, `PATH` y `LANG`), la entrada en `/dev/null` y la salida por una
     tubería, y la reenvía sin caracteres de control.
   - Si `ssoo-us-admin` sale antes de que `diagnosis` termine (Ctrl+C, el
@@ -591,8 +592,9 @@ desarrollo:
     su grupo de procesos; `diagnosis` termina a su vez la orden externa que
     tenga en marcha.
   - Python va aislado (`-I`) y sin búfer (`-u`).
-  - El cambio de usuario solo se puede ejecutar como root: los tests lo
-    sustituyen (`preparar_hijo(None)`) y se prueba en una máquina virtual.
+  - `runuser` solo lo puede ejecutar root: los tests de `lanzar()` usan
+    órdenes de prueba en su lugar, y el cambio de usuario se prueba en una
+    máquina virtual.
 
   `ejecutar_lectura()` lanza cada orden externa en una sesión propia, sin
   terminal. `diagnosis` y `acceso` convierten `SIGHUP` y `SIGTERM` en una
