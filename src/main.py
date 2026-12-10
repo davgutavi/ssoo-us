@@ -63,10 +63,9 @@ def main(argv=None):
         return 0
     if primero == "provision":
         return provision(resto)
-    if primero == "diagnosis":
-        return diagnosis(resto)
-    if primero == "acceso":
-        return acceso(resto)
+    if primero in ("diagnosis", "acceso"):
+        terminar_con_las_senales()
+        return (diagnosis if primero == "diagnosis" else acceso)(resto)
     if primero.startswith("-"):
         problema = "opción desconocida: %s" % primero
     else:

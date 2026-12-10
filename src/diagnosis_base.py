@@ -187,6 +187,16 @@ def orden_de_agente_permitida(argv):
     return orden["execute"] != "guest-file-open" or argumentos.get("mode") == "r"
 
 
+def terminar_con_las_senales():
+    """SIGHUP (se cierra la terminal o se corta la conexión) y SIGTERM terminan
+    el programa como Ctrl+C: con una excepción, para que ejecutar_lectura()
+    termine la orden que tenga en marcha. El código es 128 más la señal."""
+    def salir(senal, _marco):
+        raise SystemExit(128 + senal)
+    for senal in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(senal, salir)
+
+
 def ejecutar_lectura(argv, timeout=30, entrada=None):
     """Ejecuta una orden de la lista blanca, sin teclado y con LC_ALL=C.
 
@@ -198,17 +208,32 @@ def ejecutar_lectura(argv, timeout=30, entrada=None):
 
     La orden va en una sesión nueva, sin terminal: ni ella ni lo que lance
     desde la configuración de la cuenta (un ProxyCommand en ~/.ssh/config)
-    heredan la terminal desde la que se ejecuta el programa.
+    heredan la terminal desde la que se ejecuta el programa. Si no termina a
+    tiempo o el programa se interrumpe, se termina la orden con todo lo que
+    haya lanzado.
     """
     if argv[0] not in ORDENES_PERMITIDAS and not orden_de_agente_permitida(argv):
         raise ValueError("orden no permitida: %s" % " ".join(argv[:4]))
     entorno = dict(os.environ, LC_ALL="C", LANG="C")
-    extra = ({"input": entrada.encode("utf-8")} if entrada is not None
-             else {"stdin": subprocess.DEVNULL})
     try:
-        p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           env=entorno, timeout=timeout, start_new_session=True, **extra)
-    except (OSError, subprocess.TimeoutExpired):
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL if entrada is None
+                             else subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=entorno, start_new_session=True)
+    except OSError:
         return None, "", ""
-    return (p.returncode, p.stdout.decode("utf-8", "replace"),
-            p.stderr.decode("utf-8", "replace"))
+    with p:
+        try:
+            salida, errores = p.communicate(
+                None if entrada is None else entrada.encode("utf-8"), timeout=timeout)
+        except BaseException as e:
+            # La orden encabeza su propio grupo de procesos (sesión nueva)
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+            p.wait()
+            if isinstance(e, subprocess.TimeoutExpired):
+                return None, "", ""
+            raise
+    return (p.returncode, salida.decode("utf-8", "replace"),
+            errores.decode("utf-8", "replace"))

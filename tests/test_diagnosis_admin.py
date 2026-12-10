@@ -8,9 +8,11 @@ import importlib.util
 import io
 import os
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import redirect_stdout
@@ -125,10 +127,23 @@ class TestOrden(unittest.TestCase):
     def test_orden_para_elevar(self):
         orden = adm.orden_elevar("/usr/local/sbin/ssoo-us-admin", "/usr/local/bin/ssoo-us",
                                  [UVUS, "server1", "--acceso"])
-        self.assertEqual(orden, ["sudo", "--", "/usr/bin/python3", "-I",
+        self.assertEqual(orden, ["sudo", "-u", "root", "--", "/usr/bin/python3", "-I",
                                  "/usr/local/sbin/ssoo-us-admin",
                                  "--programa", "/usr/local/bin/ssoo-us",
                                  UVUS, "server1", "--acceso"])
+
+    def test_cambia_de_identidad_en_orden(self):
+        # setsid antes que nada; los grupos y el gid mientras aún es root; el
+        # uid el último (después, setgid ya no se podría hacer)
+        usuario = mock.Mock(pw_name=UVUS, pw_uid=1002, pw_gid=1003)
+        llamadas = mock.Mock()
+        with mock.patch.multiple(adm.os, setsid=llamadas.setsid, initgroups=llamadas.initgroups,
+                                 setgid=llamadas.setgid, setuid=llamadas.setuid):
+            adm.preparar_hijo(usuario)()
+        self.assertEqual(llamadas.mock_calls, [mock.call.setsid(),
+                                               mock.call.initgroups(UVUS, 1003),
+                                               mock.call.setgid(1003),
+                                               mock.call.setuid(1002)])
 
     def test_orden_del_alumno(self):
         orden = adm.orden_alumno("/home/alu0000/imagenesMV", ["server1", "--acceso"],
@@ -148,13 +163,16 @@ class TestOrden(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             prueba = os.path.join(d, "prueba.py")
             with open(prueba, "w") as f:
-                f.write("import os, sys; print(os.getcwd()); print(sys.argv[1:])\n")
+                f.write("import os, sys; print(os.getcwd()); print(sys.argv[1:]); "
+                        "print(sys.flags.isolated, sys.stdout.write_through)\n")
             lanzador = lanzador_con(sys.executable)
             r = subprocess.run(["/bin/bash", "-c", lanzador, prueba, d, "a b", "--x"],
                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
             salida = r.stdout.decode().splitlines()
             self.assertEqual(os.path.realpath(salida[0]), os.path.realpath(d))
             self.assertEqual(salida[1], "['diagnosis', 'a b', '--x']")
+            # Aislado y sin búfer: la salida llega a ssoo-us-admin según sale
+            self.assertEqual(salida[2], "1 True")
 
     def test_python_no_carga_lo_que_deja_el_alumno_en_su_cuenta(self):
         # Con el intérprete de base: el del entorno virtual no usa los
@@ -202,7 +220,8 @@ class TestOrden(unittest.TestCase):
         libvirt.assert_not_called()
 
     def test_como_root_lanza_diagnosis_como_el_alumno(self):
-        conn = fl.Conexion(silos=[fl.Silo(UVUS + "-imagenesMV", "/no/existe")],
+        conn = fl.Conexion(silos=[fl.Silo(UVUS + "-imagenesMV", "/no/existe"),
+                                  fl.Silo(UVUS + "-x\x1b[2J\x9b", "/no/existe")],
                            dominios=[fl.Dominio(UVUS + "-server1\x1b]52;c;QUJD\x07")])
         usuario = mock.Mock(pw_name=UVUS, pw_dir="/home/" + UVUS, pw_shell="/bin/bash")
         with fl.instalado(conn), \
@@ -223,9 +242,22 @@ class TestOrden(unittest.TestCase):
         self.assertIn("Alumno: %s" % UVUS, salida.getvalue())
         # Los nombres que vienen de libvirt, sin caracteres de control
         self.assertIn(UVUS + "-server1]52;c;QUJD (apagada)", salida.getvalue())
-        self.assertNotIn("\x1b", salida.getvalue())
+        self.assertIn("%s-x[2J → ?" % UVUS, salida.getvalue())
+        self.assertNotRegex(salida.getvalue(), "[\x1b\x9b]")
         self.assertTrue(conn.cerrada)
 
+    def test_ya_relanzado_y_sin_root_no_vuelve_a_llamar_a_sudo(self):
+        usuario = mock.Mock(pw_name=UVUS, pw_dir="/home/" + UVUS, pw_shell="/bin/bash")
+        errores = io.StringIO()
+        with mock.patch.object(adm.pwd, "getpwnam", return_value=usuario), \
+                mock.patch.object(adm.os, "geteuid", return_value=1000), \
+                mock.patch.object(adm.os, "execvp") as execvp, \
+                mock.patch.object(adm, "lanzar") as lanzar, \
+                mock.patch("sys.stderr", errores):
+            self.assertEqual(adm.main(["--programa", comun.SCRIPT, UVUS]), 2)
+        execvp.assert_not_called()
+        lanzar.assert_not_called()
+        self.assertIn("root", errores.getvalue())
 
     def test_que_ssoo_us_usa(self):
         with tempfile.TemporaryDirectory() as d:
@@ -277,21 +309,70 @@ class TestLanzar(unittest.TestCase):
             with open(prueba, "w") as f:
                 f.write(codigo)
             salida = salida or io.StringIO()
+            anteriores = {s: signal.getsignal(s)
+                          for s in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)}
             r = adm.lanzar([sys.executable, prueba], dict(os.environ),
                            adm.preparar_hijo(None), salida)
+            # Las señales, como estaban
+            self.assertEqual({s: signal.getsignal(s) for s in anteriores}, anteriores)
             return r, salida.getvalue()
 
+    def lanzar_hasta_que_este_listo(self, que_hacer, ignora_sigterm=False):
+        """Un hijo que lanza un nieto, avisa de que está listo y espera; al
+        recibir el aviso se hace que_hacer(). Devuelve el código de lanzar()
+        después de comprobar que hijo y nieto han muerto."""
+        with tempfile.TemporaryDirectory() as d:
+            pids = os.path.join(d, "pids")
+            codigo = ("import os, signal, subprocess, sys, time\n"
+                      + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                         if ignora_sigterm else "")
+                      + "nieto = subprocess.Popen(['/bin/sleep', '30'])\n"
+                      "with open(%r, 'w') as f:\n"
+                      "    f.write('%%d %%d' %% (os.getpid(), nieto.pid))\n"
+                      "print('listo', flush=True)\n"
+                      "time.sleep(30)\n" % pids)
+
+            class Salida(io.StringIO):
+                def write(self, texto):
+                    super().write(texto)
+                    if "listo" in texto:
+                        que_hacer()
+
+            error = None
+            try:
+                r, _ = self.lanzar(codigo, Salida())
+            except Exception as e:
+                error = e
+            with open(pids) as f:
+                procesos = [int(x) for x in f.read().split()]
+        for pid in procesos:
+            esperar_a_que_muera(self, pid)
+        if error is not None:
+            raise error
+        return r
+
     def test_sin_terminal_sin_teclado_y_en_otra_sesion(self):
-        r, salida = self.lanzar(
-            "import os, sys\n"
-            "print('sesion propia', os.getsid(0) == os.getpid())\n"
-            "print('sesion del padre', os.getsid(0) == %d)\n"
-            "try:\n"
-            "    os.open('/dev/tty', os.O_RDWR); print('tty sí')\n"
-            "except OSError:\n"
-            "    print('tty no')\n"
-            "print('entrada', repr(sys.stdin.read()))\n"
-            "print('terminal en 0-2', [os.isatty(n) for n in range(3)])\n" % os.getsid(0))
+        # Con datos en la entrada de este proceso: el hijo no debe verlos
+        lectura, escritura = os.pipe()
+        os.write(escritura, b"lo que teclea el profesor\n")
+        os.close(escritura)
+        entrada = os.dup(0)
+        os.dup2(lectura, 0)
+        os.close(lectura)
+        try:
+            r, salida = self.lanzar(
+                "import os, sys\n"
+                "print('sesion propia', os.getsid(0) == os.getpid())\n"
+                "print('sesion del padre', os.getsid(0) == %d)\n"
+                "try:\n"
+                "    os.open('/dev/tty', os.O_RDWR); print('tty sí')\n"
+                "except OSError:\n"
+                "    print('tty no')\n"
+                "print('entrada', repr(sys.stdin.read()))\n"
+                "print('terminal en 0-2', [os.isatty(n) for n in range(3)])\n" % os.getsid(0))
+        finally:
+            os.dup2(entrada, 0)
+            os.close(entrada)
         self.assertEqual(r, 0)
         self.assertEqual(salida.splitlines(), [
             "sesion propia True", "sesion del padre False", "tty no", "entrada ''",
@@ -309,34 +390,55 @@ class TestLanzar(unittest.TestCase):
     def test_el_codigo_es_el_del_hijo(self):
         self.assertEqual(self.lanzar("raise SystemExit(3)\n")[0], 3)
 
-    def test_al_interrumpir_mata_al_hijo_y_a_los_suyos(self):
-        with tempfile.TemporaryDirectory() as d:
-            pids = os.path.join(d, "pids")
-            codigo = ("import os, subprocess, sys, time\n"
-                      "nieto = subprocess.Popen(['sleep', '30'])\n"
-                      "open(%r, 'w').write('%%d %%d' %% (os.getpid(), nieto.pid))\n"
-                      "print('listo', flush=True)\n"
-                      "time.sleep(30)\n" % pids)
+    def test_si_el_hijo_muere_por_una_senal(self):
+        r, _ = self.lanzar("import os, signal\nos.kill(os.getpid(), signal.SIGKILL)\n")
+        self.assertEqual(r, 128 + signal.SIGKILL)
 
-            class Salida(io.StringIO):
-                # Cuando el hijo avisa de que está listo, llega Ctrl+C
-                def write(self, texto):
-                    super().write(texto)
-                    if "listo" in texto:
-                        raise KeyboardInterrupt
+    def test_ctrl_c_termina_al_hijo_y_a_los_suyos(self):
+        def ctrl_c():
+            raise KeyboardInterrupt
+        self.assertEqual(self.lanzar_hasta_que_este_listo(ctrl_c), 130)
 
-            r, _ = self.lanzar(codigo, Salida())
-            hijo, nieto = (int(x) for x in open(pids).read().split())
-        self.assertEqual(r, 130)
-        for pid in (hijo, nieto):
-            for _ in range(50):
-                try:
-                    os.kill(pid, 0)
-                except ProcessLookupError:
-                    break
-                time.sleep(0.1)
-            else:
-                self.fail("el proceso %d sigue vivo" % pid)
+    def test_sighup_y_sigterm_terminan_al_hijo_y_a_los_suyos(self):
+        for senal in (signal.SIGHUP, signal.SIGTERM):
+            def llega():
+                os.kill(os.getpid(), senal)
+                time.sleep(1)
+            self.assertEqual(self.lanzar_hasta_que_este_listo(llega), 128 + senal)
+
+    def test_un_segundo_ctrl_c_no_deja_vivo_al_hijo(self):
+        # El hijo no atiende SIGTERM: lanzar() espera antes de SIGKILL, y en
+        # esa espera llega otro Ctrl+C
+        def ctrl_c_dos_veces():
+            otro = threading.Timer(1, os.kill, (os.getpid(), signal.SIGINT))
+            otro.start()
+            self.addCleanup(otro.cancel)
+            raise KeyboardInterrupt
+        self.assertEqual(self.lanzar_hasta_que_este_listo(ctrl_c_dos_veces,
+                                                          ignora_sigterm=True), 130)
+
+    def test_una_salida_sin_lector_termina_al_hijo(self):
+        # ssoo-us-admin UVUS | head: la tubería se cierra antes de que acabe
+        def sin_lector():
+            raise BrokenPipeError
+        self.assertEqual(self.lanzar_hasta_que_este_listo(sin_lector),
+                         128 + signal.SIGPIPE)
+
+    def test_cualquier_otro_error_termina_al_hijo(self):
+        def falla():
+            raise OSError(5, "Input/output error")
+        with self.assertRaises(OSError):
+            self.lanzar_hasta_que_este_listo(falla)
+
+
+def esperar_a_que_muera(prueba, pid):
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    prueba.fail("el proceso %d sigue vivo" % pid)
 
 
 class TestCompatibilidad(unittest.TestCase):

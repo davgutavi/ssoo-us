@@ -9,10 +9,14 @@ usan nada de provision, salvo lo que se comparte a propósito en base.py.
 import ast
 import builtins
 import glob
+import io
 import os
+import signal
 import symtable
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest import mock
 
@@ -179,6 +183,81 @@ class TestSoloLee(unittest.TestCase):
         self.assertEqual(codigo, 0)
         self.assertNotEqual(int(salida), os.getsid(0))
 
+
+def esperar_a_que_muera(prueba, pid):
+    for _ in range(50):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    prueba.fail("el proceso %d sigue vivo" % pid)
+
+
+class TestTerminarLaOrden(unittest.TestCase):
+    """Si la orden agota su tiempo o se interrumpe el programa, se termina
+    la orden y lo que haya lanzado (un ProxyCommand, por ejemplo)."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.pids = os.path.join(self.dir.name, "pids")
+        ssh = os.path.join(self.dir.name, "ssh")
+        with open(ssh, "w") as f:
+            f.write("#!%s\nimport os, subprocess, time\n"
+                    "nieto = subprocess.Popen(['/bin/sleep', '30'])\n"
+                    "with open(%r, 'w') as f:\n"
+                    "    f.write('%%d %%d' %% (os.getpid(), nieto.pid))\n"
+                    "time.sleep(30)\n" % (sys.executable, self.pids))
+        os.chmod(ssh, 0o755)
+        self.addCleanup(self.dir.cleanup)
+
+    def procesos(self):
+        with open(self.pids) as f:
+            return [int(x) for x in f.read().split()]
+
+    def test_al_agotar_el_tiempo(self):
+        with mock.patch.dict(os.environ, {"PATH": self.dir.name}):
+            self.assertEqual(su.ejecutar_lectura(["ssh"], timeout=2), (None, "", ""))
+        for pid in self.procesos():
+            esperar_a_que_muera(self, pid)
+
+    def test_al_interrumpir(self):
+        aviso = threading.Timer(1.5, os.kill, (os.getpid(), signal.SIGINT))
+        aviso.start()
+        self.addCleanup(aviso.cancel)
+        with mock.patch.dict(os.environ, {"PATH": self.dir.name}), \
+                self.assertRaises(KeyboardInterrupt):
+            su.ejecutar_lectura(["ssh"], timeout=20)
+        for pid in self.procesos():
+            esperar_a_que_muera(self, pid)
+
+    def test_sighup_y_sigterm_terminan_el_programa(self):
+        for senal in (signal.SIGHUP, signal.SIGTERM):
+            anteriores = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
+            try:
+                su.terminar_con_las_senales()
+                with self.assertRaises(SystemExit) as e:
+                    os.kill(os.getpid(), senal)
+                    time.sleep(1)
+                self.assertEqual(e.exception.code, 128 + senal)
+            finally:
+                for s, anterior in anteriores.items():
+                    signal.signal(s, anterior)
+
+
+    def test_diagnosis_y_acceso_las_atienden(self):
+        for sub in ("diagnosis", "acceso"):
+            anteriores = {s: signal.getsignal(s) for s in (signal.SIGHUP, signal.SIGTERM)}
+            try:
+                for s in anteriores:
+                    signal.signal(s, signal.SIG_DFL)
+                with mock.patch("sys.stdout", io.StringIO()):
+                    self.assertEqual(su.main([sub, "-h"]), 0)
+                for s in anteriores:
+                    self.assertNotEqual(signal.getsignal(s), signal.SIG_DFL, (sub, s))
+            finally:
+                for s, anterior in anteriores.items():
+                    signal.signal(s, anterior)
 
 if __name__ == "__main__":
     unittest.main()

@@ -142,7 +142,7 @@ def elegir_directorio(uvus, home, silos, existe=os.path.isdir):
 def orden_elevar(admin, ssoo_us, argv):
     """Este mismo programa, como root. --programa lleva el ssoo-us elegido,
     porque sudo borra el entorno (SSOO_US)."""
-    return ["sudo", "--", PYTHON, "-I", admin, "--programa", ssoo_us] + list(argv)
+    return ["sudo", "-u", "root", "--", PYTHON, "-I", admin, "--programa", ssoo_us] + list(argv)
 
 
 def orden_alumno(directorio, pasar, ssoo_us):
@@ -150,7 +150,8 @@ def orden_alumno(directorio, pasar, ssoo_us):
 
 
 def entorno_del_alumno(usuario, lang):
-    """El entorno de «sudo -u UVUS -H»: nada del profesor."""
+    """Un entorno mínimo, como el de «sudo -u UVUS -H»; del profesor, solo
+    el idioma."""
     return {"HOME": usuario.pw_dir, "USER": usuario.pw_name, "LOGNAME": usuario.pw_name,
             "SHELL": usuario.pw_shell or "/bin/sh", "PATH": RUTA_SEGURA, "LANG": lang}
 
@@ -158,7 +159,10 @@ def entorno_del_alumno(usuario, lang):
 def preparar_hijo(usuario):
     """Lo que hace el hijo antes de ejecutar diagnosis: una sesión propia, sin
     terminal, y la identidad del alumno (sus grupos, para libvirt). Con
-    usuario None no cambia de usuario (los tests, que no son root)."""
+    usuario None no cambia de usuario (los tests, que no son root).
+
+    Va en preexec_fn porque Popen(user=, extra_groups=) no existe en Python
+    3.8; ssoo-us-admin no usa hilos, así que preexec_fn es seguro."""
     def preparar():
         os.setsid()
         if usuario is not None:
@@ -185,40 +189,60 @@ def _al_recibir(senal, _marco):
 
 
 def _terminar(hijo):
-    """El hijo y lo que haya lanzado: están en su propio grupo de procesos."""
-    for senal, espera in ((signal.SIGTERM, 3), (signal.SIGKILL, None)):
-        try:
-            os.killpg(hijo.pid, senal)
-        except ProcessLookupError:
-            break
-        try:
-            hijo.wait(timeout=espera)
-            break
-        except subprocess.TimeoutExpired:
-            continue
+    """El hijo y lo que haya lanzado: están en su propio grupo de procesos.
+    Mientras tanto, otro Ctrl+C o el cierre de la terminal no lo interrumpen."""
+    senales = (signal.SIGINT, signal.SIGHUP, signal.SIGTERM)
+    anteriores = {s: signal.signal(s, signal.SIG_IGN) for s in senales}
+    try:
+        for senal, espera in ((signal.SIGTERM, 3), (signal.SIGKILL, None)):
+            try:
+                os.killpg(hijo.pid, senal)
+            except ProcessLookupError:
+                break
+            try:
+                hijo.wait(timeout=espera)
+                break
+            except subprocess.TimeoutExpired:
+                continue
+    finally:
+        for s, anterior in anteriores.items():
+            signal.signal(s, anterior)
 
 
 def lanzar(orden, entorno, preparar, salida=None):
     """Ejecuta diagnosis sin la terminal (entrada vacía; salida y errores por
     una tubería) y reenvía lo que escribe sin caracteres de control. Devuelve
-    su código de salida, o 128 más la señal si se interrumpe."""
+    su código de salida, o 128 más la señal si se interrumpe o muere por ella.
+    Si se sale antes de que termine (Ctrl+C, la terminal se cierra, nadie lee
+    la salida o cualquier error), se le termina."""
     salida = salida or sys.stdout
-    anteriores = {s: signal.signal(s, _al_recibir) for s in (signal.SIGHUP, signal.SIGTERM)}
-    hijo = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, env=entorno, preexec_fn=preparar)
+    senales = (signal.SIGHUP, signal.SIGTERM)
+    anteriores = {s: signal.getsignal(s) for s in senales}
+    hijo = None
     try:
+        for s in senales:
+            signal.signal(s, _al_recibir)
+        hijo = subprocess.Popen(orden, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, env=entorno, preexec_fn=preparar)
         for linea in hijo.stdout:
             salida.write(limpiar(linea.decode("utf-8", "replace").replace("\r\n", "\n")))
             salida.flush()
-        return hijo.wait()
+        codigo = hijo.wait()
+        return 128 - codigo if codigo < 0 else codigo
     except KeyboardInterrupt:
-        _terminar(hijo)
         return 128 + signal.SIGINT
     except Interrumpido as e:
-        _terminar(hijo)
         return 128 + e.senal
+    except BrokenPipeError:
+        if salida is sys.stdout:
+            # Que Python no vuelva a escribir en la tubería al salir
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return 128 + signal.SIGPIPE
     finally:
-        hijo.stdout.close()
+        if hijo is not None:
+            if hijo.poll() is None:
+                _terminar(hijo)
+            hijo.stdout.close()
         for s, anterior in anteriores.items():
             signal.signal(s, anterior)
 
@@ -269,6 +293,10 @@ def main(argv=None):
               file=sys.stderr)
         return 2
     if os.geteuid() != 0:
+        if elegido is not None:
+            # Ya se elevó con sudo y no se es root: no se vuelve a intentar
+            print("ssoo-us-admin: sudo no lo ha ejecutado como root.", file=sys.stderr)
+            return 2
         # Como root, sudo no deja ninguna terminal a nombre del alumno
         try:
             os.execvp("sudo", orden_elevar(os.path.abspath(__file__), ssoo_us, argv))

@@ -579,21 +579,26 @@ desarrollo:
   `SSOO_US=RUTA` usa otro, que el alumno tiene que poder leer). Sus tests son
   `tests/test_diagnosis_admin.py`. `diagnosis` corre con el usuario del alumno
   y no recibe la terminal del profesor:
-  - `ssoo-us-admin` se relanza con `sudo` como root (`--programa` le pasa el
-    `ssoo-us` elegido, porque sudo borra `SSOO_US`).
+  - `ssoo-us-admin` se relanza con `sudo -u root` (`--programa` le pasa el
+    `ssoo-us` elegido, porque sudo borra `SSOO_US`; si llega `--programa` y
+    no es root, termina con un error en vez de volver a llamar a sudo).
   - Como root, lanza `diagnosis` en un proceso con sesión propia, los grupos,
     el gid y el uid del alumno, un entorno mínimo (`HOME`, `USER`, `LOGNAME`,
     `SHELL`, `PATH` y `LANG`), la entrada en `/dev/null` y la salida por una
     tubería, y la reenvía sin caracteres de control.
-  - Ctrl+C o el cierre de la terminal terminan el grupo de procesos de
-    `diagnosis`. Las órdenes externas de `ejecutar_lectura()` van en su propia
-    sesión, fuera de ese grupo.
+  - Si `ssoo-us-admin` sale antes de que `diagnosis` termine (Ctrl+C, el
+    cierre de la terminal, una salida sin lector o cualquier error), termina
+    su grupo de procesos; `diagnosis` termina a su vez la orden externa que
+    tenga en marcha.
   - Python va aislado (`-I`) y sin búfer (`-u`).
   - El cambio de usuario solo se puede ejecutar como root: los tests lo
     sustituyen (`preparar_hijo(None)`) y se prueba en una máquina virtual.
 
   `ejecutar_lectura()` lanza cada orden externa en una sesión propia, sin
-  terminal.
+  terminal. `diagnosis` y `acceso` convierten `SIGHUP` y `SIGTERM` en una
+  salida con código 128 más la señal (`terminar_con_las_senales()`), como
+  Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
+  `ejecutar_lectura()` termina la orden con todo lo que haya lanzado.
 
 ## Lo que conviene saber antes de tocar el código
 
