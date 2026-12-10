@@ -167,8 +167,8 @@ class TestOrdenVirtInstall(unittest.TestCase):
         self.assertEqual(su.texto_comando(s.o), [
             "  virt-install \\", "    --quiet \\", "    --name alu0000-server1 \\",
             "    --ram 2048 \\", "    --vcpus 2 \\", "    --import \\",
-            "    --disk path=/d1.qcow2,format=qcow2,bus=virtio \\",
-            "    --disk path=/d2.qcow2,format=qcow2,bus=virtio \\",
+            "    --disk path=/d1.qcow2,format=qcow2,bus=virtio,discard=unmap,detect_zeroes=unmap \\",
+            "    --disk path=/d2.qcow2,format=qcow2,bus=virtio,discard=unmap,detect_zeroes=unmap \\",
             "    --os-variant ubuntu24.04 \\", "    --network network=alu0000-red \\",
             "    --cloud-init user-data=/u.yaml,meta-data=/m.yaml \\",
             "    --graphics none \\", "    --noautoconsole"])

@@ -29,6 +29,7 @@ huella() {
         dominio_existe "${USUARIO}-$n"
         linea="$(grep "^virt-install.*--name ${USUARIO}-$n " "$MOCK_STATE/log")"
         [ "$(grep -o -- '--disk path=' <<< "$linea" | wc -l | tr -d ' ')" -eq 8 ]
+        [ "$(grep -oE -- '--disk path=[^ ]*,discard=unmap,detect_zeroes=unmap( |$)' <<< "$linea" | wc -l | tr -d ' ')" -eq 8 ]
         for u in vdb vdc vdd vde vdf vdg vdh; do
             [ -e "$SILO/$n-$u.qcow2" ]
         done

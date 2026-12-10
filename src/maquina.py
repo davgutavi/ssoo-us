@@ -4,11 +4,11 @@
 def construir_comando(o, nombre, ram, vcpus, discos):
     """La orden de virt-install, como lista para poder ejecutarla y mostrarla
     tal cual. Usa los ficheros cloud-init generados justo antes. Los discos se
-    conectan en el orden dado: el primero es vda."""
+    conectan en el orden dado: el primero es vda (detect_zeroes y discard: DESARROLLO.md)."""
     orden = ["virt-install", "--quiet", "--name", nombre, "--ram", str(ram),
              "--vcpus", str(vcpus), "--import"]
     for disco in discos:
-        orden += ["--disk", "path=%s,format=qcow2,bus=virtio" % disco]
+        orden += ["--disk", "path=%s,format=qcow2,bus=virtio,discard=unmap,detect_zeroes=unmap" % disco]
     cloud_init = "user-data=%s,meta-data=%s" % (o.user_data, o.meta_data)
     if o.network_data:
         cloud_init += ",network-config=%s" % o.network_data

@@ -571,12 +571,15 @@ ESTADO_EN_LA_ESPERA = re.compile(
     # reiniciarla, mirar su definición): entonces no debía preguntar el estado
     r"(?!virsh (?:qemu-agent-command|dumpxml) \2\b)", flags=re.M)
 REGISTRO = "(registro de los mocks)"
+# Opciones que ssoo-us añade a cada --disk de virt-install (DESARROLLO.md)
+OPCIONES_DE_DISCO = re.compile(r"(--disk path=\S*?,format=qcow2,bus=virtio),discard=unmap,detect_zeroes=unmap")
 
 
 def sin_lo_propio(b, ea, eb):
     """(b, eb) de ssoo-us sin lo que añade a propósito."""
-    b = (b[0], LINEAS_DE_LA_FICHA.sub("", b[1]), b[2])
-    eb = {k: v for k, v in eb.items()
+    b = (b[0], OPCIONES_DE_DISCO.sub(r"\1", LINEAS_DE_LA_FICHA.sub("", b[1])),
+         OPCIONES_DE_DISCO.sub(r"\1", b[2]))
+    eb = {k: OPCIONES_DE_DISCO.sub(r"\1", v) for k, v in eb.items()
           if not (k.endswith("-ficha.txt") and v.startswith("0o600 Ficha de"))}
     if REGISTRO in ea and REGISTRO in eb and \
             eb[REGISTRO].count(LISTA_DE_REDES) == ea[REGISTRO].count(LISTA_DE_REDES) + 1:
