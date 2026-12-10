@@ -277,8 +277,9 @@ y la lista del asistente, en la 3.0.3; la imagen por defecto de «máquina bási
 y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
 con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
-La ficha, la lectura de más de la lista de redes y el `domstate` de la espera se
-quitan antes de comparar (`sin_lo_propio`), solo con esas líneas exactas. Las
+La ficha, la lectura de más de la lista de redes, el `domstate` de la espera y
+las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo) se quitan
+antes de comparar (`sin_lo_propio`), solo con esos textos exactos. Las
 diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
@@ -470,15 +471,19 @@ Y uno de la 1.6.0 (David, 3-dic), en `provision`:
     son esas líneas (lo comprueba `examen.bats`). `MOCK_CI_RESULT_DE` y
     `MOCK_EXEC_UNSUPPORTED_DE` (simulado de `mocks-ssoo-us`) hacen fallar cloud-init,
     o su consulta, en un solo dominio.
-- **Discos con `discard=unmap,detect_zeroes=unmap`** (1.7.1). Cada `--disk` de
+
+Y uno de la 1.7.1, en `provision`:
+
+- **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
   Sin `detect_zeroes`, QEMU guarda en el qcow2 como datos los bloques de ceros
   que escribe la máquina, y las órdenes del boletín 2 que recorren un disco entero
   (`dd` de una unidad, `pvmove`, la sincronización y la reconstrucción del RAID)
   dejan los discos extra casi llenos en el servidor. Con `unmap`, además, se
   devuelve el espacio de lo que el invitado descarta (`fstrim`, `lvremove`).
-  Solo cambia la definición de los discos de las máquinas nuevas; las órdenes y
-  las opciones de `provision` son las mismas. En la herramienta de equivalencia,
+  Solo cambia la definición de los discos de las máquinas nuevas: las órdenes y
+  las opciones de `ssoo-us` son las mismas, y lo único que cambia de la salida
+  es la orden de `virt-install` que se muestra. En la herramienta de equivalencia,
   `sin_lo_propio` quita las dos opciones antes de comparar. Lo comprueban
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).

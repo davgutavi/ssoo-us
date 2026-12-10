@@ -572,7 +572,9 @@ ESTADO_EN_LA_ESPERA = re.compile(
     r"(?!virsh (?:qemu-agent-command|dumpxml) \2\b)", flags=re.M)
 REGISTRO = "(registro de los mocks)"
 # Opciones que ssoo-us añade a cada --disk de virt-install (DESARROLLO.md)
-OPCIONES_DE_DISCO = re.compile(r"(--disk path=\S*?,format=qcow2,bus=virtio),discard=unmap,detect_zeroes=unmap")
+OPCIONES_DE_DISCO = re.compile(
+    r"(--disk path=\S*?,format=qcow2,bus=virtio),discard=unmap,detect_zeroes=unmap(?=\s|$)",
+    flags=re.M)
 
 
 def sin_lo_propio(b, ea, eb):
