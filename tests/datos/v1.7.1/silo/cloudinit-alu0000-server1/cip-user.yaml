@@ -1,0 +1,21 @@
+#cloud-config
+users:
+  - name: administrador
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: ['ALL=(ALL) NOPASSWD:ALL']
+    ssh_authorized_keys:
+      - 'ssh-ed25519 AAAAC3Nza alu0000@portatil'
+chpasswd:
+  expire: false
+  users:
+    - name: root
+      password: s1st3mas
+      type: text
+ssh_pwauth: false
+package_update: true
+packages:
+  - qemu-guest-agent
+runcmd:
+  - timedatectl set-timezone Europe/Madrid
+  - systemctl start qemu-guest-agent

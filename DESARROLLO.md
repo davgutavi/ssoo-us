@@ -60,6 +60,8 @@ src/acceso.py              acceso: por qué no puede entrar por ssh en su máqui
 src/main.py       Despachador de subcomandos, --version y -h
 
 tools/instalar.sh     Instala ssoo-us en un servidor (con sudo)
+tools/datos_version_anterior.py  Genera tests/datos/vX.Y.Z/ con una versión
+                      publicada (ver «Tests unitarios»)
 ```
 
 Tras modificar cualquiera de ellos, regenera el programa:
@@ -88,21 +90,28 @@ biblioteca, como `str.removeprefix`: no las uses). La primera línea es
 
 ### Tests unitarios (`unittest`)
 
-Sobre el programa generado, que es lo que usará el alumnado:
+Sobre el programa generado, que es lo que usará el alumnado, y con PyYAML y
+`prompt_toolkit` (en macOS, PyYAML 5.4.1 no se compila con los Python
+recientes; PyYAML 6 tiene la misma interfaz para lo que se usa):
 
 ```bash
-python3 -m unittest discover -s tests
-```
-
-`diagnosis` necesita PyYAML para revisar la estructura de los archivos de
-cloud-init: sin él, esos tests se omiten (unos 60). Para tenerlo (en macOS,
-PyYAML 5.4.1 no se compila con los Python recientes; PyYAML 6 tiene la misma
-interfaz para lo que se usa):
-
-```bash
-python3.11 -m venv .venv && .venv/bin/pip install pyyaml==6.0.2
+python3.11 -m venv .venv && .venv/bin/pip install pyyaml==6.0.2 prompt_toolkit==3.0.28
 .venv/bin/python -m unittest discover -s tests
 ```
+
+Sin PyYAML se omitirían los tests de `diagnosis` que revisan la estructura de
+los archivos de cloud-init (unos 60), y sin `prompt_toolkit` los de las
+pantallas del asistente. Para que no pase inadvertido, `test_dependencias.py`
+falla si falta alguno. Para lanzar la suite sin ellos a sabiendas:
+`SSOO_US_TESTS_SIN_DEPENDENCIAS=1`.
+
+`test_version_anterior.py` comprueba que lo que creó la versión publicada
+anterior sigue funcionando: la ficha de una máquina y su directorio
+`cloudinit-*` (con IP fija), que se reconocen al eliminar y al buscar IP
+ocupadas. Los ficheros están en `tests/datos/vX.Y.Z/silo/` y los genera
+`tools/datos_version_anterior.py vX.Y.Z` con el `ssoo-us` de esa etiqueta.
+Al publicar una versión, se generan los de la que pasa a ser la anterior y se
+cambia `VERSION_ANTERIOR` en el test.
 
 Los de `diagnosis` son `tests/test_diagnosis_*.py`, con `comun_diagnosis.py` y
 `falso_libvirt.py` (una conexión de libvirt simulada que falla si se le pide

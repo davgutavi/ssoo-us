@@ -1,0 +1,8 @@
+Ficha de la máquina alu0000-server1 (la escribe ssoo-us provision)
+Creada el 10-12-2026 a las 12:25 con:
+  ssoo-us provision server1 192.168.7.20
+Si su IP es por DHCP, puede cambiar; la de ahora te la da: ssoo-us provision --listar
+
+-------------------------------------------
+Máquina      : alu0000-server1
+IP           : 192.168.7.20 (fija)
