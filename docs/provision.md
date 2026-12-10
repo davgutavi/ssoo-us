@@ -193,6 +193,11 @@ IP.
 > mientras se deshace lo creado, borra los discos y te da las órdenes
 > (`virsh destroy` y `virsh undefine`) para eliminar tú la máquina cuando vuelva.
 
+> ⚠️ Mientras se crean o se eliminan máquinas, **no lances otra orden sobre tu
+> silo desde otra terminal** (tampoco la misma, creyendo que se ha colgado): la
+> segunda no hace nada y termina con el error 24. Cuando la máquina ya está
+> creada y solo falta que se configure, sí puedes crear otra.
+
 > ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la has
 > apagado o reiniciado tú), `ssoo-us provision` deja de esperarla, te avisa y lo
 > pone en el resumen. Puede haber quedado a medio configurar: lo más seguro es
@@ -624,6 +629,7 @@ esos directorios los puedes borrar cuando quieras.
 | **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o usa `--limpiar` (con `--examen-glusterfs` ya va incluido) |
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar` |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútalo desde una terminal, o añade `--si` si de verdad quieres hacerlo sin preguntas |
+| **24** | Hay otra ejecución tuya de `ssoo-us provision` creando o eliminando máquinas en tu silo | Espera a que termine y vuelve a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
 | **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte) | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
 | **31** | No existe la clave pública (y no has querido que la cree, o no hay terminal para preguntarte), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
