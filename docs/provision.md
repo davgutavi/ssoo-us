@@ -165,7 +165,7 @@ paso anterior sin perder lo que ya habías escrito y, desde el primero, al menú
 principal.
 
 Mientras se crea una máquina, `Ctrl+C` la interrumpe y deshace lo creado (si
-vuelves a pulsarlo mientras lo deshace, no lo corta: espera a que termine). Cuando
+vuelves a pulsarlo mientras se deshace, no se interrumpe: espera a que termine). Cuando
 ya está creada y solo queda esperar a que se configure, `Ctrl+C` deja de esperar,
 pero **la máquina se conserva** (y te dice qué hacer con ella antes de tomar
 instantáneas). La imagen base de GlusterFS es la excepción: también se deshace
@@ -185,6 +185,13 @@ IP.
 > final, y la máquina **se apagaría en su primer reinicio**. Cuando termine de
 > configurarse, apágala y arráncala tú: `virsh shutdown NOMBRE` y, ya apagada,
 > `virsh start NOMBRE`.
+
+> ⚠️ Si pulsas `Ctrl+C` mientras se crea la máquina, se deshace lo creado, y un
+> segundo `Ctrl+C` no corta esa marcha atrás: espera a que termine. Durante la
+> espera, en cambio, `Ctrl+C` deja de esperar y la máquina se conserva (como con
+> `--no-wait`). Si libvirt deja de contestar, termina con el error 38; si pasa
+> mientras se deshace lo creado, borra los discos y te da las órdenes
+> (`virsh destroy` y `virsh undefine`) para eliminar tú la máquina cuando vuelva.
 
 > ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la has
 > apagado o reiniciado tú), `ssoo-us provision` deja de esperarla, te avisa y lo
@@ -620,7 +627,7 @@ esos directorios los puedes borrar cuando quieras.
 | **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte) | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
 | **31** | No existe la clave pública (y no has querido que la cree, o no hay terminal para preguntarte), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
-| **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta en 60 s | Volver a intentarlo dentro de un rato; si sigue, avisar al profesor |
+| **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta a tiempo | Si libvirt no contesta, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
 | **39** | La imagen indicada con `--base` no existe, no es un `qcow2`, le falta la imagen de la que es copia o es el disco de una máquina; o no está `/home/ssoo-shared/ubuntu-base.qcow2` (con `--imagen ubuntu-base`) | Revisa el nombre; debe estar en el silo. Sin ubuntu-base, usa la imagen por defecto |
 | **40** | No se encuentra tu red virtual (y no has querido que la cree, o no hay terminal para preguntarte), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créala con el nombre `TU_USUARIO-red`, o usa `--red` |
 | **41** | IP no válida o fuera de tu red | El mensaje indica las IPs libres de tu red |
