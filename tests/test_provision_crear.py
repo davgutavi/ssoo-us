@@ -154,6 +154,51 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
             self.assertEqual(su.provision(["server1"]), 21)
         self.comprobar_deshecho()
 
+    def test_si_libvirt_contesta_no_dice_que_no(self):
+        with self.libvirt(), contextlib.redirect_stderr(io.StringIO()) as errores:
+            su.al_salir(self.s.o, 130, interrumpido=True)
+        self.comprobar_deshecho()
+        self.assertIn("dominio 'alu0000-server1' eliminado", errores.getvalue())
+        self.assertNotIn("libvirt no contesta", errores.getvalue())
+
+    def test_sin_salida_de_errores_termina_con_su_codigo(self):
+        # Lanzado con 2>&-: Python deja sys.stderr en None
+        def falla(o, argv):
+            o.discos_creados.extend(self.s.o.discos_creados)
+            su.fallar(21, "algo ya existe")
+        with self.libvirt(), mock.patch.object(su, "ejecutar_provision", falla), \
+                mock.patch.object(su, "Opciones", lambda: self.s.o), \
+                mock.patch.object(sys, "stderr", None), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(su.provision(["server1"]), 21)
+        self.comprobar_deshecho()
+
+    def test_si_libvirt_no_contesta_con_la_maquina_creada_avisa_del_medio(self):
+        self.s.o.creacion_completa = True
+        with contextlib.redirect_stderr(io.StringIO()) as errores:
+            su.al_salir(self.s.o, 38)
+        self.assertIn("OJO: no se ha expulsado el medio", errores.getvalue())
+        # Si ya se expulsó de todas, no hay nada de qué avisar
+        self.s.o.expulsados.add("alu0000-server1")
+        with contextlib.redirect_stderr(io.StringIO()) as errores:
+            su.al_salir(self.s.o, 38)
+        self.assertNotIn("OJO", errores.getvalue())
+
+    def test_se_anota_a_que_maquinas_se_les_ha_quitado_el_medio(self):
+        quitado = []
+
+        def virsh(*argumentos):
+            if argumentos[0] == "change-media":
+                quitado.append(argumentos[1])
+            if argumentos[0] == "domblklist" and argumentos[1] == "alu0000-server1" \
+                    and argumentos[1] not in quitado:
+                return 0, " Target   Source\n---\n sda   /silo/x-cloudinit.iso\n", ""
+            return 0, " Target   Source\n---\n", ""
+        with mock.patch.object(su, "virsh", virsh), contextlib.redirect_stdout(io.StringIO()):
+            su.eject_cloudinit_media(self.s.o, "alu0000-server1")
+            su.eject_cloudinit_media(self.s.o, "alu0000-server2")   # sin medio: ya está
+        self.assertEqual(self.s.o.expulsados, {"alu0000-server1", "alu0000-server2"})
+
     def test_si_libvirt_no_contesta_se_borra_lo_demas(self):
         self.s.o.dominios_creados = ["alu0000-server1", "alu0000-server2"]
 

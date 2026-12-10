@@ -77,18 +77,24 @@ def elegir_imagen(o):
 QEMU_INFO_LIMITE = 60
 
 
-def qemu_info(ruta, forzar=True, cadena=False):
-    """«qemu-img info --output=json» ya leído (un diccionario o, con cadena, una
-    lista), o None si falla. forzar: con -U (force-share), para poder leer la
-    imagen aunque una máquina en ejecución la tenga abierta."""
-    orden = ["qemu-img", "info"] + (["-U"] if forzar else [])
-    orden += (["--backing-chain"] if cadena else []) + ["--output=json", ruta]
+def qemu_img_info(orden, ruta):
+    """ejecutar(orden) para un «qemu-img info» de RUTA, con su límite de tiempo:
+    si no contesta, error 38."""
     try:
-        codigo, salida, _ = ejecutar(orden, timeout=QEMU_INFO_LIMITE)
+        return ejecutar(orden, timeout=QEMU_INFO_LIMITE)
     except TiempoAgotado:
         fallar(38, "«qemu-img info» no ha contestado en %d s al leer %s (el servidor puede estar\n"
                    "muy cargado), así que no se sigue adelante. Vuelve a intentarlo dentro de un "
                    "rato;\nsi sigue pasando, avisa a tu profesor." % (QEMU_INFO_LIMITE, ruta))
+
+
+def qemu_info(ruta, forzar=True, cadena=False):
+    """«qemu-img info --output=json» ya leído (un diccionario o, con cadena, una
+    lista), o None si falla; si no contesta a tiempo, error 38. forzar: con -U (force-share), para poder leer la
+    imagen aunque una máquina en ejecución la tenga abierta."""
+    orden = ["qemu-img", "info"] + (["-U"] if forzar else [])
+    orden += (["--backing-chain"] if cadena else []) + ["--output=json", ruta]
+    codigo, salida, _ = qemu_img_info(orden, ruta)
     if codigo != 0:
         return None
     try:
@@ -269,7 +275,7 @@ def comprobar_imagen_base(o):
         # Sin -U, qemu-img se niega si otro proceso (p.ej. una máquina de otro
         # usuario) tiene la imagen abierta para escribir
         if qemu_info(o.base_img, forzar=False) is None:
-            _, salida, errores = ejecutar(["qemu-img", "info", o.base_img])
+            _, salida, errores = qemu_img_info(["qemu-img", "info", o.base_img], o.base_img)
             if "lock" in (salida + errores).lower():
                 fallar(39, "La imagen %s la tiene abierta para escribir una máquina en "
                            "ejecución.\nApágala (o elimina su dominio) antes de usarla como "

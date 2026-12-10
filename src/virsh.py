@@ -23,19 +23,21 @@ def virsh(*argumentos):
 
 
 def virsh_ok(*argumentos):
-    """¿Ha terminado bien «virsh ARGUMENTOS»?"""
+    """¿Ha terminado bien «virsh ARGUMENTOS»? (Si no contesta a tiempo, error 38.)"""
     return virsh(*argumentos)[0] == 0
 
 
 def virsh_salida(*argumentos):
-    """La salida de «virsh ARGUMENTOS», o cadena vacía si falla («|| true»)."""
+    """La salida de «virsh ARGUMENTOS», o cadena vacía si falla («|| true»). Si
+    no contesta a tiempo, error 38 (no cuenta como fallo)."""
     codigo, salida, _ = virsh(*argumentos)
     return salida if codigo == 0 else ""
 
 
 def virsh_lectura(*argumentos):
-    """La salida de «virsh ARGUMENTOS», o None si falla. Para lo que decide qué
-    se puede borrar: ahí un fallo no puede leerse como una respuesta vacía."""
+    """La salida de «virsh ARGUMENTOS», o None si falla (y error 38 si no
+    contesta a tiempo). Para lo que decide qué se puede borrar: ahí un fallo no
+    puede leerse como una respuesta vacía."""
     codigo, salida, _ = virsh(*argumentos)
     return salida if codigo == 0 else None
 
@@ -135,9 +137,10 @@ def cloudinit_unidad(vm):
     return ""
 
 
-def eject_cloudinit_media(vm):
+def eject_cloudinit_media(o, vm):
     unidad = cloudinit_unidad(vm)
     if not unidad:
+        o.expulsados.add(vm)
         return
     # Por separado sobre cada definición: según el momento, libvirt ya puede
     # haber limpiado una de las dos por su cuenta, y entonces esa llamada falla
@@ -147,6 +150,7 @@ def eject_cloudinit_media(vm):
     virsh("change-media", vm, unidad, "--eject", "--config")
     # Lo que decide es el estado final, no el código de los intentos
     if not cloudinit_unidad(vm):
+        o.expulsados.add(vm)
         print("✔ Medio de cloud-init expulsado de %s: ya puedes tomar instantáneas." % vm)
     else:
         print("AVISO: no se ha podido expulsar el medio de cloud-init de %s (unidad %s)."

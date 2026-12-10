@@ -233,7 +233,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats` y los 4 de `marcha-atras.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`examen.bats` y los 5 de `marcha-atras.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -509,7 +509,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y dos de la 1.7.2, en `provision`:
+Y tres de la 1.7.2, en `provision`:
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -524,7 +524,8 @@ Y dos de la 1.7.2, en `provision`:
     (`leer_respaldo` devuelve `None`), `filtrar_borrables` termina con el error
     22 (21 al crear, en `comprobar_conflictos`) antes de eliminar nada, y dice
     qué fichero es: cualquiera de los que se iban a eliminar podría ser su
-    imagen base. De los que se eliminan no hace falta saberlo.
+    imagen base. De los que se eliminan no hace falta saberlo. (Si `qemu-img
+    info` no contesta a tiempo, es el error 38: ver más abajo.)
 
   El error 22 de `--eliminar-todo` enumera, además, lo que se conserva y por qué,
   como el de `--eliminar`. Con un `virsh` que funciona, las llamadas son las
@@ -544,18 +545,22 @@ Y dos de la 1.7.2, en `provision`:
     a que termine):» (`tools/equivalencia.py` quita el paréntesis al comparar).
 - **`virsh` y `qemu-img info` tienen límite de tiempo:** 60 s (300 s para
   `snapshot-create-as`; en los tests, `CI_PROVISION_VIRSH_TIMEOUT`). Si se agota,
-  `ejecutar` lanza `TiempoAgotado` y `virsh` lo convierte en `LibvirtNoContesta`
-  (error 38, «libvirt no ha contestado en 60 s a «virsh ORDEN»»). En la marcha
-  atrás, en cambio, no se para: deja de llamar a `virsh`, borra los discos y los
-  ficheros de cloud-init y dice cómo eliminar cada dominio a mano. Las órdenes
+  `ejecutar` lanza `TiempoAgotado`; `virsh` lo convierte en `LibvirtNoContesta`
+  (error 38, «libvirt no ha contestado en 60 s a «virsh ORDEN»») y
+  `qemu_img_info`, en el error 38 con la imagen. Si la creación ya estaba
+  completa (pasa sobre todo durante la espera), las máquinas se conservan y, si
+  a alguna no se le ha quitado el medio de cloud-init (`o.expulsados`), se avisa
+  como con Ctrl+C. En la marcha atrás, en cambio, no se para: deja de llamar a
+  `virsh`, borra los discos y los ficheros de cloud-init y dice cómo eliminar
+  cada dominio a mano. Las órdenes
   que escriben en la terminal (`virt-install`, `cp`, `qemu-img convert`,
   `wget`) no tienen límite: pueden tardar mucho sin que nada vaya mal, y se
   pueden cortar con Ctrl+C.
 
-  Lo comprueban `test_provision_crear.py` (`TestMarchaAtrasSinInterrupciones`),
-  `test_provision_gestion.py` (`TestLimiteDeTiempo`) y `marcha-atras.bats` (un
-  segundo Ctrl+C, la terminal que se cierra y `virsh` que no contesta, con
-  `MOCK_SENAL` y `MOCK_CUELGA`).
+Lo comprueban `test_provision_crear.py` (`TestMarchaAtrasSinInterrupciones`),
+`test_provision_gestion.py` (`TestLimiteDeTiempo`) y `marcha-atras.bats` (un
+segundo Ctrl+C, la terminal que se cierra y `virsh` que no contesta al listar,
+durante la espera y al deshacer, con `MOCK_SENAL` y `MOCK_CUELGA`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

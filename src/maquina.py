@@ -172,7 +172,7 @@ def ejecutar_maquina(o):
     # Solo se expulsa el medio de cloud-init, y se reinicia, si consta que la
     # máquina ya terminó de configurarse: antes interrumpiría a cloud-init
     elif esperar_maquinas(o, [o.vm_name]):
-        eject_cloudinit_media(o.vm_name)
+        eject_cloudinit_media(o, o.vm_name)
         reiniciar_en_frio(o, [o.vm_name])
     else:
         aviso_sin_terminar(o, [o.vm_name])

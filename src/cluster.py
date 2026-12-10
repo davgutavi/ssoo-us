@@ -354,7 +354,7 @@ def ejecutar_cluster(o):
         listos = [vm for vm in nodos if o.estado_ci.get(vm)]
         sin_terminar = [vm for vm in nodos if not o.estado_ci.get(vm)]
         for vm in listos:
-            eject_cloudinit_media(vm)
+            eject_cloudinit_media(o, vm)
         if listos:
             reiniciados = reiniciar_en_frio(o, listos)
             if o.examen:

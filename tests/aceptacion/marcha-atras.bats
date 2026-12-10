@@ -67,3 +67,14 @@ setup() {
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
 }
+
+@test "ssoo-us si libvirt deja de contestar durante la espera: conserva la máquina y avisa del medio" {
+    export MOCK_CUELGA="domstate qemu-agent-command" CI_PROVISION_VIRSH_TIMEOUT=2
+    run bash "$SCRIPT" server1
+    assert_failure 38
+    assert_output --partial "Lo creado se conserva"
+    assert_output --partial "OJO: no se ha expulsado el medio de cloud-init"
+    refute_output --partial "Traceback"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+}

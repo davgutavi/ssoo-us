@@ -232,3 +232,4 @@
 3	ssoo-us si se cierra la terminal durante la creación: lo deshace igual
 5	ssoo-us --listar si libvirt no contesta: error 38 sin quedarse esperando
 3	ssoo-us si libvirt deja de contestar mientras deshace: borra lo demás y dice qué falta
+3	ssoo-us si libvirt deja de contestar durante la espera: conserva la máquina y avisa del medio

@@ -320,6 +320,27 @@ class TestLimiteDeTiempo(unittest.TestCase):
             self.assertIn("«qemu-img info» no ha contestado en 60 s", c.exception.mensaje)
             self.assertIn("/silo/disco.qcow2", c.exception.mensaje)
 
+    def test_todas_las_consultas_a_qemu_img_llevan_limite(self):
+        # Con --base: también la que mira si otra máquina tiene la imagen abierta
+        s = Silo("--base", "mibase.qcow2", "server1")
+        open(s.ruta("mibase.qcow2"), "w").close()
+        limites = []
+
+        def ejecutar(argv, timeout=None, **_):
+            if argv[0] == "qemu-img":
+                limites.append(timeout)
+            if argv[:2] == ["qemu-img", "info"] and "-U" not in argv and "--output=json" in argv:
+                return 1, "", "Failed to get shared \"write\" lock"
+            if argv[:2] == ["qemu-img", "info"] and "--output=json" not in argv:
+                return 1, "", "Failed to get shared \"write\" lock"
+            return 0, '{"format": "qcow2"}', ""
+        with mock.patch.object(su, "ejecutar", ejecutar), libvirt_simulado({}):
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.comprobar_imagen_base(s.o)
+        self.assertEqual(c.exception.codigo, 39)
+        self.assertGreaterEqual(len(limites), 3)
+        self.assertNotIn(None, limites)
+
     def test_las_demas_ordenes_con_limite_siguen_igual(self):
         def no_contesta(argv, timeout=None, **_):
             raise su.TiempoAgotado(argv, timeout)

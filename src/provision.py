@@ -169,6 +169,7 @@ class Opciones:
 
         # Registro de lo creado, para deshacerlo si algo falla a medias
         self.dominios_creados = []
+        self.expulsados = set()        # máquinas a las que ya se les ha quitado el medio de cloud-init
         self.discos_creados = []
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
@@ -950,6 +951,8 @@ def soltar_terminal():
     Python no podría vaciarlo al terminar y saldría con su código (120) en vez
     del de provision."""
     for flujo in (sys.stdout, sys.stderr):
+        if flujo is None:        # lanzado con 1>&- o 2>&-
+            continue
         try:
             flujo.flush()
         except OSError:
@@ -1029,7 +1032,9 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False):
     if o.creacion_completa:
         avisar("Lo creado se conserva: no se deshace nada. Comprueba su estado con:")
         avisar("  virsh list --all")
-        if interrumpido:
+        # Interrumpido, o libvirt ha dejado de contestar durante la espera
+        sin_expulsar = [d for d in o.dominios_creados if d not in o.expulsados]
+        if interrumpido or (codigo == 38 and sin_expulsar):
             avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
                    "primer")
             avisar("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera")

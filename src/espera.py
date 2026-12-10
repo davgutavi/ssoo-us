@@ -381,6 +381,7 @@ def apagar_con_instantanea(o, vms):
                 print("         virsh snapshot-create-as %s %s --atomic"
                       % (vm, INSTANTANEA_INICIAL), file=err)
                 continue
+        o.expulsados.add(vm)
         codigo, _, errores = virsh("snapshot-create-as", vm, INSTANTANEA_INICIAL,
                                    "--description", "Recién creada por ssoo-us provision %s"
                                    % OPCION_EXAMEN, "--atomic")
