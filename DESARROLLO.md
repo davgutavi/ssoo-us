@@ -60,6 +60,8 @@ src/acceso.py              acceso: por qué no puede entrar por ssh en su máqui
 src/main.py       Despachador de subcomandos, --version y -h
 
 tools/instalar.sh     Instala ssoo-us en un servidor (con sudo)
+tools/comprobar_entorno.sh  Comprueba lo que necesitan los tests
+requirements-dev.txt  Las dependencias de Python de los tests, con su versión
 tools/datos_version_anterior.py  Genera tests/datos/vX.Y.Z/ con una versión
                       publicada (ver «Tests unitarios»)
 ```
@@ -79,8 +81,8 @@ los fuentes, y otro que todo fuente de `src/` está en `ORDEN`.
 Solo biblioteca estándar, más lo que está en los servidores: PyYAML 5.4.1, el
 módulo `libvirt` (`python3-libvirt`) y, solo para el asistente,
 `prompt_toolkit` 3.0.28 (`python3-prompt-toolkit`, que se instala con `apt`; se
-importa al abrir el asistente, no antes, y sin él `--menu` da el error 38). En
-el `.venv`: `pip install pyyaml==6.0.2 prompt_toolkit==3.0.28`. Los servidores tienen Python 3.10; el
+importa al abrir el asistente, no antes, y sin él `--menu` da el error 38). Para
+desarrollar y probar, las versiones fijadas están en `requirements-dev.txt`. Los servidores tienen Python 3.10; el
 código tiene que ser válido en 3.8 (un test lo comprueba con
 `ast.parse(..., feature_version=(3, 8))`, pero no detecta funciones nuevas de la
 biblioteca, como `str.removeprefix`: no las uses). La primera línea es
@@ -95,9 +97,14 @@ Sobre el programa generado, que es lo que usará el alumnado, y con PyYAML y
 recientes; PyYAML 6 tiene la misma interfaz para lo que se usa):
 
 ```bash
-python3.11 -m venv .venv && .venv/bin/pip install pyyaml==6.0.2 prompt_toolkit==3.0.28
+python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests
 ```
+
+`bash tools/comprobar_entorno.sh` comprueba, además, las herramientas externas que
+usan los tests (`qemu-img`, `jq`, `ssh-keygen`, `script`, bash 4 o posterior y
+los submódulos de bats) y dice cómo conseguir las que falten. `tools/aceptacion.sh`
+lo lanza antes de empezar.
 
 Sin PyYAML se omitirían los tests de `diagnosis` que revisan la estructura de
 los archivos de cloud-init (unos 60), y sin `prompt_toolkit` los de las

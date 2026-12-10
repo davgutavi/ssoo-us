@@ -14,10 +14,6 @@
 set -euo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BATS="$RAIZ/tests/aceptacion/bats/bats-core/bin/bats"
-if [[ ! -x "$BATS" ]]; then
-    echo "Falta bats: git submodule update --init" >&2
-    exit 1
-fi
 if [[ -z "${SSOO_US_PYTHON:-}" ]]; then
     if [[ -x "$RAIZ/.venv/bin/python" ]]; then
         SSOO_US_PYTHON="$RAIZ/.venv/bin/python"
@@ -26,6 +22,8 @@ if [[ -z "${SSOO_US_PYTHON:-}" ]]; then
     fi
 fi
 export SSOO_US_PYTHON
+# Las herramientas que necesitan los tests (bats, qemu-img, jq, bash 4...)
+bash "$RAIZ/tools/comprobar_entorno.sh" >/dev/null
 
 # --fase N: los tests de las fases 0..N, por su nombre exacto
 if [[ "${1:-}" == --fase ]]; then

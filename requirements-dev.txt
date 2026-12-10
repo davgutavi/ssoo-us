@@ -1,0 +1,11 @@
+# Dependencias de Python para desarrollar y probar ssoo-us (ver DESARROLLO.md):
+#   python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+#
+# El programa solo usa la biblioteca estándar y, en los servidores (Ubuntu 22.04,
+# con apt): Python 3.10.12, PyYAML 5.4.1 (python3-yaml), prompt_toolkit 3.0.28
+# (python3-prompt-toolkit) y el módulo libvirt (python3-libvirt), que los tests
+# sustituyen por uno simulado. PyYAML 5.4.1 no se compila en macOS con los
+# Python recientes; la 6 tiene la misma interfaz para lo que se usa.
+PyYAML==6.0.2
+prompt_toolkit==3.0.28
+wcwidth==0.9.4
