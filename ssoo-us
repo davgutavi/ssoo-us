@@ -474,9 +474,13 @@ def formato_de(ruta, forzar=True):
 
 
 def leer_respaldo(ruta):
-    """Imagen base de un fichero (ruta completa), o "". Las rutas relativas son
-    relativas al directorio del propio fichero, como las interpreta qemu."""
-    b = campo_json(qemu_info(ruta), "backing-filename")
+    """Imagen base de un fichero (ruta completa), "" si no tiene o None si no se
+    ha podido leer. Las rutas relativas son relativas al directorio del propio
+    fichero, como las interpreta qemu."""
+    info = qemu_info(ruta)
+    if info is None:
+        return None
+    b = campo_json(info, "backing-filename")
     if b and not b.startswith("/"):
         b = os.path.dirname(ruta) + "/" + b
     return b
@@ -1046,13 +1050,26 @@ def virsh_salida(*argumentos):
     return salida if codigo == 0 else ""
 
 
+def virsh_lectura(*argumentos):
+    """La salida de «virsh ARGUMENTOS», o None si falla. Para lo que decide qué
+    se puede borrar: ahí un fallo no puede leerse como una respuesta vacía."""
+    codigo, salida, _ = virsh(*argumentos)
+    return salida if codigo == 0 else None
+
+
 def lineas_no_vacias(texto):
     return [linea for linea in texto.split("\n") if linea]
 
 
 def dominios_del_servidor():
-    """Todos los dominios (virsh list --all --name), en su orden."""
-    return lineas_no_vacias(virsh_salida("list", "--all", "--name"))
+    """Todos los dominios (virsh list --all --name), en su orden. Si virsh
+    falla, error 38: sin la lista no se sabe qué discos están en uso."""
+    salida = virsh_lectura("list", "--all", "--name")
+    if salida is None:
+        fallar(38, "No se ha podido preguntar a libvirt qué máquinas hay en el servidor (ha "
+                   "fallado «virsh list --all»),\nasí que no se sigue adelante. Vuelve a "
+                   "intentarlo dentro de un rato; si sigue pasando,\navisa a tu profesor.")
+    return lineas_no_vacias(salida)
 
 
 def fuentes_de_domblklist(salida, admitir_guion=False):
@@ -1164,12 +1181,22 @@ def eject_cloudinit_media(vm):
 def cargar_dominios_vecinos(o):
     """Dominios «vecinos»: TODOS los del servidor que no son objetivo de esta
     ejecución. Cualquiera de ellos podría estar usando un fichero de este silo.
-    Deja en o.disco_usado_por, para cada fichero, el primer vecino que lo usa."""
+    Deja en o.disco_usado_por, para cada fichero, el primer vecino que lo usa.
+    Si no se pueden leer los discos de un vecino, error 38, salvo que ya no
+    exista (otro usuario puede eliminar su máquina mientras tanto)."""
     o.disco_usado_por = {}
     for d in dominios_del_servidor():
         if d in o.obj_dominios:
             continue
-        for f in discos_persistentes(d):
+        salida = virsh_lectura("domblklist", d, "--inactive")
+        if salida is None:
+            if d not in dominios_del_servidor():
+                continue
+            fallar(38, "No se ha podido preguntar a libvirt qué discos usa la máquina '%s' (ha "
+                       "fallado «virsh domblklist»).\nSin eso no se sabe qué discos se pueden "
+                       "eliminar, así que no se sigue adelante.\nVuelve a intentarlo dentro de "
+                       "un rato; si sigue pasando, avisa a tu profesor." % d)
+        for f in fuentes_de_domblklist(salida):
             o.disco_usado_por.setdefault(f, d)
 
 
@@ -1214,7 +1241,9 @@ def filtrar_borrables(o, ficheros):
       - las imágenes cloud de partida;
       - los que use una máquina que no se va a eliminar;
       - aquellos de los que dependa una copia que se conserva, aunque sea a
-        través de otra (si una copia se queda, se queda toda su cadena).
+        través de otra (si una copia se queda, se queda toda su cadena);
+      - todos, si de algún fichero que se conserva no se ha podido leer su
+        imagen base: podría ser cualquiera de ellos.
     Devuelve (borrables, conservados), con «nombre: motivo» en conservados.
     Antes hay que llamar a cargar_dominios_vecinos.
 
@@ -1244,6 +1273,13 @@ def filtrar_borrables(o, ficheros):
                                        % (os.path.basename(f), os.path.basename(c)))
                     cambio = True
                     break
+    ilegibles = sorted(c for c in respaldos if respaldos[c] is None and c not in candidatos)
+    if ilegibles:
+        for f in sorted(candidatos):
+            conservados.append("%s: no se ha podido leer la imagen base de %s, que se conserva "
+                               "(podría ser este)" % (os.path.basename(f),
+                                                      os.path.basename(ilegibles[0])))
+        candidatos = []
     return [f for f in ficheros if f in candidatos], conservados
 
 
@@ -3177,7 +3213,8 @@ def eliminar_todo(o):
     if not plan.hay_algo() and not sueltos:
         fallar(22, "No hay nada que eliminar: ni máquinas %s-* ni discos sin máquina en %s\n"
                    "(aparte de las imágenes cloud %s y %s, que se conservan siempre)."
-               % (o.prefijo_dominio, o.silo, IMAGEN_NOBLE, IMAGEN_DEBIAN))
+               % (o.prefijo_dominio, o.silo, IMAGEN_NOBLE, IMAGEN_DEBIAN)
+               + "".join("\n  %s (se conserva)." % x for x in plan.conservados))
 
     mostrar_plan_eliminacion(o, plan)
     if sueltos:

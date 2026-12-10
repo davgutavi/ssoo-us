@@ -119,9 +119,13 @@ def formato_de(ruta, forzar=True):
 
 
 def leer_respaldo(ruta):
-    """Imagen base de un fichero (ruta completa), o "". Las rutas relativas son
-    relativas al directorio del propio fichero, como las interpreta qemu."""
-    b = campo_json(qemu_info(ruta), "backing-filename")
+    """Imagen base de un fichero (ruta completa), "" si no tiene o None si no se
+    ha podido leer. Las rutas relativas son relativas al directorio del propio
+    fichero, como las interpreta qemu."""
+    info = qemu_info(ruta)
+    if info is None:
+        return None
+    b = campo_json(info, "backing-filename")
     if b and not b.startswith("/"):
         b = os.path.dirname(ruta) + "/" + b
     return b

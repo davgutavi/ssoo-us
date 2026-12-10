@@ -95,5 +95,118 @@ class TestEliminar(unittest.TestCase):
         self.assertIn("disco %s eliminado" % s.ruta("demo-suelto.qcow2"), salida.getvalue())
 
 
+
+def libvirt_que_falla(dominios, falla, listas=None):
+    """Como libvirt_simulado, pero las órdenes de falla (tuplas de argumentos,
+    o solo el nombre de la orden) fallan. listas: las sucesivas respuestas de
+    «list» (la última se repite); por defecto, siempre los mismos dominios."""
+    listas = list(listas) if listas else [list(dominios)]
+    base = libvirt_simulado(dominios).new
+
+    def virsh(*argumentos):
+        if argumentos in falla or argumentos[0] in falla:
+            return 1, "", "error: failed to connect to the hypervisor\n"
+        if argumentos[0] == "list":
+            actuales = listas.pop(0) if len(listas) > 1 else listas[0]
+            return 0, "".join(d + "\n" for d in actuales) + "\n", ""
+        return base(*argumentos)
+    return mock.patch.object(su, "virsh", virsh)
+
+
+class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
+    """Si no se puede saber qué máquinas usan los discos (o de qué disco es
+    copia uno que se conserva), no se elimina nada."""
+
+    def silo_con_discos(self, *argv):
+        s = Silo("--si", *argv)
+        for nombre in ("server1.qcow2", "suelto.qcow2", "de-otra.qcow2"):
+            open(s.ruta(nombre), "w").close()
+        s.o.respaldos = None
+        return s
+
+    def respaldos(self, s, ilegibles=()):
+        def leer(ruta):
+            return None if os.path.basename(ruta) in ilegibles else ""
+        return mock.patch.object(su, "leer_respaldo", leer)
+
+    def test_sin_la_lista_de_maquinas_error_38(self):
+        s = self.silo_con_discos("--eliminar-todo")
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")]),
+                    "alu0001-otra": ("running", [s.ruta("de-otra.qcow2")])}
+        with libvirt_que_falla(dominios, {"list"}), self.respaldos(s), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_todo(s.o)
+        self.assertEqual(c.exception.codigo, 38)
+        self.assertIn("virsh list --all", c.exception.mensaje)
+        self.assertEqual(len(os.listdir(s.o.silo)), 3)
+
+    def test_sin_los_discos_de_una_maquina_que_sigue_ahi_error_38(self):
+        s = self.silo_con_discos("--eliminar-todo")
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")]),
+                    "alu0001-otra": ("running", [s.ruta("de-otra.qcow2")])}
+        falla = {("domblklist", "alu0001-otra", "--inactive")}
+        with libvirt_que_falla(dominios, falla), self.respaldos(s), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_todo(s.o)
+        self.assertEqual(c.exception.codigo, 38)
+        self.assertIn("alu0001-otra", c.exception.mensaje)
+        self.assertEqual(len(os.listdir(s.o.silo)), 3)
+
+    def test_una_maquina_que_desaparece_entre_medias_no_es_un_fallo(self):
+        # Otro alumno la elimina entre el list y su domblklist
+        s = self.silo_con_discos("--eliminar-todo")
+        os.remove(s.ruta("de-otra.qcow2"))
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")]),
+                    "alu0001-otra": ("running", [])}
+        falla = {("domblklist", "alu0001-otra", "--inactive")}
+        listas = [["alu0000-server1", "alu0001-otra"], ["alu0000-server1", "alu0001-otra"],
+                  ["alu0000-server1"]]
+        with libvirt_que_falla(dominios, falla, listas), self.respaldos(s), \
+                contextlib.redirect_stdout(io.StringIO()):
+            su.eliminar_todo(s.o)
+        self.assertEqual(os.listdir(s.o.silo), [])
+
+    def test_eliminar_una_si_falla_la_lista_error_38(self):
+        s = self.silo_con_discos("--eliminar", "server1")
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1.qcow2")]),
+                    "alu0001-otra": ("running", [s.ruta("server1.qcow2")])}
+        with libvirt_que_falla(dominios, {"list", "dominfo"}), self.respaldos(s), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_maquinas(s.o, ["server1"])
+        self.assertEqual(c.exception.codigo, 38)
+        self.assertTrue(os.path.exists(s.ruta("server1.qcow2")))
+
+    def test_sin_la_imagen_base_de_un_disco_que_se_conserva(self):
+        # de-otra.qcow2 lo usa otra máquina y no se puede leer de qué es copia:
+        # podría serlo de suelto.qcow2, así que suelto.qcow2 no se borra
+        s = self.silo_con_discos("--eliminar-todo")
+        dominios = {"alu0001-otra": ("running", [s.ruta("de-otra.qcow2")])}
+        with libvirt_simulado(dominios), self.respaldos(s, ilegibles={"de-otra.qcow2"}), \
+                contextlib.redirect_stdout(io.StringIO()) as salida:
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.eliminar_todo(s.o)
+        self.assertEqual(c.exception.codigo, 22)
+        self.assertEqual(len(os.listdir(s.o.silo)), 3)
+        self.assertIn("no se ha podido leer la imagen base de de-otra.qcow2",
+                      salida.getvalue() + c.exception.mensaje)
+
+    def test_leer_respaldo_distingue_sin_imagen_base_de_ilegible(self):
+        respuestas = {"/s/copia.qcow2": (0, '{"backing-filename": "base.qcow2"}', ""),
+                      "/s/suelto.qcow2": (0, '{"format": "qcow2"}', ""),
+                      "/s/cerrado.qcow2": (1, "", "Permission denied\n")}
+        with mock.patch.object(su, "ejecutar", lambda orden: respuestas[orden[-1]]):
+            self.assertEqual(su.leer_respaldo("/s/copia.qcow2"), "/s/base.qcow2")
+            self.assertEqual(su.leer_respaldo("/s/suelto.qcow2"), "")
+            self.assertIsNone(su.leer_respaldo("/s/cerrado.qcow2"))
+
+    def test_listar_no_cambia_si_no_se_puede_leer_una_imagen_base(self):
+        s = self.silo_con_discos("--listar")
+        with libvirt_simulado({}), self.respaldos(s, ilegibles={"suelto.qcow2"}):
+            self.assertEqual(su.descripcion_disco_suelto(s.o, s.ruta("suelto.qcow2")),
+                             "disco suelto")
+
 if __name__ == "__main__":
     unittest.main()

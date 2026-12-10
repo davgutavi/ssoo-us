@@ -21,13 +21,26 @@ def virsh_salida(*argumentos):
     return salida if codigo == 0 else ""
 
 
+def virsh_lectura(*argumentos):
+    """La salida de «virsh ARGUMENTOS», o None si falla. Para lo que decide qué
+    se puede borrar: ahí un fallo no puede leerse como una respuesta vacía."""
+    codigo, salida, _ = virsh(*argumentos)
+    return salida if codigo == 0 else None
+
+
 def lineas_no_vacias(texto):
     return [linea for linea in texto.split("\n") if linea]
 
 
 def dominios_del_servidor():
-    """Todos los dominios (virsh list --all --name), en su orden."""
-    return lineas_no_vacias(virsh_salida("list", "--all", "--name"))
+    """Todos los dominios (virsh list --all --name), en su orden. Si virsh
+    falla, error 38: sin la lista no se sabe qué discos están en uso."""
+    salida = virsh_lectura("list", "--all", "--name")
+    if salida is None:
+        fallar(38, "No se ha podido preguntar a libvirt qué máquinas hay en el servidor (ha "
+                   "fallado «virsh list --all»),\nasí que no se sigue adelante. Vuelve a "
+                   "intentarlo dentro de un rato; si sigue pasando,\navisa a tu profesor.")
+    return lineas_no_vacias(salida)
 
 
 def fuentes_de_domblklist(salida, admitir_guion=False):

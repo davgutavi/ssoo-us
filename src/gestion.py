@@ -297,7 +297,8 @@ def eliminar_todo(o):
     if not plan.hay_algo() and not sueltos:
         fallar(22, "No hay nada que eliminar: ni máquinas %s-* ni discos sin máquina en %s\n"
                    "(aparte de las imágenes cloud %s y %s, que se conservan siempre)."
-               % (o.prefijo_dominio, o.silo, IMAGEN_NOBLE, IMAGEN_DEBIAN))
+               % (o.prefijo_dominio, o.silo, IMAGEN_NOBLE, IMAGEN_DEBIAN)
+               + "".join("\n  %s (se conserva)." % x for x in plan.conservados))
 
     mostrar_plan_eliminacion(o, plan)
     if sueltos:
