@@ -107,9 +107,9 @@ def con_tilde(ruta, home):
 def silo_del_alumno(silos, uvus, home, actual):
     """El silo del alumno, o None. Por orden: el silo de su home que contiene
     el directorio actual (está en un subdirectorio suyo); su silo
-    <uvus>-imagenesMV; ~/imagenesMV; el único silo de su home. Como
-    ssoo-us-admin. El home en sí no cuenta: muchos alumnos tienen ahí el silo
-    automático que crea virt-install (sección 5.2 del manual)."""
+    <uvus>-imagenesMV; ~/imagenesMV; el único silo de su home. El home en
+    sí no cuenta: muchos alumnos tienen ahí el silo automático que crea
+    virt-install (sección 5.2 del manual)."""
     home_r, actual_r = _real(home), _real(actual)
     de_su_home = [s for s in silos if s.real and s.real != home_r
                   and _dentro_de(s.real, home_r) and os.path.isdir(s.real)]

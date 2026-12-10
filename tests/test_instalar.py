@@ -1,12 +1,12 @@
-"""tools/instalar.sh: instala ssoo-us y ssoo-us-admin (en un directorio
-temporal, con DESTINO, sin sudo)."""
+"""tools/instalar.sh: instala ssoo-us (en un directorio temporal, con
+DESTINO, sin sudo)."""
 
 import os
 import subprocess
 import tempfile
 import unittest
 
-from comun import RAIZ, SCRIPT, leer, su
+from comun import RAIZ, SCRIPT, leer, su  # noqa: F401
 
 INSTALAR = os.path.join(RAIZ, "tools", "instalar.sh")
 
@@ -48,14 +48,11 @@ class TestInstalar(unittest.TestCase):
             self.assertEqual(codigo, 0, errores)
             self.assertIn(mensaje, salida)
             ssoo_us = os.path.join(self.destino, "bin", "ssoo-us")
-            admin = os.path.join(self.destino, "sbin", "ssoo-us-admin")
             self.assertEqual(leer(ssoo_us), leer(SCRIPT))
-            self.assertEqual(leer(admin), leer(os.path.join(RAIZ, "tools", "ssoo-us-admin")))
-            for f in (ssoo_us, admin):
-                self.assertEqual(os.stat(f).st_mode & 0o777, 0o755, f)
-            # Sin restos de la copia con otro nombre
-            for d in ("bin", "sbin"):
-                self.assertEqual(len(os.listdir(os.path.join(self.destino, d))), 1, vez)
+            self.assertEqual(os.stat(ssoo_us).st_mode & 0o777, 0o755)
+            # Sin restos de la copia con otro nombre, y nada en sbin
+            self.assertEqual(os.listdir(os.path.join(self.destino, "bin")), ["ssoo-us"], vez)
+            self.assertEqual(os.listdir(os.path.join(self.destino, "sbin")), [], vez)
 
     def test_cada_instalacion_con_su_version(self):
         self.instalar()
@@ -71,10 +68,14 @@ class TestInstalar(unittest.TestCase):
 
     def test_quitar(self):
         self.instalar()
+        # ssoo-us-admin lo instala la herramienta de los servidores: no se toca
+        admin = os.path.join(self.destino, "sbin", "ssoo-us-admin")
+        with open(admin, "w") as f:
+            f.write("#!/bin/sh\n")
         codigo, salida, _ = self.instalar("--quitar")
         self.assertEqual(codigo, 0)
         self.assertEqual(os.listdir(os.path.join(self.destino, "bin")), [])
-        self.assertEqual(os.listdir(os.path.join(self.destino, "sbin")), [])
+        self.assertEqual(os.listdir(os.path.join(self.destino, "sbin")), ["ssoo-us-admin"])
         self.assertIn("Quitado:", salida)
 
     def test_sin_permiso(self):

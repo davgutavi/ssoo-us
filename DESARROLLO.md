@@ -59,9 +59,7 @@ src/acceso.py              acceso: por qué no puede entrar por ssh en su máqui
                            (estado, IP, puerto 22, ssh y, por el agente QEMU, su clave)
 src/main.py       Despachador de subcomandos, --version y -h
 
-tools/ssoo-us-admin   Para el profesor: diagnosis sobre la cuenta de un alumno,
-                      como él (con sudo)
-tools/instalar.sh     Instala ssoo-us y ssoo-us-admin en un servidor (con sudo)
+tools/instalar.sh     Instala ssoo-us en un servidor (con sudo)
 ```
 
 Tras modificar cualquiera de ellos, regenera el programa:
@@ -373,9 +371,9 @@ Y uno de la 1.4.0 (David, 27 y 30-nov), en `diagnosis`:
   escrito, como los reconoce `comprobar_nombres`, pero no las copias `.sw?` de
   vim) o es un silo que no sea el home (muchos alumnos tienen en el home el
   silo automático de virt-install): así se siguen viendo los fallos B2 de quien
-  los creó fuera del silo. Si no, revisa el silo del alumno (`silo_del_alumno`,
-  como `ssoo-us-admin`: el silo de su home que contiene el directorio actual,
-  `<uvus>-imagenesMV`, `~/imagenesMV` o el único de su home; nunca uno de otro
+  los creó fuera del silo. Si no, revisa el silo del alumno (`silo_del_alumno`:
+  el silo de su home que contiene el directorio actual, `<uvus>-imagenesMV`,
+  `~/imagenesMV` o el único de su home; nunca uno de otro
   usuario ni sobre `/`) y lo dice en la cabecera, con el `cd` que hay que hacer
   antes de copiar las soluciones (son relativas a él). Sin silo, revisa el
   actual con un AVISO. Vale con nombre de máquina y sin él (la máquina sale del
@@ -560,11 +558,10 @@ registro queda en `/tmp/pruebas-ssoo-us-diagnosis-CUENTA-FECHA.log`.
 `preparar-cuenta-prueba.sh --quitar` quita el silo y la red de la cuenta (sin
 borrar archivos).
 
-## Instalación en los servidores y `ssoo-us-admin`
+## Instalación en los servidores
 
-Cómo se instala (`tools/instalar.sh`) y cómo se revisa la cuenta de un alumno
-(`tools/ssoo-us-admin`): en [PROFESORADO.md](PROFESORADO.md). Para el
-desarrollo:
+Cómo se instala (`tools/instalar.sh`): en [PROFESORADO.md](PROFESORADO.md).
+Para el desarrollo:
 
 - **Cada instalación lleva su versión** (`VERSION`, en `src/base.py`): antes de
   instalar algo nuevo, se sube y se regenera el programa. Desde la `1.0.0`
@@ -574,33 +571,15 @@ desarrollo:
   con la misma versión que el que ya está.
 - Los tests del instalador (`tests/test_instalar.py`) instalan en un directorio
   temporal (`DESTINO=RUTA`; `SSOO_US=RUTA` instala otro `ssoo-us`).
-- `ssoo-us-admin` es el `ci-diagnosis-admin` de `ci-diagnosis` 1.1.0, sin
-  `--actualizar`: usa el `ssoo-us` del `PATH` (o `/usr/local/bin/ssoo-us`;
-  `SSOO_US=RUTA` usa otro, que el alumno tiene que poder leer). Sus tests son
-  `tests/test_diagnosis_admin.py`. `diagnosis` corre con el usuario del alumno
-  y no recibe la terminal del profesor:
-  - `ssoo-us-admin` se relanza con `sudo -u root` (`--programa` le pasa el
-    `ssoo-us` elegido, porque sudo borra `SSOO_US`; si llega `--programa` y
-    no es root, termina con un error en vez de volver a llamar a sudo).
-  - Como root, lanza `diagnosis` con `runuser -u ALUMNO` (que pasa por PAM
-    y le aplica sus límites de `limits.conf`, sin crear terminal) en un
-    proceso con sesión propia, un entorno mínimo (`HOME`, `USER`, `LOGNAME`,
-    `SHELL`, `PATH` y `LANG`), la entrada en `/dev/null` y la salida por una
-    tubería, y la reenvía sin caracteres de control.
-  - Si `ssoo-us-admin` sale antes de que `diagnosis` termine (Ctrl+C, el
-    cierre de la terminal, una salida sin lector o cualquier error), termina
-    su grupo de procesos; `diagnosis` termina a su vez la orden externa que
-    tenga en marcha.
-  - Python va aislado (`-I`) y sin búfer (`-u`).
-  - `runuser` solo lo puede ejecutar root: los tests de `lanzar()` usan
-    órdenes de prueba en su lugar, y el cambio de usuario se prueba en una
-    máquina virtual.
+- `ssoo-us-admin` (la revisión de la cuenta de un alumno por un profesor) no
+  está en este repositorio: lo instala la herramienta de los servidores en
+  `/usr/local/sbin`, y `tools/instalar.sh --quitar` no lo toca.
 
-  `ejecutar_lectura()` lanza cada orden externa en una sesión propia, sin
-  terminal. `diagnosis` y `acceso` convierten `SIGHUP` y `SIGTERM` en una
-  salida con código 128 más la señal (`terminar_con_las_senales()`), como
-  Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
-  `ejecutar_lectura()` termina la orden con todo lo que haya lanzado.
+`ejecutar_lectura()` lanza cada orden externa en una sesión propia, sin
+terminal. `diagnosis` y `acceso` convierten `SIGHUP` y `SIGTERM` en una
+salida con código 128 más la señal (`terminar_con_las_senales()`), como
+Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
+`ejecutar_lectura()` termina la orden con todo lo que haya lanzado.
 
 ## Lo que conviene saber antes de tocar el código
 
