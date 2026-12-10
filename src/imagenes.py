@@ -442,11 +442,21 @@ def qemu_img_crear(argumentos, cwd=None):
         raise FalloInesperado(codigo)
 
 
+def anotar_disco_nuevo(o, ruta):
+    """Anota un disco que se va a crear, para la marcha atrás. Si ya existe, lo
+    ha creado otra orden mientras se ejecutaba esta (los conflictos se
+    comprueban al empezar): no se sobrescribe ni se anota."""
+    if os.path.lexists(ruta):
+        fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
+                   "esta.\nNo se ha tocado. Compruébalo con: %s --listar" % (ruta, orden_provision()))
+    o.discos_creados.append(ruta)
+
+
 def crear_disco_cow(o, ruta, base, tam):
     """Copia COW de una imagen que está en el mismo directorio del silo. El
     respaldo se referencia con ruta relativa, como hace el manual, para que el
     silo se pueda mover sin romper la cadena."""
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", "-b", os.path.basename(base), "-F", "qcow2",
                     os.path.basename(ruta), tam], cwd=os.path.dirname(ruta))
 
@@ -455,7 +465,7 @@ def crear_disco_copia(o, ruta, origen, tam):
     """Copia completa de una imagen de fuera del silo (ubuntu-base, que está en
     un directorio compartido): una copia COW dependería de un fichero que no es
     del alumno y que puede cambiar. Si se pide un tamaño mayor, se amplía."""
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     codigo = ejecutar_visible(["cp", origen, ruta])
     if codigo != 0:
         raise FalloInesperado(codigo)
@@ -478,5 +488,5 @@ def crear_disco_principal(o, ruta, imagen, tam):
 
 
 def crear_disco_vacio(o, ruta, tam):
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", ruta, tam])

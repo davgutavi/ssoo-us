@@ -25,6 +25,10 @@
 #                           esperan hasta que las maten
 #   MOCK_SENAL, MOCK_SENAL_CIERRA  mandar una señal a provision antes de una
 #                           orden de virsh (ver senal.bash)
+#   MOCK_ESPERA="ORDEN:FICHERO"  parar en una orden de virsh (ver senal.bash)
+#   MOCK_APARECE_EN_DOMINFO="DOMINIO:N"  en el N-ésimo «virsh dominfo DOMINIO», el
+#                           dominio aparece antes de contestar, encendido y con el
+#                           disco DOMINIO-ajeno.qcow2 (lo crea otra orden a la vez)
 #
 # Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
 # estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
@@ -98,6 +102,21 @@ fi
 # shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
 . "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
 mandar_senal_si_toca "$cmd" "virsh $*"
+esperar_si_toca "$cmd" "virsh $*"
+
+if [[ "$cmd" == dominfo && -n "${MOCK_APARECE_EN_DOMINFO:-}" &&
+      "${2:-}" == "${MOCK_APARECE_EN_DOMINFO%%:*}" ]]; then
+    n=0
+    [[ -f "$S/dominfo-n-$2" ]] && n="$(cat "$S/dominfo-n-$2")"
+    n=$(( n + 1 ))
+    echo "$n" > "$S/dominfo-n-$2"
+    if (( n == ${MOCK_APARECE_EN_DOMINFO##*:} )); then
+        mkdir -p "$S/dominios/$2"
+        echo "running" > "$S/dominios/$2/estado"
+        echo "/otro/$2-ajeno.qcow2" > "$S/dominios/$2/discos"
+        echo "192.168.7.99" > "$S/dominios/$2/ip"
+    fi
+fi
 
 if [[ " ${MOCK_CUELGA:-} " == *" $cmd "* ]]; then
     echo "virsh $* (no contesta)" >> "$S/log"

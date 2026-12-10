@@ -11,6 +11,7 @@ Este archivo se genera con tools/build.py a partir de src/: no lo edite a mano.
 
 import base64
 import contextlib
+import fcntl
 import glob
 import grp
 import hashlib
@@ -811,11 +812,21 @@ def qemu_img_crear(argumentos, cwd=None):
         raise FalloInesperado(codigo)
 
 
+def anotar_disco_nuevo(o, ruta):
+    """Anota un disco que se va a crear, para la marcha atrás. Si ya existe, lo
+    ha creado otra orden mientras se ejecutaba esta (los conflictos se
+    comprueban al empezar): no se sobrescribe ni se anota."""
+    if os.path.lexists(ruta):
+        fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
+                   "esta.\nNo se ha tocado. Compruébalo con: %s --listar" % (ruta, orden_provision()))
+    o.discos_creados.append(ruta)
+
+
 def crear_disco_cow(o, ruta, base, tam):
     """Copia COW de una imagen que está en el mismo directorio del silo. El
     respaldo se referencia con ruta relativa, como hace el manual, para que el
     silo se pueda mover sin romper la cadena."""
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", "-b", os.path.basename(base), "-F", "qcow2",
                     os.path.basename(ruta), tam], cwd=os.path.dirname(ruta))
 
@@ -824,7 +835,7 @@ def crear_disco_copia(o, ruta, origen, tam):
     """Copia completa de una imagen de fuera del silo (ubuntu-base, que está en
     un directorio compartido): una copia COW dependería de un fichero que no es
     del alumno y que puede cambiar. Si se pide un tamaño mayor, se amplía."""
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     codigo = ejecutar_visible(["cp", origen, ruta])
     if codigo != 0:
         raise FalloInesperado(codigo)
@@ -847,7 +858,7 @@ def crear_disco_principal(o, ruta, imagen, tam):
 
 
 def crear_disco_vacio(o, ruta, tam):
-    o.discos_creados.append(ruta)
+    anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", ruta, tam])
 
 
@@ -2315,7 +2326,12 @@ def mostrar_plan_maquina(o):
 def crear_dominio(o, nombre):
     """Ejecuta virt-install y registra el dominio para poder deshacerlo. Se
     registra ANTES de lanzarlo: si virt-install define el dominio y luego falla
-    (o llega un Ctrl+C), el rollback tiene que eliminarlo."""
+    (o llega un Ctrl+C), el rollback tiene que eliminarlo. Pero solo si no
+    existe ya: lo habría creado otra orden (ci-provision, que no toma el
+    bloqueo del silo) y la marcha atrás no debe tocarlo."""
+    if virsh_ok("dominfo", nombre):
+        fallar(21, "La máquina '%s' ya existe: la ha creado otra orden mientras se ejecutaba "
+                   "esta.\nNo se ha tocado. Compruébalo con: virsh list --all" % nombre)
     o.dominios_creados.append(nombre)
     codigo = ejecutar_visible(o.virt_install_cmd)
     if codigo != 0:
@@ -2354,12 +2370,12 @@ def ejecutar_maquina(o):
     # Base GlusterFS: se construye, se apaga y se elimina el dominio
     if o.glusterfs:
         crear_base_gluster(o, o.vm_name, o.host_name, o.disco_main)
-        o.creacion_completa = True
+        creacion_completada(o)
         print_summary_base(o)
         return
 
     crear_maquina(o, o.vm_name, o.host_name, o.ip, "normal", o.disco_main, o.base_img, o.extras)
-    o.creacion_completa = True
+    creacion_completada(o)
     print("✔ Máquina creada y arrancada.")
     print("-------------------------------------------")
 
@@ -2753,7 +2769,7 @@ def crear_base_gluster(o, vm, host, disco):
 
     if o.estado_ci.get(vm) != "done":
         # Se conserva la máquina para poder examinarla
-        o.creacion_completa = True
+        creacion_completada(o)
         if o.no_root:
             acceso = "ssh administrador@%s    (con tu clave)" % o.ips_detectadas.get(vm, "IP")
         else:
@@ -2925,7 +2941,7 @@ def ejecutar_cluster(o):
         crear_maquina(o, vm, host, ip, "nodo", o.silo + "/" + disco_de(o, host), base_disco,
                       discos_extra_nodo(o, host))
         nodos.append(vm)
-    o.creacion_completa = True
+    creacion_completada(o)
     print("✔ Los %d nodos están creados y arrancando." % len(nodos))
     print("-------------------------------------------")
 
@@ -4212,6 +4228,54 @@ def fallar(codigo, mensaje):
     raise ErrorProvision(codigo, mensaje)
 
 
+# --- Una sola ejecución a la vez por silo --------------------------------------------
+
+BLOQUEO = ".ssoo-us.lock"
+
+
+def tomar_bloqueo(o):
+    """Bloqueo exclusivo del silo para lo que crea o elimina: dos ejecuciones
+    del mismo alumno a la vez se eliminarían lo creado la una a la otra (con
+    --limpiar, o en la marcha atrás). Si lo tiene otra, error 24 en el acto.
+    flock lo suelta el sistema cuando termina el proceso, también si lo matan:
+    no quedan bloqueos huérfanos."""
+    ruta = os.path.join(o.silo, BLOQUEO)
+    fd = os.open(ruta, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        try:
+            quien = os.read(fd, 100).decode("ascii", "replace").split()
+        except OSError:
+            quien = []
+        os.close(fd)
+        cuando = ""
+        if len(quien) == 2:
+            cuando = " (el proceso %s, que empezó a las %s)" % (quien[0], quien[1])
+        fallar(24, "Ya hay otra ejecución de %s creando o eliminando máquinas en tu silo%s.\n"
+                   "Espera a que termine y vuelve a lanzar la orden. Si crees que no hay "
+                   "ninguna, compruébalo con:\n  pgrep -u %s -af ssoo-us"
+               % (orden_provision(), cuando, o.usuario))
+    os.ftruncate(fd, 0)
+    os.write(fd, ("%d %s\n" % (os.getpid(), time.strftime("%H:%M"))).encode())
+    o.bloqueo = fd
+
+
+def soltar_bloqueo(o):
+    if o.bloqueo is not None:
+        os.close(o.bloqueo)
+        o.bloqueo = None
+
+
+def creacion_completada(o):
+    """Ya está creado todo: no se deshace nada si algo falla, y se suelta el
+    bloqueo. Lo que queda (esperar, reiniciar, quitar el medio, la instantánea)
+    solo toca lo creado y tolera que se elimine desde fuera, y así se puede
+    crear otra máquina mientras esta se configura."""
+    o.creacion_completa = True
+    soltar_bloqueo(o)
+
+
 def orden_provision():
     """Cómo se escribe la orden en los mensajes (en ci-provision.sh, «$0»)."""
     return "%s provision" % nombre_programa()
@@ -4297,6 +4361,7 @@ class Opciones:
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
         self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
+        self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
 
         # Espera a cloud-init (espera.py)
         self.ips_detectadas = {}      # dominio → IP que reporta el agente
@@ -5210,6 +5275,10 @@ def ejecutar_provision(o, argv):
     validar_opciones(o)
     calcular_derivados(o)
     validar_entorno(o)
+    # Lo que crea o elimina, uno a la vez por silo (el asistente lanza cada
+    # orden en un proceso hijo, que lo toma)
+    if not (o.menu or o.listar or o.dry_run):
+        tomar_bloqueo(o)
     if o.menu:
         asistente(o)
     elif o.listar:

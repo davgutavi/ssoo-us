@@ -116,7 +116,12 @@ def mostrar_plan_maquina(o):
 def crear_dominio(o, nombre):
     """Ejecuta virt-install y registra el dominio para poder deshacerlo. Se
     registra ANTES de lanzarlo: si virt-install define el dominio y luego falla
-    (o llega un Ctrl+C), el rollback tiene que eliminarlo."""
+    (o llega un Ctrl+C), el rollback tiene que eliminarlo. Pero solo si no
+    existe ya: lo habría creado otra orden (ci-provision, que no toma el
+    bloqueo del silo) y la marcha atrás no debe tocarlo."""
+    if virsh_ok("dominfo", nombre):
+        fallar(21, "La máquina '%s' ya existe: la ha creado otra orden mientras se ejecutaba "
+                   "esta.\nNo se ha tocado. Compruébalo con: virsh list --all" % nombre)
     o.dominios_creados.append(nombre)
     codigo = ejecutar_visible(o.virt_install_cmd)
     if codigo != 0:
@@ -155,12 +160,12 @@ def ejecutar_maquina(o):
     # Base GlusterFS: se construye, se apaga y se elimina el dominio
     if o.glusterfs:
         crear_base_gluster(o, o.vm_name, o.host_name, o.disco_main)
-        o.creacion_completa = True
+        creacion_completada(o)
         print_summary_base(o)
         return
 
     crear_maquina(o, o.vm_name, o.host_name, o.ip, "normal", o.disco_main, o.base_img, o.extras)
-    o.creacion_completa = True
+    creacion_completada(o)
     print("✔ Máquina creada y arrancada.")
     print("-------------------------------------------")
 

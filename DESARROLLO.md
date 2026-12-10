@@ -168,6 +168,7 @@ tests/aceptacion/
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   marcha-atras.bats    la marcha atrás termina siempre, y virsh tiene límite de
                        tiempo (de ssoo-us; se editan)
+  simultaneas.bats     dos ejecuciones a la vez no se pisan (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
@@ -175,7 +176,8 @@ tests/aceptacion/
                        MOCK_FALLA o que no conteste con MOCK_CUELGA; el resto, al
                        de mocks/), virt-install (el de mocks/) e ip; y senal.bash,
                        con el que virsh y virt-install mandan una señal a
-                       provision (MOCK_SENAL); para los .bats de ssoo-us (se editan)
+                       provision (MOCK_SENAL) o la paran hasta que el test la
+                       suelta (MOCK_ESPERA); para los .bats de ssoo-us (se editan)
   ORIGEN               de qué commit de ci-provision salen
   fases.txt            en qué fase del port tiene que pasar cada test
   ssoo-us-provision    el envoltorio
@@ -233,7 +235,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats` y los 5 de `marcha-atras.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`examen.bats`, los 5 de `marcha-atras.bats` y los 4 de `simultaneas.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -509,7 +511,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y tres de la 1.7.2, en `provision`:
+Y cuatro de la 1.7.2, en `provision`:
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -561,6 +563,32 @@ Lo comprueban `test_provision_crear.py` (`TestMarchaAtrasSinInterrupciones`),
 `test_provision_gestion.py` (`TestLimiteDeTiempo`) y `marcha-atras.bats` (un
 segundo Ctrl+C, la terminal que se cierra y `virsh` que no contesta al listar,
 durante la espera y al deshacer, con `MOCK_SENAL` y `MOCK_CUELGA`).
+
+- **Una sola ejecución a la vez por silo.** En `ci-provision`, dos ejecuciones
+  del mismo alumno a la vez pueden eliminarse lo creado la una a la otra (con
+  `--limpiar`, o en la marcha atrás). Aquí, lo que crea o elimina (todo menos
+  `--listar`, `--dry-run` y el asistente, cuyas órdenes toman el bloqueo en su
+  proceso hijo) toma con `tomar_bloqueo()` un `flock` exclusivo sobre
+  `SILO/.ssoo-us.lock`, justo después de validar el entorno. Si lo tiene otra
+  ejecución, termina en el acto con el error 24, que es de `ssoo-us`, y dice qué
+  proceso lo tiene y desde qué hora (el fichero guarda su PID y la hora). El
+  sistema suelta el bloqueo cuando termina el proceso, aunque lo maten. También
+  se suelta en cuanto la creación está completa (`creacion_completada()`, que
+  es lo que hay que llamar en vez de poner `o.creacion_completa`): así se puede
+  crear otra máquina mientras la primera se configura. Además, lo que aparece
+  después de comprobar los conflictos (creado por una orden que no toma el
+  bloqueo, como `ci-provision`) no se toca: `crear_dominio` mira con `dominfo`
+  que el dominio no exista antes de anotarlo y lanzar `virt-install`, y
+  `anotar_disco_nuevo()`, que el disco no exista antes de anotarlo y crearlo.
+  En los dos casos, error 21. El directorio de cloud-init no se comprueba: los
+  que quedan de máquinas eliminadas a mano son normales (`--eliminar-todo` los
+  recoge).
+
+Lo comprueban `test_provision_crear.py` (`TestEjecucionesSimultaneas`) y
+`simultaneas.bats` (dos ejecuciones a la vez, la segunda con `--limpiar` o con
+`--examen-glusterfs`; crear otra máquina durante la espera; y un dominio que
+aparece justo antes de `virt-install`, con `MOCK_ESPERA` y
+`MOCK_APARECE_EN_DOMINFO`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -738,5 +766,5 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71); los de `diagnosis`, los de `ci-diagnosis` (0, 1 y 2). `ssoo-us`
+  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`; los de `diagnosis`, los de `ci-diagnosis` (0, 1 y 2). `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2.

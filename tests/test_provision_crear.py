@@ -5,7 +5,9 @@ import errno
 import io
 import os
 import signal
+import stat
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -217,6 +219,98 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
                           % (dominio, dominio), texto)
         self.assertIn("libvirt no contesta", texto)
         self.assertIn("(espera a que termine)", texto)
+
+
+class TestEjecucionesSimultaneas(unittest.TestCase):
+    """Dos ejecuciones del mismo alumno a la vez no se pisan: un bloqueo por
+    silo y, justo antes de crear, que no exista ya lo que se va a crear."""
+
+    def setUp(self):
+        self.s = Silo("server1")
+
+    def otro(self):
+        """Otra ejecución sobre el mismo silo."""
+        o = su.Opciones({"HOME": self.s.tmp.name})
+        o.silo = self.s.o.silo
+        return o
+
+    def test_el_segundo_bloqueo_da_el_error_24_con_la_hora(self):
+        su.tomar_bloqueo(self.s.o)
+        self.addCleanup(su.soltar_bloqueo, self.s.o)
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.tomar_bloqueo(self.otro())
+        self.assertEqual(c.exception.codigo, 24)
+        self.assertIn("Ya hay otra ejecución de", c.exception.mensaje)
+        self.assertIn("empezó a las %s" % time.strftime("%H:"), c.exception.mensaje)
+        self.assertEqual(stat.S_IMODE(os.stat(self.s.ruta(".ssoo-us.lock")).st_mode), 0o600)
+
+    def test_al_soltarlo_otra_ejecucion_lo_puede_tomar(self):
+        su.tomar_bloqueo(self.s.o)
+        su.soltar_bloqueo(self.s.o)
+        o = self.otro()
+        su.tomar_bloqueo(o)
+        su.soltar_bloqueo(o)
+
+    def test_completar_la_creacion_suelta_el_bloqueo(self):
+        su.tomar_bloqueo(self.s.o)
+        su.creacion_completada(self.s.o)
+        self.assertTrue(self.s.o.creacion_completa)
+        o = self.otro()
+        su.tomar_bloqueo(o)
+        su.soltar_bloqueo(o)
+
+    def test_listar_y_dry_run_no_lo_toman(self):
+        o = self.otro()
+        su.tomar_bloqueo(o)
+        self.addCleanup(su.soltar_bloqueo, o)
+        tomados = []
+        with mock.patch.object(su, "tomar_bloqueo", lambda o: tomados.append(o)), \
+                mock.patch.object(su, "validar_entorno", lambda o: None), \
+                mock.patch.object(su, "listar_maquinas", lambda o: None), \
+                mock.patch.object(su, "ejecutar_maquina", lambda o: None), \
+                mock.patch.object(su, "eliminar_maquinas", lambda o, n: None):
+            su.ejecutar_provision(su.Opciones({"HOME": self.s.tmp.name}), ["--listar"])
+            su.ejecutar_provision(su.Opciones({"HOME": self.s.tmp.name}), ["--dry-run", "server1"])
+            su.ejecutar_provision(su.Opciones({"HOME": self.s.tmp.name}),
+                                  ["--dry-run", "--eliminar", "server1"])
+            self.assertEqual(tomados, [])
+            su.ejecutar_provision(su.Opciones({"HOME": self.s.tmp.name}), ["server1"])
+            su.ejecutar_provision(su.Opciones({"HOME": self.s.tmp.name}), ["--eliminar", "server1"])
+        self.assertEqual(len(tomados), 2)
+
+    def test_un_dominio_que_ya_existe_al_lanzar_virt_install_no_se_toca(self):
+        lanzados = []
+        with mock.patch.object(su, "virsh", lambda *a: (0, "", "")), \
+                mock.patch.object(su, "ejecutar_visible", lambda argv: lanzados.append(argv) or 0):
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.crear_dominio(self.s.o, "alu0000-server1")
+        self.assertEqual(c.exception.codigo, 21)
+        self.assertIn("alu0000-server1", c.exception.mensaje)
+        self.assertEqual((self.s.o.dominios_creados, lanzados), ([], []))
+
+    def test_un_disco_que_ya_existe_al_crearlo_no_se_toca(self):
+        for crear in (lambda r: su.crear_disco_vacio(self.s.o, r, "1G"),
+                      lambda r: su.crear_disco_cow(self.s.o, r, self.s.ruta("base.qcow2"), "1G"),
+                      lambda r: su.crear_disco_copia(self.s.o, r, self.s.ruta("base.qcow2"), "1G")):
+            ruta = self.s.ruta("server1.qcow2")
+            with open(ruta, "w") as f:
+                f.write("de otra ejecución")
+            lanzados = []
+            with mock.patch.object(su, "ejecutar_visible", lambda argv, **_: lanzados.append(argv) or 0):
+                with self.assertRaises(su.ErrorProvision) as c:
+                    crear(ruta)
+            self.assertEqual(c.exception.codigo, 21)
+            self.assertEqual((self.s.o.discos_creados, lanzados), ([], []))
+            with open(ruta) as f:
+                self.assertEqual(f.read(), "de otra ejecución")
+
+    def test_un_disco_nuevo_se_anota_y_se_crea(self):
+        ruta = self.s.ruta("server1.qcow2")
+        lanzados = []
+        with mock.patch.object(su, "ejecutar_visible", lambda argv, **_: lanzados.append(argv) or 0):
+            su.crear_disco_vacio(self.s.o, ruta, "1G")
+        self.assertEqual(self.s.o.discos_creados, [ruta])
+        self.assertEqual(len(lanzados), 1)
 
 
 if __name__ == "__main__":

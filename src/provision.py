@@ -90,6 +90,54 @@ def fallar(codigo, mensaje):
     raise ErrorProvision(codigo, mensaje)
 
 
+# --- Una sola ejecución a la vez por silo --------------------------------------------
+
+BLOQUEO = ".ssoo-us.lock"
+
+
+def tomar_bloqueo(o):
+    """Bloqueo exclusivo del silo para lo que crea o elimina: dos ejecuciones
+    del mismo alumno a la vez se eliminarían lo creado la una a la otra (con
+    --limpiar, o en la marcha atrás). Si lo tiene otra, error 24 en el acto.
+    flock lo suelta el sistema cuando termina el proceso, también si lo matan:
+    no quedan bloqueos huérfanos."""
+    ruta = os.path.join(o.silo, BLOQUEO)
+    fd = os.open(ruta, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        try:
+            quien = os.read(fd, 100).decode("ascii", "replace").split()
+        except OSError:
+            quien = []
+        os.close(fd)
+        cuando = ""
+        if len(quien) == 2:
+            cuando = " (el proceso %s, que empezó a las %s)" % (quien[0], quien[1])
+        fallar(24, "Ya hay otra ejecución de %s creando o eliminando máquinas en tu silo%s.\n"
+                   "Espera a que termine y vuelve a lanzar la orden. Si crees que no hay "
+                   "ninguna, compruébalo con:\n  pgrep -u %s -af ssoo-us"
+               % (orden_provision(), cuando, o.usuario))
+    os.ftruncate(fd, 0)
+    os.write(fd, ("%d %s\n" % (os.getpid(), time.strftime("%H:%M"))).encode())
+    o.bloqueo = fd
+
+
+def soltar_bloqueo(o):
+    if o.bloqueo is not None:
+        os.close(o.bloqueo)
+        o.bloqueo = None
+
+
+def creacion_completada(o):
+    """Ya está creado todo: no se deshace nada si algo falla, y se suelta el
+    bloqueo. Lo que queda (esperar, reiniciar, quitar el medio, la instantánea)
+    solo toca lo creado y tolera que se elimine desde fuera, y así se puede
+    crear otra máquina mientras esta se configura."""
+    o.creacion_completa = True
+    soltar_bloqueo(o)
+
+
 def orden_provision():
     """Cómo se escribe la orden en los mensajes (en ci-provision.sh, «$0»)."""
     return "%s provision" % nombre_programa()
@@ -175,6 +223,7 @@ class Opciones:
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
         self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
+        self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
 
         # Espera a cloud-init (espera.py)
         self.ips_detectadas = {}      # dominio → IP que reporta el agente
@@ -1088,6 +1137,10 @@ def ejecutar_provision(o, argv):
     validar_opciones(o)
     calcular_derivados(o)
     validar_entorno(o)
+    # Lo que crea o elimina, uno a la vez por silo (el asistente lanza cada
+    # orden en un proceso hijo, que lo toma)
+    if not (o.menu or o.listar or o.dry_run):
+        tomar_bloqueo(o)
     if o.menu:
         asistente(o)
     elif o.listar:

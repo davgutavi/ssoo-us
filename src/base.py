@@ -10,6 +10,7 @@ Este archivo se genera con tools/build.py a partir de src/: no lo edite a mano.
 
 import base64
 import contextlib
+import fcntl
 import glob
 import grp
 import hashlib

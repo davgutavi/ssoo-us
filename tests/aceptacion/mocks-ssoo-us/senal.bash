@@ -7,6 +7,10 @@
 #                           SEÑAL (INT, HUP...) al proceso que la ha llamado
 #   MOCK_SENAL_CIERRA=FICHERO  antes de la señal, mata el proceso cuyo PID está en
 #                           FICHERO (el que lee la salida: la terminal se cierra)
+#   MOCK_ESPERA="ORDEN:FICHERO"  la primera vez que se llama a ORDEN, antes de hacer
+#                           nada, crea FICHERO.llegado y espera (hasta 30 s) a que
+#                           exista FICHERO: el test para ahí una ejecución y lanza
+#                           otra a la vez
 
 # mandar_senal_si_toca ORDEN TEXTO_DEL_REGISTRO
 mandar_senal_si_toca() {
@@ -22,4 +26,20 @@ mandar_senal_si_toca() {
         while kill -0 "$lector" 2>/dev/null; do sleep 0.05; done
     fi
     kill -s "${MOCK_SENAL#*:}" "$PPID"
+}
+
+# esperar_si_toca ORDEN TEXTO_DEL_REGISTRO
+esperar_si_toca() {
+    local estado="${MOCK_STATE:?MOCK_STATE no definido}" fichero n
+    if [[ -z "${MOCK_ESPERA:-}" || "$1" != "${MOCK_ESPERA%%:*}" || -f "$estado/espera-hecha" ]]; then
+        return 0
+    fi
+    touch "$estado/espera-hecha"
+    fichero="${MOCK_ESPERA#*:}"
+    echo "$2 (espera)" >> "$estado/log"
+    touch "$fichero.llegado"
+    for (( n = 0; n < 300; n++ )); do
+        [[ -e "$fichero" ]] && return 0
+        sleep 0.1
+    done
 }

@@ -164,7 +164,7 @@ def crear_base_gluster(o, vm, host, disco):
 
     if o.estado_ci.get(vm) != "done":
         # Se conserva la máquina para poder examinarla
-        o.creacion_completa = True
+        creacion_completada(o)
         if o.no_root:
             acceso = "ssh administrador@%s    (con tu clave)" % o.ips_detectadas.get(vm, "IP")
         else:
@@ -336,7 +336,7 @@ def ejecutar_cluster(o):
         crear_maquina(o, vm, host, ip, "nodo", o.silo + "/" + disco_de(o, host), base_disco,
                       discos_extra_nodo(o, host))
         nodos.append(vm)
-    o.creacion_completa = True
+    creacion_completada(o)
     print("✔ Los %d nodos están creados y arrancando." % len(nodos))
     print("-------------------------------------------")
 
