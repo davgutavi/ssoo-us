@@ -249,8 +249,10 @@ ssoo-us provision --eliminar server1 server2 server3 server4 gluster-base
 
 Nunca borra un disco que esté usando otra máquina (tuya o no), ni una imagen de la
 que dependan otras copias que se conservan, aunque sea a través de otra copia: en
-ese caso lo conserva y te dice por qué. Si no puede comprobarlo (libvirt no
-responde), no elimina nada y termina con el error 38.
+ese caso lo conserva y te dice por qué. Si no puede comprobar qué máquinas usan
+los discos (libvirt no responde), no elimina nada y termina con el error 38. Si
+no puede leer de qué imagen es copia algún disco del silo que se conserva, no
+elimina nada, termina con el error 22 y te dice qué disco es.
 
 ```bash
 ssoo-us provision --eliminar-todo

@@ -146,13 +146,15 @@ sirvan.
 tests/aceptacion/
   ci-provision.bats    importado (no se edita)
   asistente.bats       los del asistente de ssoo-us (estos sí se editan)
-  silo-red.bats        crear el silo y la red (de ssoo-us; se editan)
+  silo-red.bats        crear el silo y la red, y eliminar si libvirt o qemu-img
+                       no contestan (de ssoo-us; se editan)
   espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
-                       agente en un solo dominio; el resto, al de mocks/) e ip,
+                       agente en un solo dominio, cualquier orden que falle con
+                       MOCK_FALLA; el resto, al de mocks/) e ip,
                        para silo-red.bats, espera.bats y examen.bats (de ssoo-us;
                        se editan)
   ORIGEN               de qué commit de ci-provision salen
@@ -211,7 +213,7 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 8 de `silo-red.bats`, los 9 de `espera.bats` y los 23 de
+`asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats` y los 23 de
 `examen.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -488,6 +490,29 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
+Y uno de la 1.7.2, en `provision`:
+
+- **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
+  que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
+  y el `--base` que no puede ser el disco de una máquina se basan en
+  `virsh list --all`, `virsh domblklist` y `qemu-img info`. En `ci-provision`, un
+  fallo de esas órdenes cuenta como respuesta vacía (`|| true`). Aquí:
+  - si falla `virsh list --all` (`dominios_del_servidor`), error 38;
+  - si falla el `domblklist` de una máquina (`discos_persistentes`), se vuelve a
+    pedir la lista: si la máquina ya no está (otro usuario la ha eliminado
+    mientras tanto), no tiene discos; si sigue, error 38;
+  - si no se puede leer la imagen base de un fichero del silo que se conserva
+    (`leer_respaldo` devuelve `None`), `filtrar_borrables` termina con el error
+    22 (21 al crear, en `comprobar_conflictos`) antes de eliminar nada, y dice
+    qué fichero es: cualquiera de los que se iban a eliminar podría ser su
+    imagen base. De los que se eliminan no hace falta saberlo.
+
+  El error 22 de `--eliminar-todo` enumera, además, lo que se conserva y por qué,
+  como el de `--eliminar`. Con un `virsh` que funciona, las llamadas son las
+  mismas y en el mismo orden. Lo comprueban `test_provision_gestion.py`
+  (`TestSiLibvirtOQemuImgFallan`) y dos tests de `silo-red.bats` (con
+  `MOCK_FALLA=domblklist` y con un disco en 0000).
+
 ### Pruebas de equivalencia con `ci-diagnosis`
 
 `tools/equivalencia_diagnosis.py` carga `ci-diagnosis` (el archivo generado de
@@ -599,6 +624,12 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
 `ejecutar_lectura()` termina la orden con todo lo que haya lanzado.
 
 ## Lo que conviene saber antes de tocar el código
+
+- **En lo que decide qué se borra, un fallo no es una respuesta vacía.** Para
+  preguntar a libvirt, `virsh_lectura()` (devuelve `None` si falla), no
+  `virsh_salida()` (devuelve `""`); para las imágenes base, `leer_respaldo()`
+  distingue `""` (no tiene) de `None` (no se ha podido leer). Ver las
+  diferencias de la 1.7.2.
 
 - **`diagnosis` y `acceso` solo leen.** Sus órdenes externas, solo con
   `ejecutar_lectura()` (lista blanca: `qemu-img`, `ssh-keygen`, `ssh`,
