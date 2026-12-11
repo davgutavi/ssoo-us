@@ -1,5 +1,7 @@
 """El despachador de subcomandos: --version, -h y los subcomandos."""
 
+import contextlib
+import io
 import os
 import subprocess
 import tempfile
@@ -60,6 +62,40 @@ class TestDespachador(unittest.TestCase):
         self.assertEqual((codigo, salida), (2, ""))
         self.assertIn("ssoo-us diagnosis: opción desconocida: --listar", errores)
         self.assertIn("Consulte la ayuda con: ssoo-us diagnosis -h", errores)
+
+    def fallo_en(self, subcomando, excepcion):
+        """main() con el subcomando que lanza la excepción: (código, errores)."""
+        def falla(argv):
+            raise excepcion
+        errores = io.StringIO()
+        with mock.patch.object(su, subcomando, falla), \
+                mock.patch.object(su, "terminar_con_las_senales", lambda: None), \
+                contextlib.redirect_stderr(errores):
+            codigo = su.main([subcomando, "server1"])
+        return codigo, errores.getvalue()
+
+    def test_un_fallo_de_la_herramienta_da_un_mensaje_y_el_2(self):
+        class libvirtError(Exception):
+            pass
+        for subcomando in ("diagnosis", "acceso"):
+            codigo, errores = self.fallo_en(subcomando, libvirtError("conexión cortada"))
+            self.assertEqual(codigo, 2, subcomando)
+            self.assertIn("ssoo-us %s: la revisión no ha podido terminar por un fallo de la "
+                          "herramienta (libvirtError: conexión cortada)." % subcomando, errores)
+            self.assertIn("Avise al profesor con este mensaje y la orden que ha usado.", errores)
+            self.assertNotIn("Traceback", errores)
+
+    def test_ctrl_c_en_diagnosis_y_acceso(self):
+        for subcomando in ("diagnosis", "acceso"):
+            codigo, errores = self.fallo_en(subcomando, KeyboardInterrupt())
+            self.assertEqual(codigo, 130, subcomando)
+            self.assertIn("Interrumpido.", errores)
+            self.assertNotIn("Traceback", errores)
+
+    def test_las_senales_siguen_terminando_con_su_codigo(self):
+        with self.assertRaises(SystemExit) as c:
+            self.fallo_en("diagnosis", SystemExit(129))
+        self.assertEqual(c.exception.code, 129)
 
     def test_diagnosis_sin_el_modulo_libvirt(self):
         # Un libvirt que no se puede importar, aquí y en un servidor que sí lo tiene

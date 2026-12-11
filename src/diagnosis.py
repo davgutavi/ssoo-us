@@ -367,7 +367,11 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False):
     if falta_respaldo:
         return rs
     for d in conn.listAllDomains(0):
-        if d.name() != maquina.nombre and d.isActive() and disco in discos_de(d):
+        try:
+            activa = d.name() != maquina.nombre and d.isActive()
+        except Exception:
+            continue    # la ha eliminado su dueño mientras tanto (es de todo el servidor)
+        if activa and disco in discos_de(d):
             return rs + [error(
                 "El disco lo está usando la máquina encendida %s" % d.name(),
                 fallo="C2", efecto="las dos máquinas acabarían estropeando el disco.",

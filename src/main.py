@@ -42,6 +42,24 @@ def nombre_programa():
     return ruta
 
 
+def revisar(subcomando, argv):
+    """diagnosis o acceso, que terminan siempre con un mensaje: Ctrl+C, con 130;
+    un fallo de la herramienta (de libvirt, de programación…), con el 2, que es
+    «no se ha podido hacer la revisión», y no con el 1 de Python, que en
+    diagnosis es «algún ERROR». SIGHUP y SIGTERM salen con SystemExit
+    (terminar_con_las_senales), que no se toca."""
+    try:
+        return (diagnosis if subcomando == "diagnosis" else acceso)(argv)
+    except KeyboardInterrupt:
+        print("\nInterrumpido.", file=sys.stderr)
+        return 130
+    except Exception as e:
+        print("%s %s: la revisión no ha podido terminar por un fallo de la herramienta "
+              "(%s: %s).\nAvise al profesor con este mensaje y la orden que ha usado."
+              % (PROGRAMA, subcomando, type(e).__name__, e), file=sys.stderr)
+        return 2
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     for flujo in (sys.stdout, sys.stderr):
@@ -65,7 +83,7 @@ def main(argv=None):
         return provision(resto)
     if primero in ("diagnosis", "acceso"):
         terminar_con_las_senales()
-        return (diagnosis if primero == "diagnosis" else acceso)(resto)
+        return revisar(primero, resto)
     if primero.startswith("-"):
         problema = "opción desconocida: %s" % primero
     else:

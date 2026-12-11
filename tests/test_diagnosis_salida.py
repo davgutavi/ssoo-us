@@ -296,6 +296,23 @@ class TestOpciones(unittest.TestCase):
         self.assertEqual(codigo, 0, salida)
 
     @necesita_yaml
+    def test_acceso_con_una_maquina_ajena_que_desaparece(self):
+        # Otro alumno elimina su máquina mientras se recorren las del servidor
+        from test_diagnosis_acceso import disco_bueno
+
+        class Desaparecida(fl.Dominio):
+            def isActive(self):
+                raise fl.libvirtError("Domain not found: no domain with matching uuid")
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.con_maquina(home)
+            conn.dominios.insert(0, Desaparecida("zzz9999-server2", ["/home/zzz9999/s2.qcow2"]))
+            codigo, salida, _ = self.ejecutar_en(
+                home, silo, conn, disco=(disco_bueno(), ["alu0000-server1"], None))
+        self.assertIn("La máquina tiene su clave", salida)
+        self.assertEqual(codigo, 0, salida)
+
+    @necesita_yaml
     def test_acceso_sin_ip(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = os.path.realpath(tmp)

@@ -122,4 +122,5 @@ profesor tal cual.
 |------------------|-------------|
 | **0** | Ningún ERROR |
 | **1** | Algún ERROR |
-| **2** | No se ha podido hacer la revisión |
+| **2** | No se ha podido hacer la revisión: la orden está mal escrita, no hay conexión con libvirt o ha fallado la herramienta (el mensaje lo dice; en este último caso, avisa al profesor con ese mensaje) |
+| **130** | La has interrumpido con `Ctrl+C` |
