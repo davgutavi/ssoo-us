@@ -605,6 +605,15 @@ con el que una orden que crea o elimina máquinas sabe si hay otra en marcha
 (error 24). No lo borres: si lo borras con una orden en marcha, la siguiente no
 la vería.
 
+Fuera del silo, en tu cuenta, `ssoo-us provision` lleva un registro de lo que
+hace cada ejecución: `~/.cache/ssoo-us/provision.log` (solo lo puedes leer tú).
+Guarda la orden (sin la contraseña de `--ssh-pass`), cada máquina, disco y
+carpeta de cloud-init que crea o elimina, en el momento de hacerlo, cómo terminó
+y, si ha fallado la herramienta, el detalle del fallo. Es lo que tienes que
+enviar a tu profesor si algo sale mal. Cuando pasa de 1 MB se guarda como
+`provision.log.1`, que sustituye al anterior, y se empieza otro. El asistente
+no escribe en él: cada orden que lanza deja su parte.
+
 Los discos extra se llaman siempre `MAQUINA-vdX.qcow2`, que es el nombre que
 usan los ejercicios del boletín (por ejemplo, `virsh detach-disk usuario-server1
 $PWD/server1-vdb.qcow2`).
@@ -627,6 +636,7 @@ esos directorios los puedes borrar cuando quieras.
 
 | Código | Descripción | Solución |
 |--------|-------------|-----------|
+| **1** (u otro no listado) | La herramienta ha terminado de forma inesperada | Avisa a tu profesor con la orden que has usado y el fichero `~/.cache/ssoo-us/provision.log` |
 | **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …` o `ssoo-us diagnosis …`; consulta `ssoo-us -h` |
 | **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revisa la sintaxis: `MAQUINA [IP]` |
 | **11** | Falta el valor de una opción, o está vacío | Escríbelo después de la opción, separado por un espacio |

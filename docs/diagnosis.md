@@ -127,4 +127,6 @@ profesor tal cual.
 
 El 2 sale si la orden está mal escrita, si no hay conexión con libvirt o si ha
 fallado la propia herramienta. En este último caso, avisa al profesor con el
-mensaje y la orden que usaste. Los mismos códigos valen para `ssoo-us acceso`.
+mensaje y la orden que usaste, y repítela añadiendo `--depurar`: muestra el
+detalle del fallo, que también tienes que enviar. Los mismos códigos y la misma
+opción valen para `ssoo-us acceso`.

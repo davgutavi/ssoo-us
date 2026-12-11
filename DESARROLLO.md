@@ -21,6 +21,8 @@ código vive en `src/`, en fragmentos de un único programa:
 src/base.py       Importaciones, versión, lo que comparten provision y diagnosis
                   (imagen de Ubuntu, interfaz y DNS de las máquinas), ejecutar()
                   (órdenes externas de provision) y leer_bytes()
+src/registro.py   El registro de provision (~/.cache/ssoo-us/provision.log):
+                  abrir_registro(), registrar() y cerrar_registro()
 src/red.py        Red virtual: XML de libvirt y aritmética de IPv4 (se compartirá
                   con diagnosis)
 src/claves.py     provision: la clave pública del alumno
@@ -169,6 +171,7 @@ tests/aceptacion/
   marcha-atras.bats    la marcha atrás termina siempre, y virsh tiene límite de
                        tiempo (de ssoo-us; se editan)
   simultaneas.bats     dos ejecuciones a la vez no se pisan (de ssoo-us; se editan)
+  registro.bats        el registro de provision (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
@@ -230,14 +233,15 @@ Usa el Python de `.venv` si existe y, si no, el `python3` del `PATH`
 macOS, el de Homebrew por delante de `/bin`). Tarda alrededor de un minuto.
 
 `tests/aceptacion/fases.txt` reparte los 156 tests de `ci-provision.bats` y los
-de los otros seis ficheros entre las fases del port (una línea por test: la fase
+de los otros siete ficheros entre las fases del port (una línea por test: la fase
 y su nombre exacto); las fases son acumulativas y `--fase N` lanza los de las fases 0 a N. Un
 test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats`, los 5 de `marcha-atras.bats` y los 6 de `simultaneas.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 4 de
+`registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -513,7 +517,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y cuatro de la 1.7.2, en `provision`:
+Y cinco de la 1.7.2, en `provision`:
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -603,6 +607,30 @@ Lo comprueban `test_provision_crear.py` (`TestEjecucionesSimultaneas`) y
 y de los nodos del clúster; relanzar con `--limpiar` durante la espera; y un
 dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
 `MOCK_ESPERA_DE` y `MOCK_APARECE_EN_DOMINFO`.
+
+- **Un registro de cada ejecución** (`registro.py`), que `ci-provision` no
+  tiene: `~/.cache/ssoo-us/provision.log`, fuera del silo (libvirt lo recorre
+  como almacén de discos), con 700 en la carpeta y 600 en el fichero, y sin
+  seguir enlaces. `ejecutar_provision` lo abre después de leer las opciones
+  (con `-h`, `--version` o una opción mal escrita no hay registro; el asistente
+  no lo abre, y cada orden que lanza abre el suyo) y `provision()` lo cierra con
+  el código de salida. En medio, una línea por hecho, con fecha, hora y PID: la
+  orden (`orden_para_el_registro`, con la contraseña de `--ssh-pass` cambiada
+  por `***`), cada máquina creada (tras `virt-install`), cada disco (tras
+  crearlo), la carpeta de cloud-init y la imagen descargada; cada fichero o
+  carpeta eliminado (`borrar_si_existe`, `borrar_ruta`) y cada máquina
+  eliminada (todo `virsh undefine` que termina bien, en `virsh()`); y, en un
+  error de programación, la traza. Es un estado del proceso (`_REGISTRO`), no
+  de `Opciones`, porque lo usan funciones que no las reciben. Al pasar de 1 MiB
+  se renombra a `provision.log.1`, que sustituye al anterior: como mucho ocupa
+  unos 2 MiB, y no se borra de otra forma (está en la cuenta del alumno). Si no
+  se puede escribir, no hay registro y la orden sigue igual. En un fallo
+  inesperado, el mensaje pide enviar ese fichero.
+
+Lo comprueban `test_provision_registro.py` y `registro.bats` (una creación, un
+fallo a mitad con su marcha atrás, `--limpiar` y la contraseña). Los tests que
+lanzan `provision` fuera de bats le dan un `HOME` temporal
+(`entorno_sin_libvirt`), para no escribir en el registro de quien los lanza.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -786,7 +814,8 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   lanzan desde `revisar()` (`main.py`), que convierte Ctrl+C en «Interrumpido.» y
   130, una salida cortada (`| head`) en 141 sin mensaje, y cualquier otra
   excepción (de libvirt, de programación) en un mensaje con su tipo y su texto,
-  sin traza, y el 2; SIGHUP y SIGTERM salen con `SystemExit(128 + señal)`
+  sin traza, y el 2 (con `--depurar`, también la traza, porque estas órdenes
+  solo leen y no dejan registro); SIGHUP y SIGTERM salen con `SystemExit(128 + señal)`
   (`terminar_con_las_senales`). Al recorrer las máquinas del servidor, solo se
   salta la que da «la máquina no existe» (`_ya_no_existe`, código 42 de libvirt):
   cualquier otro error llega a `revisar()`.

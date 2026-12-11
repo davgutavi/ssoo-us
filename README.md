@@ -32,6 +32,7 @@ Todas tienen su ayuda con `-h` (por ejemplo, `ssoo-us acceso -h`).
   - [Uso](#uso-diagnosis)
   - [Cómo leer el resultado](#resultado)
 - [🔑 `ssoo-us acceso`: por qué no puedes entrar en tu máquina](#acceso)
+- [🆘 Si algo falla](#ayuda)
 - [📚 Referencia completa](#referencia)
 
 ---
@@ -313,6 +314,26 @@ sin apagarla usa el agente QEMU de la máquina, que tienen las creadas con
 `ssoo-us provision` y con `ci-provision.sh`; si no lo tiene, te dice cómo
 revisarla con `ssoo-us diagnosis`. Sus códigos de salida son los de
 [`diagnosis`](docs/diagnosis.md#resultado).
+
+---
+
+<a id="ayuda"></a>
+# 🆘 Si algo falla
+
+Si una orden termina con un error que no entiendes, o te dice que avises al
+profesor, pregunta en el chat de dudas de la asignatura y envía:
+
+1. La versión: `ssoo-us --version`.
+2. La orden que has usado, tal cual (sin tu contraseña, si la escribiste).
+3. Lo que ha salido en pantalla, copiado como texto.
+4. Con `provision`, el fichero `~/.cache/ssoo-us/provision.log`. Guarda lo que ha
+   hecho cada ejecución: la orden (sin la contraseña de `--ssh-pass`), las
+   máquinas, discos y carpetas que ha creado o eliminado, cómo terminó y, si ha
+   fallado la herramienta, el detalle del fallo. Está en tu cuenta, solo lo
+   puedes leer tú, y cuando pasa de 1 MB se guarda como `provision.log.1` (que
+   sustituye al anterior) y se empieza otro.
+5. Con `diagnosis` o `acceso`, si te dice que ha fallado la herramienta: repite
+   la orden añadiendo `--depurar` y envía también lo que salga.
 
 ---
 
