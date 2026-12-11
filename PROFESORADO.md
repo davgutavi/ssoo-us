@@ -43,6 +43,11 @@ quien la lanza. Necesita:
 Se copian `ssoo-us` y `tools/instalar.sh` al servidor (en `DIR/` y
 `DIR/tools/`) y, con la cuenta de un profesor:
 
+- `DIR` tiene que ser una carpeta solo tuya, por ejemplo la que crea
+  `mktemp -d`. El instalador no instala un `ssoo-us` que otros usuarios puedan
+  modificar (él o su carpeta) ni uno que no sea tuyo o de root.
+- Ejecuta las órdenes de abajo:
+
 ```bash
 sudo bash DIR/tools/instalar.sh            # instala o actualiza
 sudo bash DIR/tools/instalar.sh --quitar   # lo quita

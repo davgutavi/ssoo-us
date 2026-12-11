@@ -738,8 +738,15 @@ Para el desarrollo:
   cambia la forma de usarlo. Una versión con `-dev` hace que `diagnosis` diga
   «(Versión en desarrollo.)». El instalador no instala un `ssoo-us` distinto
   con la misma versión que el que ya está.
+- El instalador se ejecuta como root. Todas sus llamadas a Python llevan `-I`,
+  que no carga módulos del directorio actual ni de la carpeta del programa. La
+  copia que instala tiene que ser de quien lanza `sudo` (`SUDO_UID`) o de root,
+  y ni ella ni su carpeta pueden admitir escritura de grupo ni de otros: si no,
+  otro usuario podría cambiarla antes de que quede instalada para todos.
 - Los tests del instalador (`tests/test_instalar.py`) instalan en un directorio
-  temporal (`DESTINO=RUTA`; `SSOO_US=RUTA` instala otro `ssoo-us`).
+  temporal (`DESTINO=RUTA`; `SSOO_US=RUTA` instala otro `ssoo-us`). Prueban
+  también los módulos con trampa en el directorio actual, junto a la copia y
+  junto a lo ya instalado, y las copias que otros pueden modificar.
 - `ssoo-us-admin` (la revisión de la cuenta de un alumno por un profesor) no
   está en este repositorio: lo instala la herramienta de los servidores en
   `/usr/local/sbin`, y `tools/instalar.sh --quitar` no lo toca.
