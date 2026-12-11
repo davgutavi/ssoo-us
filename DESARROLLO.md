@@ -714,14 +714,17 @@ sudo -iu CUENTA bash DIR/tools/pruebas-servidor-diagnosis.sh a
 ```
 
 `preparar-cuenta-prueba.sh` deja la marca `~/.ssoo-us-cuenta-de-pruebas`, y la
-batería no hace nada en una cuenta sin ella: así no se puede lanzar por error
-en la de un alumno. Una cuenta preparada antes de la marca tiene que repetir
+batería no hace nada en una cuenta sin ella: así no se puede lanzar en una
+cuenta que no se haya preparado con `preparar-cuenta-prueba.sh`. Una cuenta
+preparada antes de que existiera la marca tiene que repetir
 `preparar-cuenta-prueba.sh` una vez (no repite lo que ya tiene). Tampoco
 empieza si ya existe alguna de sus máquinas (`CUENTA-server1`, `-server2`,
 `-lab`) o el silo `CUENTA-b9`, de otra ejecución: dice cuál y cómo eliminarla.
-Lo que elimina al terminar, en cualquier fase, es eso mismo, así que solo
-elimina lo que ha creado. Lo comprueba `tests/test_pruebas_servidor.py`, con
-órdenes simuladas.
+Son las máquinas y el silo que elimina al terminar, en cualquier fase, así que
+solo elimina los que ha creado. En cambio, los discos `server1`, `server2` y
+`lab` y los ficheros de cloud-init del silo de la cuenta los borra sean de
+quien sean. Lo comprueba `tests/test_pruebas_servidor.py`, con órdenes
+simuladas.
 
 - **a**: `--antes`, provocando cada fallo en el silo de la cuenta. No crea
   máquinas.
@@ -732,7 +735,8 @@ elimina lo que ha creado. Lo comprueba `tests/test_pruebas_servidor.py`, con
   no afectar a nadie (de 5 a 10 minutos; la primera vez descarga la imagen).
 - **e**: B9, B3 con máquina, D5 y D6 (unos 10 minutos).
 
-Al terminar deja el silo de la cuenta como estaba y elimina sus máquinas. El
+Al terminar elimina sus máquinas y deja en el silo de la cuenta solo las
+imágenes base (la de 22.04 de la fase d se queda para la próxima vez). El
 registro queda en `/tmp/pruebas-ssoo-us-diagnosis-CUENTA-FECHA.log`.
 `preparar-cuenta-prueba.sh --quitar` quita el silo y la red de la cuenta (sin
 borrar archivos, tampoco la marca).

@@ -4,10 +4,13 @@
 #
 # Se ejecuta CON UNA CUENTA DE ALUMNO DE PRUEBA (sin sudo), preparada antes con
 # tools/preparar-cuenta-prueba.sh: silo <usuario>-imagenesMV, red <usuario>-red,
-# imagen base y la marca ~/.ssoo-us-cuenta-de-pruebas, sin la que no hace nada.
-# Tampoco empieza si ya existe alguna de sus máquinas (<usuario>-server1,
-# -server2 y -lab) o el silo <usuario>-b9: al terminar los elimina, y así
-# solo elimina lo que ha creado. Desde la cuenta de un profesor, por ejemplo:
+# imagen base y la marca ~/.ssoo-us-cuenta-de-pruebas, sin la que no hace nada
+# (así no se lanza en una cuenta que no se haya preparado). Tampoco empieza si
+# ya existe alguna de sus máquinas (<usuario>-server1, -server2 y -lab) o el
+# silo <usuario>-b9: al terminar los elimina, así que las máquinas y el silo que
+# elimina son solo los que ha creado. Los discos server1, server2 y lab y los
+# ficheros de cloud-init del silo los borra sean de quien sean: el silo de la
+# cuenta de pruebas es suyo. Desde la cuenta de un profesor, por ejemplo:
 #
 #   sudo -iu CUENTA bash /ruta/tools/pruebas-servidor-diagnosis.sh a
 #
@@ -37,8 +40,8 @@
 #   SSOO_US=RUTA        el programa que se prueba (por defecto, el ssoo-us del
 #                       directorio de arriba)
 #
-# Al terminar deja el silo como estaba (solo con la imagen base), aunque falle
-# algo. El registro completo, con la salida de cada ejecución, queda en /tmp.
+# Al terminar deja en el silo solo las imágenes base (también la de 22.04 de la
+# fase d), aunque falle algo. El registro completo, con la salida de cada ejecución, queda en /tmp.
 #
 # NUNCA se crea aquí un archivo cuyo nombre no sea UTF-8: el silo está activo
 # y eso haría fallar virt-install a todos los usuarios del servidor (A1). Ese
@@ -79,7 +82,8 @@ fi
 # que preparar-cuenta-prueba.sh ha marcado como de pruebas
 if [[ ! -f "$HOME/.ssoo-us-cuenta-de-pruebas" ]]; then
     echo "$USUARIO no es la cuenta de pruebas (le falta ~/.ssoo-us-cuenta-de-pruebas)." >&2
-    echo "Lánzalo con la cuenta de alumno de prueba, preparada con preparar-cuenta-prueba.sh." >&2
+    echo "Lánzalo con la cuenta de alumno de prueba. Si es la de pruebas, lanza antes con ella" >&2
+    echo "preparar-cuenta-prueba.sh, que deja la marca (no repite lo que ya tiene)." >&2
     exit 1
 fi
 case "$FASE" in

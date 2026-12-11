@@ -2,7 +2,8 @@
 # Prepara una cuenta de alumno de prueba como la dejaría el manual (5.2 y 5.3):
 # ~/imagenesMV, el silo <usuario>-imagenesMV y la red <usuario>-red, con un XXX
 # libre. Deja además la marca ~/.ssoo-us-cuenta-de-pruebas, sin la que la
-# batería de diagnosis (pruebas-servidor-diagnosis.sh) no hace nada. Se ejecuta CON LA CUENTA DE PRUEBA, no con la de un profesor:
+# batería de diagnosis (pruebas-servidor-diagnosis.sh) no hace nada. Se
+# ejecuta CON LA CUENTA DE PRUEBA, no con la de un profesor:
 #
 #   bash preparar-cuenta-prueba.sh [--imagen RUTA]   prepara (no repite lo que ya hay)
 #   bash preparar-cuenta-prueba.sh --quitar          quita el silo y la red
