@@ -196,7 +196,12 @@ class TestNombreDelPrograma(unittest.TestCase):
             datos = f.read()
         with open(os.path.join(self.bin, "ssoo-us"), "wb") as f:
             f.write(datos)
-        entorno = dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", ""))
+        # Con un HOME temporal (fuera de self.bin, que la salida no debe
+        # nombrar): provision deja su registro en ~/.cache
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        entorno = dict(os.environ, PATH=self.bin + os.pathsep + os.environ.get("PATH", ""),
+                       HOME=home.name)
         for argumentos, flujo, esperado in (
                 (["provision", "-h"], "stdout", "  ssoo-us provision [opciones] MAQUINA [IP]"),
                 (["--nada"], "stderr", "Consulte la ayuda con: ssoo-us -h")):

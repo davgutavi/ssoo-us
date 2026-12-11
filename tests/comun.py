@@ -32,9 +32,16 @@ def cargar():
 su = cargar()
 
 
+_HOME_DE_PRUEBA = tempfile.TemporaryDirectory()
+
+
 def lanzar(*argumentos, entorno=None):
     """Ejecuta ssoo-us como un proceso aparte, con el Python de los tests.
-    Devuelve (código, salida, errores)."""
+    Devuelve (código, salida, errores). Sin entorno, con un HOME temporal:
+    provision deja su registro en ~/.cache, y no debe ir al de quien lanza
+    los tests."""
+    if entorno is None:
+        entorno = dict(os.environ, HOME=_HOME_DE_PRUEBA.name)
     p = subprocess.run([sys.executable, SCRIPT] + list(argumentos),
                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, env=entorno)
