@@ -39,6 +39,7 @@ setup() {
     assert_output --partial "eliminada la máquina ${USUARIO}-server1"
     assert_output --partial "eliminado $SILO/server1.qcow2"
     assert_output --partial "eliminado $SILO/cloudinit-${USUARIO}-server1"
+    assert_output --partial "virt-install ha terminado con el código $codigo"
     assert_output --partial "fin: código $codigo"
 }
 
@@ -60,6 +61,9 @@ setup() {
     assert_output --partial "--ssh-pass '***' server1"
     refute_output --partial "Secreta"
     assert_output --partial "fin: código 0"
+    # Una simulación no crea nada
+    refute_output --partial "creada"
+    refute_output --partial "creado"
 }
 
 @test "ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base" {
@@ -71,4 +75,31 @@ setup() {
     run cat "$REGISTRO"
     assert_output --partial "creada la imagen $SILO/noble-server-cloudimg-amd64.img"
     assert_output --partial "creado el disco $SILO/gluster-base.qcow2"
+    # Los ficheros temporales de la descarga no son del alumno
+    refute_output --partial ".descargando."
+}
+
+@test "ssoo-us si no se puede eliminar una máquina, el registro no la da por eliminada" {
+    export PATH="$ACEPTACION_DIR/mocks-ssoo-us:$PATH"
+    run bash "$SCRIPT" server1
+    assert_success
+    MOCK_FALLA="undefine" run bash "$SCRIPT" --limpiar --si server1
+    assert_failure 21
+    dominio_existe "${USUARIO}-server1"
+    run cat "$REGISTRO"
+    refute_output --partial "eliminada la máquina"
+    assert_output --partial "ERROR [21] No se ha podido eliminar el dominio '${USUARIO}-server1'"
+    assert_output --partial "fin: código 21"
+}
+
+@test "ssoo-us la ayuda, --version y una opción mal escrita no dejan registro" {
+    run bash "$SCRIPT" -h
+    assert_success
+    run bash "$SCRIPT" --version
+    assert_success
+    run bash "$SCRIPT" --ssh-pass=Secreta1 server1
+    assert_failure 12
+    run bash "$SCRIPT" --opcion-que-no-existe server1
+    assert_failure 12
+    [ ! -e "$REGISTRO" ]
 }

@@ -128,8 +128,12 @@ def ejecutar_visible(argv, cwd=None, salida=True):
     for flujo in (sys.stdout, sys.stderr):
         flujo.flush()
     try:
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, cwd=cwd,
-                              stdout=None if salida else subprocess.DEVNULL,
-                              env=entorno_ordenes()).returncode
+        codigo = subprocess.run(argv, stdin=subprocess.DEVNULL, cwd=cwd,
+                                stdout=None if salida else subprocess.DEVNULL,
+                                env=entorno_ordenes()).returncode
     except OSError:
-        return 127
+        codigo = 127
+    if codigo != 0:
+        # Solo el nombre: los argumentos no hacen falta para saber qué falló
+        registrar("%s ha terminado con el código %d" % (os.path.basename(argv[0]), codigo))
+    return codigo

@@ -61,7 +61,7 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_simultaneas))
 
     def test_los_del_registro(self):
-        self.assertEqual(len(self.del_registro), 5)
+        self.assertEqual(len(self.del_registro), 7)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.del_registro))
 
     def test_aceptacion_sh_los_lanza_todos(self):

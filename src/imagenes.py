@@ -381,7 +381,7 @@ def descargar_imagen_base(o):
     temporal propio de esta ejecución: dos ejecuciones a la vez no se pisan, y
     una descarga a medias nunca se confunde con la imagen (solo se renombra, de
     golpe, si termina bien)."""
-    tmp = "%s.descargando.%d" % (o.base_img, os.getpid())
+    tmp = "%s%s%d" % (o.base_img, DESCARGANDO, os.getpid())
     tam = "unos 430 MB" if o.imagen == "debian12" else "unos 600 MB"
     borrar_si_existe(tmp)
     o.discos_creados.append(tmp)
@@ -422,13 +422,19 @@ def descargar_imagen_base(o):
 # Todos los discos los crea el script; los registra en o.discos_creados antes de
 # crearlos, para que se eliminen si la ejecución falla a medias.
 
+# Lo que lleva esto en el nombre es un temporal de la descarga de la imagen
+# base (ella y su suma): no es del alumno, y no va al registro
+DESCARGANDO = ".descargando."
+
+
 def borrar_si_existe(ruta):
     """rm -f RUTA."""
     try:
         os.remove(ruta)
     except FileNotFoundError:
         return
-    registrar("eliminado %s" % ruta)
+    if DESCARGANDO not in os.path.basename(ruta):
+        registrar("eliminado %s" % ruta)
 
 
 def quitar_disco_creado(o, ruta):

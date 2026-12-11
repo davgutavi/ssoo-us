@@ -37,6 +37,7 @@ def abrir_registro(home, argv):
     ruta = os.path.join(home, ".cache", "ssoo-us", "provision.log")
     try:
         os.makedirs(os.path.dirname(ruta), mode=0o700, exist_ok=True)
+        os.chmod(os.path.dirname(ruta), 0o700)   # también si ya existía
         try:
             datos = os.lstat(ruta)
             if stat.S_ISREG(datos.st_mode) and datos.st_size > REGISTRO_LIMITE:

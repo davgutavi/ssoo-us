@@ -66,6 +66,13 @@ class TestFichero(Registro):
         self.assertIsNone(su.ruta_del_registro())
         self.assertFalse(os.path.exists(self.ruta))
 
+    def test_una_carpeta_que_ya_existe_queda_en_700(self):
+        os.makedirs(os.path.dirname(self.ruta), mode=0o755)
+        os.chmod(os.path.dirname(self.ruta), 0o755)
+        su.abrir_registro(self.home, ["server1"])
+        su.cerrar_registro(0)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.dirname(self.ruta)).st_mode), 0o700)
+
     def test_un_enlace_no_se_sigue(self):
         os.makedirs(os.path.dirname(self.ruta))
         destino = os.path.join(self.home, "otro")
@@ -137,6 +144,15 @@ class TestFalloDeProvision(Registro):
         self.assertIn("Avisa a tu profesor con la orden que has usado y el fichero %s"
                       % self.ruta, errores)
         self.assertNotIn("Traceback", errores)
+
+    def test_un_error_de_provision_queda_con_su_mensaje(self):
+        def falla():
+            su.fallar(21, "La máquina 'x' ya existe.\nCompruébalo con: virsh list --all")
+        codigo, _ = self.provision(falla)
+        self.assertEqual(codigo, 21)
+        texto = self.leer()
+        self.assertIn("] ERROR [21] La máquina 'x' ya existe.\n", texto)
+        self.assertIn("] Compruébalo con: virsh list --all\n", texto)
 
     def test_una_orden_externa_que_falla_nombra_el_registro(self):
         def falla():

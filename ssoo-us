@@ -129,11 +129,15 @@ def ejecutar_visible(argv, cwd=None, salida=True):
     for flujo in (sys.stdout, sys.stderr):
         flujo.flush()
     try:
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, cwd=cwd,
-                              stdout=None if salida else subprocess.DEVNULL,
-                              env=entorno_ordenes()).returncode
+        codigo = subprocess.run(argv, stdin=subprocess.DEVNULL, cwd=cwd,
+                                stdout=None if salida else subprocess.DEVNULL,
+                                env=entorno_ordenes()).returncode
     except OSError:
-        return 127
+        codigo = 127
+    if codigo != 0:
+        # Solo el nombre: los argumentos no hacen falta para saber qué falló
+        registrar("%s ha terminado con el código %d" % (os.path.basename(argv[0]), codigo))
+    return codigo
 
 
 # --- Registro de provision -------------------------------------------------------
@@ -175,6 +179,7 @@ def abrir_registro(home, argv):
     ruta = os.path.join(home, ".cache", "ssoo-us", "provision.log")
     try:
         os.makedirs(os.path.dirname(ruta), mode=0o700, exist_ok=True)
+        os.chmod(os.path.dirname(ruta), 0o700)   # también si ya existía
         try:
             datos = os.lstat(ruta)
             if stat.S_ISREG(datos.st_mode) and datos.st_size > REGISTRO_LIMITE:
@@ -841,7 +846,7 @@ def descargar_imagen_base(o):
     temporal propio de esta ejecución: dos ejecuciones a la vez no se pisan, y
     una descarga a medias nunca se confunde con la imagen (solo se renombra, de
     golpe, si termina bien)."""
-    tmp = "%s.descargando.%d" % (o.base_img, os.getpid())
+    tmp = "%s%s%d" % (o.base_img, DESCARGANDO, os.getpid())
     tam = "unos 430 MB" if o.imagen == "debian12" else "unos 600 MB"
     borrar_si_existe(tmp)
     o.discos_creados.append(tmp)
@@ -882,13 +887,19 @@ def descargar_imagen_base(o):
 # Todos los discos los crea el script; los registra en o.discos_creados antes de
 # crearlos, para que se eliminen si la ejecución falla a medias.
 
+# Lo que lleva esto en el nombre es un temporal de la descarga de la imagen
+# base (ella y su suma): no es del alumno, y no va al registro
+DESCARGANDO = ".descargando."
+
+
 def borrar_si_existe(ruta):
     """rm -f RUTA."""
     try:
         os.remove(ruta)
     except FileNotFoundError:
         return
-    registrar("eliminado %s" % ruta)
+    if DESCARGANDO not in os.path.basename(ruta):
+        registrar("eliminado %s" % ruta)
 
 
 def quitar_disco_creado(o, ruta):
@@ -5412,6 +5423,7 @@ def provision_con_registro(o, argv):
         return e.codigo
     except ErrorProvision as e:
         ignorar_senales()
+        registrar("ERROR [%d] %s" % (e.codigo, e.mensaje))
         avisar("ERROR [%d] %s" % (e.codigo, e.mensaje))
         al_salir(o, e.codigo)
         return e.codigo

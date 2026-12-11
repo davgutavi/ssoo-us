@@ -246,3 +246,5 @@
 5	ssoo-us --limpiar deja en el registro lo que elimina
 2	ssoo-us el registro no guarda la contraseña de --ssh-pass
 4	ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base
+5	ssoo-us si no se puede eliminar una máquina, el registro no la da por eliminada
+1	ssoo-us la ayuda, --version y una opción mal escrita no dejan registro

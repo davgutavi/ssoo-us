@@ -1131,6 +1131,7 @@ def provision_con_registro(o, argv):
         return e.codigo
     except ErrorProvision as e:
         ignorar_senales()
+        registrar("ERROR [%d] %s" % (e.codigo, e.mensaje))
         avisar("ERROR [%d] %s" % (e.codigo, e.mensaje))
         al_salir(o, e.codigo)
         return e.codigo
