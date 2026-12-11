@@ -3,8 +3,11 @@
 # Es la de ci-diagnosis 1.1.0 (tools/pruebas-servidor.sh), con ssoo-us.
 #
 # Se ejecuta CON UNA CUENTA DE ALUMNO DE PRUEBA (sin sudo), preparada antes con
-# tools/preparar-cuenta-prueba.sh: silo <usuario>-imagenesMV, red <usuario>-red
-# e imagen base. Desde la cuenta de un profesor, por ejemplo:
+# tools/preparar-cuenta-prueba.sh: silo <usuario>-imagenesMV, red <usuario>-red,
+# imagen base y la marca ~/.ssoo-us-cuenta-de-pruebas, sin la que no hace nada.
+# Tampoco empieza si ya existe alguna de sus máquinas (<usuario>-server1,
+# -server2 y -lab) o el silo <usuario>-b9: al terminar los elimina, y así
+# solo elimina lo que ha creado. Desde la cuenta de un profesor, por ejemplo:
 #
 #   sudo -iu CUENTA bash /ruta/tools/pruebas-servidor-diagnosis.sh a
 #
@@ -72,6 +75,17 @@ if id -nG | tr ' ' '\n' | grep -qx sudo; then
     echo "Esta cuenta está en el grupo sudo: lánzalo con la cuenta de alumno de prueba." >&2
     exit 1
 fi
+# La batería borra y reescribe el silo y elimina máquinas: solo en la cuenta
+# que preparar-cuenta-prueba.sh ha marcado como de pruebas
+if [[ ! -f "$HOME/.ssoo-us-cuenta-de-pruebas" ]]; then
+    echo "$USUARIO no es la cuenta de pruebas (le falta ~/.ssoo-us-cuenta-de-pruebas)." >&2
+    echo "Lánzalo con la cuenta de alumno de prueba, preparada con preparar-cuenta-prueba.sh." >&2
+    exit 1
+fi
+case "$FASE" in
+    a|b|c|d|e) ;;
+    *) echo "Fase desconocida: $FASE (a, b, c, d o e)" >&2; exit 2 ;;
+esac
 [[ -f "$CI" ]] || { echo "No encuentro ssoo-us en $CI" >&2; exit 1; }
 virsh -q -c "$URI" pool-info "$USUARIO-imagenesMV" >/dev/null 2>&1 \
     || { echo "Falta el silo $USUARIO-imagenesMV: lanza antes preparar-cuenta-prueba.sh" >&2; exit 1; }
@@ -79,6 +93,18 @@ XXX="$(virsh -q -c "$URI" net-dumpxml "$USUARIO-red" 2>/dev/null \
        | sed -n "s/.*<ip address='192\.168\.\([0-9]*\)\.1'.*/\1/p" | head -1)"
 [[ -n "$XXX" ]] || { echo "Falta la red $USUARIO-red: lanza antes preparar-cuenta-prueba.sh" >&2; exit 1; }
 [[ -f "$SILO/$BASE" ]] || { echo "Falta $SILO/$BASE" >&2; exit 1; }
+# Lo que limpiar() elimina al terminar, en cualquier fase: si ya existe, no es
+# de esta ejecución, y no se sigue (antes de registrar limpiar)
+for m in server1 server2 lab; do
+    if virsh -q -c "$URI" dominfo "$USUARIO-$m" >/dev/null 2>&1; then
+        echo "Ya existe la máquina $USUARIO-$m: elimínala antes (virsh destroy y undefine)." >&2
+        exit 1
+    fi
+done
+if virsh -q -c "$URI" pool-info "$USUARIO-b9" >/dev/null 2>&1; then
+    echo "Ya existe el silo $USUARIO-b9: elimínalo antes (virsh pool-destroy y pool-undefine)." >&2
+    exit 1
+fi
 
 T="$(mktemp -d)"
 MODO_HOME="$(stat -c %a "$HOME")"
@@ -490,10 +516,6 @@ diag_disco() {
 }
 
 fase_b() {
-    virsh -q dominfo "$VM" >/dev/null 2>&1 && {
-        echo "Ya existe la máquina $VM: elimínala antes (virsh destroy y undefine)." >&2
-        exit 1; }
-
     titulo "B.0 Máquina como dice el manual"
     preparar_bien
     if crear_vm; then ok "virt-install la crea"; else ko "virt-install falla (ver el registro)"; fi
@@ -651,12 +673,6 @@ registro_virt_install() {
 }
 
 fase_c() {
-    for m in "$USUARIO-server1" "$USUARIO-server2"; do
-        virsh -q dominfo "$m" >/dev/null 2>&1 && {
-            echo "Ya existe la máquina $m: elimínala antes (virsh destroy y undefine)." >&2
-            exit 1; }
-    done
-
     titulo "C.1 Home cerrado (700) y virt-install (B8)"
     preparar_bien
     chmod 700 "$HOME"
@@ -764,10 +780,6 @@ diag_lab() {
 }
 
 fase_d() {
-    virsh -q dominfo "$LAB" >/dev/null 2>&1 && {
-        echo "Ya existe la máquina $LAB: elimínala antes (virsh destroy y undefine)." >&2
-        exit 1; }
-
     titulo "D.0 Máquina con libvirt de pruebas (Ubuntu 22.04)"
     if [[ ! -f "$SILO/$JAMMY" ]]; then
         info "descargando $JAMMY..."
@@ -915,12 +927,6 @@ LAB
 # Fase E: B9, B3 con máquina, D5 y D6
 # ---------------------------------------------------------------------------
 fase_e() {
-    for m in "$USUARIO-server1" "$USUARIO-server2"; do
-        virsh -q dominfo "$m" >/dev/null 2>&1 && {
-            echo "Ya existe la máquina $m: elimínala antes (virsh destroy y undefine)." >&2
-            exit 1; }
-    done
-
     titulo "E.1 Silo sobre un directorio que no existía (B9)"
     local b9="$HOME/imagenesMVl" s="$USUARIO-b9"
     info "como virt-manager al crear el silo: definirlo y construirlo (pool-build):"
@@ -1031,7 +1037,6 @@ case "$FASE" in
     c) fase_c ;;
     d) fase_d ;;
     e) fase_e ;;
-    *) echo "Fase desconocida: $FASE (a, b, c, d o e)" >&2; exit 2 ;;
 esac
 
 echo

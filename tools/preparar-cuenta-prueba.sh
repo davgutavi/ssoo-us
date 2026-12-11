@@ -1,7 +1,8 @@
 #!/bin/bash
 # Prepara una cuenta de alumno de prueba como la dejaría el manual (5.2 y 5.3):
 # ~/imagenesMV, el silo <usuario>-imagenesMV y la red <usuario>-red, con un XXX
-# libre. Se ejecuta CON LA CUENTA DE PRUEBA, no con la de un profesor:
+# libre. Deja además la marca ~/.ssoo-us-cuenta-de-pruebas, sin la que la
+# batería de diagnosis (pruebas-servidor-diagnosis.sh) no hace nada. Se ejecuta CON LA CUENTA DE PRUEBA, no con la de un profesor:
 #
 #   bash preparar-cuenta-prueba.sh [--imagen RUTA]   prepara (no repite lo que ya hay)
 #   bash preparar-cuenta-prueba.sh --quitar          quita el silo y la red
@@ -9,7 +10,7 @@
 # --imagen RUTA   copia la imagen base desde RUTA en lugar de descargarla.
 #
 # Solo crea o quita objetos con el nombre del usuario que lo ejecuta. --quitar
-# no borra ningún archivo (ni ~/imagenesMV ni lo que contenga).
+# no borra ningún archivo (ni ~/imagenesMV ni lo que contenga, ni la marca).
 
 set -euo pipefail
 export LC_ALL=C
@@ -18,6 +19,7 @@ USUARIO="$(id -un)"
 SILO_DIR="$HOME/imagenesMV"
 SILO="${USUARIO}-imagenesMV"
 RED="${USUARIO}-red"
+MARCA="$HOME/.ssoo-us-cuenta-de-pruebas"
 IMAGEN_BASE="noble-server-cloudimg-amd64.img"
 URL="https://cloud-images.ubuntu.com/noble/current/$IMAGEN_BASE"
 
@@ -66,6 +68,8 @@ xxx_libre() {
 preparar() {
     local imagen="${1:-}"
     echo "Usuario: $USUARIO"
+    : >> "$MARCA"
+    echo "Cuenta marcada como de pruebas ($MARCA)."
     mkdir -p "$SILO_DIR"
 
     if existe_silo; then
