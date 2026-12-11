@@ -5,7 +5,6 @@ no elimina nada que no haya creado.
 Con órdenes simuladas (virsh, qemu-img) que apuntan lo que se les pide, en un
 HOME temporal."""
 
-import getpass
 import os
 import subprocess
 import tempfile
@@ -18,7 +17,8 @@ DIAGNOSIS = os.path.join(TOOLS, "pruebas-servidor-diagnosis.sh")
 PREPARAR = os.path.join(TOOLS, "preparar-cuenta-prueba.sh")
 MARCA = ".ssoo-us-cuenta-de-pruebas"
 BASE = "noble-server-cloudimg-amd64.img"
-USUARIO = getpass.getuser()
+# Como lo ve el script (id -un), no por LOGNAME o USER
+USUARIO = subprocess.run(["id", "-un"], stdout=subprocess.PIPE, check=True).stdout.decode().strip()
 # Lo que puede tardar cada ejecución: con el código correcto, nada (todas paran
 # antes de empezar)
 LIMITE = int(os.environ.get("SSOO_US_PRUEBAS_LIMITE") or 120)
@@ -47,11 +47,24 @@ esac
 ANOTA = '''#!/bin/bash
 echo "$(basename "$0") $*" >> "$FALSO_LOG"
 '''
+# mktemp es lo primero que hace la batería después de las comprobaciones: si
+# llega ahí, se anota y se para en seco (su grupo de procesos entero, sin
+# limpiar nada), para que una batería que no se detiene no siga con órdenes de
+# verdad (ssh, el ssoo-us real)
+MKTEMP = '''#!/bin/bash
+echo "mktemp: ha pasado las comprobaciones" >> "$FALSO_LOG"
+kill -KILL 0
+'''
 
 
 class Base(unittest.TestCase):
 
     def setUp(self):
+        self.nuevo()
+
+    def nuevo(self):
+        """Una cuenta nueva: HOME, silo y órdenes simuladas. Cada caso empieza con
+        la suya, para que uno que falla no ensucie los siguientes."""
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = tmp.name
@@ -61,7 +74,7 @@ class Base(unittest.TestCase):
         self.bin = os.path.join(self.tmp, "bin")
         os.mkdir(self.bin)
         for nombre, texto in (("virsh", VIRSH), ("qemu-img", ANOTA), ("virt-install", ANOTA),
-                              ("wget", ANOTA)):
+                              ("wget", ANOTA), ("ssh", ANOTA), ("mktemp", MKTEMP)):
             ruta = os.path.join(self.bin, nombre)
             with open(ruta, "w", encoding="utf-8") as f:
                 f.write(texto)
@@ -87,7 +100,8 @@ class Base(unittest.TestCase):
         try:
             p = subprocess.run(["bash", script] + list(argumentos), stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=entorno,
-                               cwd=self.home, timeout=LIMITE)
+                               cwd=self.home, timeout=LIMITE, start_new_session=True,
+                               check=False)
         except subprocess.TimeoutExpired:
             self.fail("%s %s no ha terminado" % (os.path.basename(script), argumentos))
         return p.returncode, p.stdout.decode("utf-8"), p.stderr.decode("utf-8")
@@ -101,7 +115,8 @@ class Base(unittest.TestCase):
 
     def nada_tocado(self):
         ordenes = self.ordenes()
-        for orden in ("destroy", "undefine", "pool-destroy", "virt-install", "qemu-img create"):
+        for orden in ("ha pasado las comprobaciones", "destroy", "undefine", "pool-destroy",
+                      "virt-install", "qemu-img create"):
             self.assertNotIn(orden, ordenes)
         actual = {}
         for nombre in os.listdir(self.silo):
@@ -115,19 +130,22 @@ class TestBateriaDiagnosis(Base):
     def test_sin_la_marca_no_hace_nada(self):
         for fase in "abcde":
             with self.subTest(fase=fase):
+                self.nuevo()
                 codigo, _, errores = self.lanzar(DIAGNOSIS, fase)
                 self.assertEqual(codigo, 1)
                 self.assertIn("no es la cuenta de pruebas", errores)
-                self.assertIn("preparar-cuenta-prueba.sh", errores)
+                self.assertIn("Si es la de pruebas, lanza antes con ella "
+                              "preparar-cuenta-prueba.sh", " ".join(errores.split()))
                 self.nada_tocado()
 
     def test_con_una_maquina_de_la_bateria_no_elimina_nada(self):
         # Una máquina de una ejecución anterior (conservada o a medias): se
         # dice cuál y no se toca, en cualquier fase
-        self.marcar()
         for fase in "abcde":
             for maquina in ("server1", "server2", "lab"):
                 with self.subTest(fase=fase, maquina=maquina):
+                    self.nuevo()
+                    self.marcar()
                     codigo, _, errores = self.lanzar(DIAGNOSIS, fase,
                                                      existen=["%s-%s" % (USUARIO, maquina)])
                     self.assertEqual(codigo, 1, errores)
