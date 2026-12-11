@@ -195,6 +195,31 @@ class TestContrasenaPorTeclado(unittest.TestCase):
             os.environ.pop("CI_PROVISION_SSH_PASS", None)
 
 
+class TestContrasenaEnLaOrden(unittest.TestCase):
+    """--ssh-pass CONTRASEÑA: se avisa de que la ven los demás usuarios."""
+
+    def test_solo_con_el_valor_en_la_orden(self):
+        self.assertTrue(opciones("--ssh-pass", "Secreta1", "s").ssh_pass_en_la_orden)
+        self.assertFalse(opciones("s").ssh_pass_en_la_orden)
+        os.environ["CI_PROVISION_SSH_PASS"] = "DelAsistente1"
+        try:
+            o = opciones("--ssh-pass", "-", "s")
+        finally:
+            os.environ.pop("CI_PROVISION_SSH_PASS", None)
+        self.assertEqual(o.ssh_pass, "DelAsistente1")
+        self.assertFalse(o.ssh_pass_en_la_orden)
+
+    def test_el_aviso_va_a_la_salida_de_errores(self):
+        for argv, avisa in ((("--ssh-pass", "Secreta1", "s"), True), (("s",), False)):
+            salida, errores = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
+                su.avisar_contrasena_en_la_orden(opciones(*argv))
+            self.assertEqual(salida.getvalue(), "")
+            self.assertEqual("'--ssh-pass -': te la pide por teclado." in errores.getvalue(),
+                             avisa, argv)
+            self.assertNotIn("Secreta1", errores.getvalue())
+
+
 class TestAyuda(unittest.TestCase):
 
     def test_ayuda_y_version_terminan_con_0(self):

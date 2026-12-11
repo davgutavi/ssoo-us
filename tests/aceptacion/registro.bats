@@ -66,6 +66,27 @@ setup() {
     refute_output --partial "creado"
 }
 
+@test "ssoo-us con la contraseña de --ssh-pass en la orden avisa de que se ve; con '-', no" {
+    run bash "$SCRIPT" --dry-run --ssh-pass Secreta1 server1
+    assert_success
+    assert_output --partial "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor"
+    assert_output --partial "'--ssh-pass -': te la pide por teclado."
+    # Con '-' (la contraseña llega por teclado o, desde el asistente, por el entorno)
+    export CI_PROVISION_SSH_PASS=Secreta1
+    run bash "$SCRIPT" --dry-run --ssh-pass - server1
+    unset CI_PROVISION_SSH_PASS
+    assert_success
+    refute_output --partial "Aviso: la contraseña"
+    # Si los datos no son válidos, solo el error
+    run bash "$SCRIPT" --dry-run --ssh-pass "contraseñá" server1
+    assert_failure 14
+    refute_output --partial "Aviso: la contraseña"
+    # Sin --ssh-pass, nada
+    run bash "$SCRIPT" --dry-run server1
+    assert_success
+    refute_output --partial "Aviso: la contraseña"
+}
+
 @test "ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base" {
     rm -f "$SILO/noble-server-cloudimg-amd64.img"
     run bash "$SCRIPT" --no-wait server1

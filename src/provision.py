@@ -192,6 +192,7 @@ class Opciones:
         self.red_opt = self.disco_opt = self.base_opt = self.imagen_opt = ""
         self.discos_nodo_opt = self.ip_inicial_opt = self.ram_opt = self.vcpus_opt = ""
         self.ssh_pass = self.prefijo_opt = ""
+        self.ssh_pass_en_la_orden = False   # --ssh-pass CONTRASEÑA (no «-»)
         self.tam_disco = TAM_DISCO_DEFECTO
         self.tam_explicito = False   # sin --tam, el disco crece hasta el tamaño de la imagen
         self.args = []               # parámetros posicionales
@@ -488,8 +489,18 @@ def analizar_opciones(o, argv):
             o.args.append(a)
         i += 1
 
+    o.ssh_pass_en_la_orden = o.ssh_pass not in ("", "-")
     if o.ssh_pass == "-" and not o.examen:   # con --examen-glusterfs no se admite
         o.ssh_pass = leer_contrasena()
+
+
+def avisar_contrasena_en_la_orden(o):
+    """--ssh-pass CONTRASEÑA: la orden, con la contraseña, la ve cualquier
+    usuario del servidor (con ps) mientras se ejecuta, y queda en el historial."""
+    if o.ssh_pass_en_la_orden:
+        avisar("Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
+               "mientras se crea la máquina, y queda en tu historial. Para que no se vea, usa\n"
+               "'--ssh-pass -': te la pide por teclado.")
 
 
 def leer_contrasena():
@@ -1163,6 +1174,7 @@ def ejecutar_provision(o, argv):
     validar_opciones(o)
     calcular_derivados(o)
     validar_entorno(o)
+    avisar_contrasena_en_la_orden(o)
     # Lo que crea o elimina, uno a la vez por silo (el asistente lanza cada
     # orden en un proceso hijo, que lo toma)
     if not (o.menu or o.listar or o.dry_run):

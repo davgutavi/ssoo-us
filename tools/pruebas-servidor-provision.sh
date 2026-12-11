@@ -363,7 +363,9 @@ fase_b() {
 
     # ---------- B3: --ssh-pass, --no-root y --no-virt-viewer ----------
     titulo "B3: pruebas1 con Debian 12 (--imagen debian12), --ssh-pass, --no-root y --no-virt-viewer (con --limpiar)"
-    salida="$(ejecutar_script --limpiar --imagen debian12 --no-root --no-virt-viewer --ssh-pass Prueba123 pruebas1 2>&1)"; rc=$?
+    # La contraseña, por el entorno y no en la orden (con --ssh-pass -, como el
+    # asistente), para que no se vea con ps
+    salida="$(CI_PROVISION_SSH_PASS=Prueba123 ejecutar_script --limpiar --imagen debian12 --no-root --no-virt-viewer --ssh-pass - pruebas1 2>&1)"; rc=$?
     echo "$salida" >> "$LOG"
     [[ $rc == 0 ]] && ok "termina con código 0" || ko "código $rc"
     comprueba "sin consola gráfica (--no-virt-viewer)" bash -c "! virsh dumpxml ${USUARIO}-pruebas1 | grep -q \"graphics type='spice'\""
@@ -434,7 +436,7 @@ fase_b() {
         info "máquinas de prueba eliminadas (CONSERVAR=1 para mantenerlas)"
     else
         echo
-        info "Queda ${USUARIO}-pruebas1 tal como la dejó B3 (Debian, --ssh-pass Prueba123, --no-root, --no-virt-viewer). A mano:"
+        info "Queda ${USUARIO}-pruebas1 tal como la dejó B3 (Debian, contraseña Prueba123, --no-root, --no-virt-viewer). A mano:"
         info "  ssh -o PubkeyAuthentication=no administrador@${IP_B3:-IP}   debe pedir la contraseña Prueba123 y entrar"
         info "  virsh console ${USUARIO}-pruebas1                          root NO debe poder entrar (--no-root)"
         info "  root / s1st3mas por consola: créala sin --no-root, p. ej. $SCRIPT --limpiar pruebas1"

@@ -580,11 +580,17 @@ OPCIONES_DE_DISCO = re.compile(
 # Lo que ssoo-us añade al aviso de la marcha atrás (DESARROLLO.md)
 ESPERA_A_QUE_TERMINE = " (espera a que termine):"
 
+# El aviso de --ssh-pass CONTRASEÑA (DESARROLLO.md)
+AVISO_CONTRASENA = ("Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
+                    "mientras se crea la máquina, y queda en tu historial. Para que no se vea, usa\n"
+                    "'--ssh-pass -': te la pide por teclado.\n")
+
 
 def sin_lo_propio(b, ea, eb):
     """(b, eb) de ssoo-us sin lo que añade a propósito."""
     b = (b[0], OPCIONES_DE_DISCO.sub(r"\1", LINEAS_DE_LA_FICHA.sub("", b[1])),
-         OPCIONES_DE_DISCO.sub(r"\1", b[2]).replace(ESPERA_A_QUE_TERMINE, ":"))
+         OPCIONES_DE_DISCO.sub(r"\1", b[2]).replace(ESPERA_A_QUE_TERMINE, ":")
+         .replace(AVISO_CONTRASENA, "", 1))
     eb = {k: OPCIONES_DE_DISCO.sub(r"\1", v) for k, v in eb.items()
           if not (k.endswith("-ficha.txt") and v.startswith("0o600 Ficha de"))}
     if REGISTRO in ea and REGISTRO in eb and \
