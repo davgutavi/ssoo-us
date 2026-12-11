@@ -780,9 +780,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`; los de `diagnosis`, los de `ci-diagnosis` (0, 1 y 2). `ssoo-us`
+  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`; los de `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
+  más el 130 con Ctrl+C. `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2. `diagnosis` y `acceso` se
   lanzan desde `revisar()` (`main.py`), que convierte Ctrl+C en «Interrumpido.» y
-  130, y cualquier otra excepción (de libvirt, de programación) en un mensaje con
-  su tipo y su texto, sin traza, y el 2; SIGHUP y SIGTERM salen con
-  `SystemExit(128 + señal)` (`terminar_con_las_senales`).
+  130, una salida cortada (`| head`) en 141 sin mensaje, y cualquier otra
+  excepción (de libvirt, de programación) en un mensaje con su tipo y su texto,
+  sin traza, y el 2; SIGHUP y SIGTERM salen con `SystemExit(128 + señal)`
+  (`terminar_con_las_senales`). Al recorrer las máquinas del servidor, solo se
+  salta la que da «la máquina no existe» (`_ya_no_existe`, código 42 de libvirt):
+  cualquier otro error llega a `revisar()`.

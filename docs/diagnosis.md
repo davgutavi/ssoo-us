@@ -122,5 +122,9 @@ profesor tal cual.
 |------------------|-------------|
 | **0** | Ningún ERROR |
 | **1** | Algún ERROR |
-| **2** | No se ha podido hacer la revisión: la orden está mal escrita, no hay conexión con libvirt o ha fallado la herramienta (el mensaje lo dice; en este último caso, avisa al profesor con ese mensaje) |
+| **2** | No se ha podido hacer la revisión (el mensaje dice por qué) |
 | **130** | La has interrumpido con `Ctrl+C` |
+
+El 2 sale si la orden está mal escrita, si no hay conexión con libvirt o si ha
+fallado la propia herramienta. En este último caso, avisa al profesor con el
+mensaje y la orden que usaste. Los mismos códigos valen para `ssoo-us acceso`.

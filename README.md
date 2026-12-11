@@ -311,7 +311,8 @@ la sección del manual) y
 **solo lee**: no cambia nada en la máquina ni en tu cuenta. Para ver la clave
 sin apagarla usa el agente QEMU de la máquina, que tienen las creadas con
 `ssoo-us provision` y con `ci-provision.sh`; si no lo tiene, te dice cómo
-revisarla con `ssoo-us diagnosis`.
+revisarla con `ssoo-us diagnosis`. Sus códigos de salida son los de
+[`diagnosis`](docs/diagnosis.md#resultado).
 
 ---
 
