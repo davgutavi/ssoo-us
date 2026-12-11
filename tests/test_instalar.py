@@ -16,20 +16,25 @@ class TestInstalar(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
+        # Con addCleanup: se borra después de devolver los permisos (copia())
+        self.addCleanup(self.tmp.cleanup)
         self.destino = self.tmp.name
         for d in ("bin", "sbin"):
             os.mkdir(os.path.join(self.destino, d))
+        self.marcas = os.path.join(self.tmp.name, "marcas")
+        os.mkdir(self.marcas)
 
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def instalar(self, *argumentos, ssoo_us=None, cwd=None):
-        entorno = dict(os.environ, DESTINO=self.destino)
+    def instalar(self, *argumentos, ssoo_us=None, cwd=None, instalador=INSTALAR, **entorno):
+        """Lanza el instalador (sin sudo). ENTORNO, variables de más."""
+        entorno = dict(os.environ, DESTINO=self.destino, **entorno)
         if ssoo_us:
             entorno["SSOO_US"] = ssoo_us
-        p = subprocess.run(["bash", INSTALAR] + list(argumentos), stdin=subprocess.DEVNULL,
+        p = subprocess.run(["bash", instalador] + list(argumentos), stdin=subprocess.DEVNULL,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=entorno, cwd=cwd)
         return p.returncode, p.stdout.decode("utf-8"), p.stderr.decode("utf-8")
+
+    def no_instalado(self):
+        self.assertEqual(os.listdir(os.path.join(self.destino, "bin")), [])
 
     def otro_ssoo_us(self, version):
         """Una copia de ssoo-us con otra línea y, si se da, otra versión."""
@@ -87,37 +92,51 @@ class TestInstalar(unittest.TestCase):
         self.assertEqual(codigo, 1)
         self.assertIn("lánzalo con sudo", errores)
 
-    def trampa(self, carpeta, modulo):
-        """Un MODULO.py en CARPETA que, si alguien lo importa, deja una marca."""
-        with open(os.path.join(carpeta, modulo + ".py"), "w") as f:
-            f.write("open(%r, 'w').close()\n" % os.path.join(self.marcas, modulo))
+    def trampa(self, carpeta, modulo, donde):
+        """Un MODULO.py en CARPETA que, si alguien lo importa, deja la marca
+        MODULO-DONDE."""
+        with open(os.path.join(carpeta, modulo + ".py"), "w", encoding="utf-8") as f:
+            f.write("open(%r, 'w').close()\n" % os.path.join(self.marcas, modulo + "-" + donde))
 
-    def preparar_trampas(self):
-        self.marcas = os.path.join(self.tmp.name, "marcas")
-        os.mkdir(self.marcas)
+    def copia(self, carpeta, modo_carpeta=0o700, modo_fichero=0o755, instalador=False):
+        """Copia ssoo-us (y, si se pide, tools/instalar.sh) en CARPETA, con esos
+        permisos. Devuelve la ruta de ssoo-us."""
+        os.mkdir(carpeta)
+        ssoo_us = os.path.join(carpeta, "ssoo-us")
+        with open(SCRIPT, "rb") as f, open(ssoo_us, "wb") as g:
+            g.write(f.read())
+        os.chmod(ssoo_us, modo_fichero)
+        if instalador:
+            os.mkdir(os.path.join(carpeta, "tools"))
+            with open(INSTALAR, "rb") as f, open(self.instalador_de(carpeta), "wb") as g:
+                g.write(f.read())
+            os.chmod(self.instalador_de(carpeta), 0o755)
+            os.chmod(os.path.join(carpeta, "tools"), 0o755)
+        os.chmod(carpeta, modo_carpeta)
+        self.addCleanup(os.chmod, carpeta, 0o700)
+        return ssoo_us
+
+    @staticmethod
+    def instalador_de(carpeta):
+        return os.path.join(carpeta, "tools", "instalar.sh")
 
     def test_no_carga_modulos_del_directorio_actual(self):
-        self.preparar_trampas()
         actual = os.path.join(self.tmp.name, "actual")
         os.mkdir(actual)
         for modulo in ("yaml", "libvirt", "prompt_toolkit", "json"):
-            self.trampa(actual, modulo)
+            self.trampa(actual, modulo, "actual")
         codigo, _, errores = self.instalar(cwd=actual)
         self.assertEqual(codigo, 0, errores)
         self.assertEqual(os.listdir(self.marcas), [])
 
     def test_no_carga_modulos_de_la_carpeta_de_la_copia(self):
-        self.preparar_trampas()
         copia = os.path.join(self.tmp.name, "copia")
-        os.mkdir(copia, 0o700)
-        ssoo_us = os.path.join(copia, "ssoo-us")
-        with open(SCRIPT, "rb") as f, open(ssoo_us, "wb") as g:
-            g.write(f.read())
+        ssoo_us = self.copia(copia)
         for modulo in ("json", "yaml", "libvirt", "prompt_toolkit"):
-            self.trampa(copia, modulo)
+            self.trampa(copia, modulo, "copia")
         # Lo ya instalado también se ejecuta (para ver su versión)
         for modulo in ("json", "yaml"):
-            self.trampa(os.path.join(self.destino, "bin"), modulo)
+            self.trampa(os.path.join(self.destino, "bin"), modulo, "instalado")
         with open(os.path.join(self.destino, "bin", "ssoo-us"), "wb") as g, \
                 open(self.otro_ssoo_us("0.0.1"), "rb") as f:
             g.write(f.read())
@@ -126,54 +145,88 @@ class TestInstalar(unittest.TestCase):
         self.assertIn("ssoo-us: ssoo-us 0.0.1 → ssoo-us ", salida)
         self.assertEqual(os.listdir(self.marcas), [])
 
-    def copia_abierta(self, modo_carpeta, modo_fichero):
-        copia = os.path.join(self.tmp.name, "copia")
-        os.mkdir(copia)
-        ssoo_us = os.path.join(copia, "ssoo-us")
-        with open(SCRIPT, "rb") as f, open(ssoo_us, "wb") as g:
-            g.write(f.read())
-        os.chmod(ssoo_us, modo_fichero)
-        os.chmod(copia, modo_carpeta)
-        return copia, ssoo_us
-
     def test_no_instala_una_copia_que_otros_pueden_cambiar(self):
-        for modo_carpeta, modo_fichero, culpable in (
+        for n, (modo_carpeta, modo_fichero, culpable) in enumerate((
                 (0o777, 0o644, "carpeta"), (0o1777, 0o644, "carpeta"),
                 (0o775, 0o644, "carpeta"), (0o757, 0o644, "carpeta"),
                 (0o755, 0o666, "fichero"), (0o755, 0o664, "fichero"),
-                (0o755, 0o646, "fichero")):
+                (0o755, 0o646, "fichero"))):
             with self.subTest(carpeta=oct(modo_carpeta), fichero=oct(modo_fichero)):
-                copia, ssoo_us = self.copia_abierta(modo_carpeta, modo_fichero)
-                try:
-                    codigo, salida, errores = self.instalar(ssoo_us=ssoo_us)
-                finally:
-                    os.chmod(copia, 0o700)
-                    os.remove(ssoo_us)
-                    os.rmdir(copia)
+                copia = os.path.join(self.tmp.name, "copia%d" % n)
+                ssoo_us = self.copia(copia, modo_carpeta, modo_fichero)
+                codigo, salida, errores = self.instalar(ssoo_us=ssoo_us)
                 self.assertEqual(codigo, 1, salida)
                 ruta = copia if culpable == "carpeta" else ssoo_us
                 self.assertIn("Otros usuarios pueden modificar %s: no lo instalo." % ruta, errores)
                 self.assertIn("mktemp -d" if culpable == "carpeta" else "chmod go-w %s" % ruta,
                               errores)
-                self.assertEqual(os.listdir(os.path.join(self.destino, "bin")), [])
+                self.no_instalado()
+
+    def test_no_ejecuta_un_instalador_que_otros_pueden_cambiar(self):
+        # sudo ejecuta tools/instalar.sh como root: tampoco puede estar abierto
+        for n, culpable in enumerate(("tools", "instalar.sh")):
+            with self.subTest(culpable=culpable):
+                copia = os.path.join(self.tmp.name, "copia%d" % n)
+                ssoo_us = self.copia(copia, 0o755, 0o755, instalador=True)
+                instalador = self.instalador_de(copia)
+                ruta = os.path.dirname(instalador) if culpable == "tools" else instalador
+                os.chmod(ruta, 0o775)
+                codigo, _, errores = self.instalar(ssoo_us=ssoo_us, instalador=instalador)
+                self.assertEqual(codigo, 1)
+                self.assertIn("Otros usuarios pueden modificar %s: no lo instalo." % ruta, errores)
+                self.no_instalado()
 
     def test_una_copia_cerrada_se_instala(self):
-        copia, ssoo_us = self.copia_abierta(0o755, 0o644)
-        codigo, _, errores = self.instalar(ssoo_us=ssoo_us)
+        # Como la deja instalar-en-servidores.sh: mktemp -d, tools con 700 y
+        # los ficheros con 755
+        copia = os.path.join(self.tmp.name, "copia")
+        ssoo_us = self.copia(copia, 0o700, 0o755, instalador=True)
+        os.chmod(os.path.join(copia, "tools"), 0o700)
+        codigo, _, errores = self.instalar(ssoo_us=ssoo_us, instalador=self.instalador_de(copia))
         self.assertEqual(codigo, 0, errores)
 
+    def test_una_ruta_relativa_que_empieza_por_guion(self):
+        self.copia(os.path.join(self.tmp.name, "-copia"))
+        codigo, _, errores = self.instalar(ssoo_us="-copia/ssoo-us", cwd=self.tmp.name)
+        self.assertEqual(codigo, 0, errores)
+
+    def test_no_instala_enlaces_simbolicos(self):
+        copia = os.path.join(self.tmp.name, "copia")
+        ssoo_us = self.copia(copia)
+        enlaces = os.path.join(self.tmp.name, "enlaces")
+        os.mkdir(enlaces, 0o700)
+        al_fichero = os.path.join(enlaces, "ssoo-us")
+        os.symlink(ssoo_us, al_fichero)
+        a_la_carpeta = os.path.join(self.tmp.name, "carpeta-enlace")
+        os.symlink(copia, a_la_carpeta)
+        for ruta, enlace in ((al_fichero, al_fichero),
+                             (os.path.join(a_la_carpeta, "ssoo-us"), a_la_carpeta)):
+            with self.subTest(enlace=enlace):
+                codigo, _, errores = self.instalar(ssoo_us=ruta)
+                self.assertEqual(codigo, 1)
+                self.assertIn("%s es un enlace simbólico: no lo instalo." % enlace, errores)
+                self.no_instalado()
+
     def test_no_instala_una_copia_de_otro_usuario(self):
-        # Sin ser root no se puede cambiar el dueño: se hace pasar por otro
-        # usuario quien lanza sudo
-        entorno_uid = str(os.getuid() + 1)
-        entorno = dict(os.environ, DESTINO=self.destino, SUDO_UID=entorno_uid)
-        p = subprocess.run(["bash", INSTALAR], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=entorno)
         if os.getuid() == 0:
             self.skipTest("como root, el dueño (root) siempre vale")
-        self.assertEqual(p.returncode, 1)
-        self.assertIn("no es tuyo ni de root", p.stderr.decode("utf-8"))
-        self.assertEqual(os.listdir(os.path.join(self.destino, "bin")), [])
+        # Sin ser root no se puede cambiar el dueño: se hace pasar por otro
+        # usuario a quien lanza sudo
+        codigo, _, errores = self.instalar(SUDO_UID=str(os.getuid() + 1))
+        self.assertEqual(codigo, 1)
+        self.assertIn("no es de root ni de quien lanza el instalador: no lo instalo.", errores)
+        self.no_instalado()
+
+    def test_si_no_se_puede_comprobar_no_se_instala(self):
+        falso = os.path.join(self.tmp.name, "falso")
+        os.mkdir(falso)
+        with open(os.path.join(falso, "find"), "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(os.path.join(falso, "find"), 0o755)
+        codigo, _, errores = self.instalar(PATH=falso + os.pathsep + os.environ["PATH"])
+        self.assertEqual(codigo, 1)
+        self.assertIn("No se pueden comprobar los permisos de", errores)
+        self.no_instalado()
 
     def test_argumento_desconocido(self):
         self.assertEqual(self.instalar("--nada")[0], 2)

@@ -17,15 +17,17 @@
 # instala otro ssoo-us (los dos, para los tests).
 #
 # Se ejecuta como root: Python va siempre con -I, que no carga módulos del
-# directorio actual ni de la carpeta del programa, y la copia que se instala
-# (ssoo-us y su carpeta) tiene que ser de quien instala o de root y no admitir
-# escritura de nadie más (si no, otro usuario podría cambiarla antes de que
-# quede en /usr/local/bin para todos).
+# directorio actual ni de la carpeta del programa. ssoo-us, este script y sus
+# carpetas tienen que ser de quien lanza sudo o de root, no ser enlaces
+# simbólicos y no admitir escritura de nadie más: si no, otro usuario podría
+# cambiar lo que se ejecuta como root o lo que queda en /usr/local/bin para
+# todos.
 
 set -euo pipefail
 export LC_ALL=C
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SSOO_US="${SSOO_US:-$AQUI/../ssoo-us}"
+[[ "$SSOO_US" == /* ]] || SSOO_US="./$SSOO_US"   # que ninguna orden la tome por una opción
 DESTINO="${DESTINO:-/usr/local}"
 PY=/usr/bin/python3
 
@@ -60,24 +62,38 @@ fi
 
 # Quien instala: con sudo, el que lo lanza (SUDO_UID); sin él, el actual
 uid="${SUDO_UID:-$(id -u)}"
-carpeta="$(dirname "$SSOO_US")"
-for r in "$SSOO_US" "$carpeta"; do
-    if [[ -z "$(find "$r" -maxdepth 0 \( -user 0 -o -user "$uid" \) -print)" ]]; then
-        echo "$r no es tuyo ni de root: no lo instalo." >&2
-        echo "Copia ssoo-us y tools/ a una carpeta tuya (por ejemplo, la de mktemp -d)." >&2
+CARPETA_SEGURA="Copia ssoo-us y tools/instalar.sh a una carpeta solo tuya (por ejemplo, la de mktemp -d)."
+
+cumple() {   # RUTA EXPRESIÓN...: si RUTA cumple esa expresión de find
+    local ruta=$1 salida
+    shift
+    if ! salida="$(find "$ruta" -maxdepth 0 \( "$@" \) -print)"; then
+        echo "No se pueden comprobar los permisos de $1: no lo instalo." >&2
+        exit 1
+    fi
+    [[ -n "$salida" ]]
+}
+
+# Lo que se instala (ssoo-us) y lo que sudo ejecuta como root (este script),
+# con sus carpetas
+for r in "$SSOO_US" "$(dirname "$SSOO_US")" "${BASH_SOURCE[0]}" "$(dirname "${BASH_SOURCE[0]}")"; do
+    if [[ -L "$r" ]]; then
+        echo "$r es un enlace simbólico: no lo instalo." >&2
+        echo "$CARPETA_SEGURA" >&2
+        exit 1
+    fi
+    if ! cumple "$r" -user 0 -o -user "$uid"; then
+        echo "$r no es de root ni de quien lanza el instalador: no lo instalo." >&2
+        echo "$CARPETA_SEGURA" >&2
+        exit 1
+    fi
+    if cumple "$r" -perm -020 -o -perm -002; then
+        echo "Otros usuarios pueden modificar $r: no lo instalo." >&2
+        if [[ -d "$r" ]]; then echo "$CARPETA_SEGURA" >&2
+        else echo "Quítales el permiso con: chmod go-w $r" >&2; fi
         exit 1
     fi
 done
-if [[ -n "$(find "$SSOO_US" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ]]; then
-    echo "Otros usuarios pueden modificar $SSOO_US: no lo instalo." >&2
-    echo "Quítales el permiso con: chmod go-w $SSOO_US" >&2
-    exit 1
-fi
-if [[ -n "$(find "$carpeta" -maxdepth 0 \( -perm -020 -o -perm -002 \) -print)" ]]; then
-    echo "Otros usuarios pueden modificar $carpeta: no lo instalo." >&2
-    echo "Copia ssoo-us y tools/ a una carpeta solo tuya (por ejemplo, la de mktemp -d)." >&2
-    exit 1
-fi
 
 # Lo que necesita, en el python3 del sistema (el del #!)
 "$PY" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' \
