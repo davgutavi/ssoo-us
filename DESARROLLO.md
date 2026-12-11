@@ -709,9 +709,19 @@ silo (`pruebas-servidor-FECHA.log`).
 grupos de un alumno: `kvm`, `libvirt`), desde la de un profesor:
 
 ```bash
-sudo -iu CUENTA bash DIR/tools/preparar-cuenta-prueba.sh     # una vez: silo, red e imagen
+sudo -iu CUENTA bash DIR/tools/preparar-cuenta-prueba.sh     # una vez: silo, red, imagen y marca
 sudo -iu CUENTA bash DIR/tools/pruebas-servidor-diagnosis.sh a
 ```
+
+`preparar-cuenta-prueba.sh` deja la marca `~/.ssoo-us-cuenta-de-pruebas`, y la
+batería no hace nada en una cuenta sin ella: así no se puede lanzar por error
+en la de un alumno. Una cuenta preparada antes de la marca tiene que repetir
+`preparar-cuenta-prueba.sh` una vez (no repite lo que ya tiene). Tampoco
+empieza si ya existe alguna de sus máquinas (`CUENTA-server1`, `-server2`,
+`-lab`) o el silo `CUENTA-b9`, de otra ejecución: dice cuál y cómo eliminarla.
+Lo que elimina al terminar, en cualquier fase, es eso mismo, así que solo
+elimina lo que ha creado. Lo comprueba `tests/test_pruebas_servidor.py`, con
+órdenes simuladas.
 
 - **a**: `--antes`, provocando cada fallo en el silo de la cuenta. No crea
   máquinas.
@@ -725,7 +735,7 @@ sudo -iu CUENTA bash DIR/tools/pruebas-servidor-diagnosis.sh a
 Al terminar deja el silo de la cuenta como estaba y elimina sus máquinas. El
 registro queda en `/tmp/pruebas-ssoo-us-diagnosis-CUENTA-FECHA.log`.
 `preparar-cuenta-prueba.sh --quitar` quita el silo y la red de la cuenta (sin
-borrar archivos).
+borrar archivos, tampoco la marca).
 
 ## Instalación en los servidores
 
