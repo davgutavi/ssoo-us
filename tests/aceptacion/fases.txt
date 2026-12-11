@@ -18,6 +18,7 @@
 # Los de marcha-atras.bats (la marcha atrás termina siempre y virsh tiene límite,
 # de la 1.7.2), igual.
 # Los de simultaneas.bats (dos ejecuciones a la vez no se pisan, de la 1.7.2), igual.
+# Los de registro.bats (el registro de provision, de la 1.7.2), igual.
 0	ci-provision.sh está al día respecto a src/ y lib/
 0	auditoría 18: los fuentes funcionan sin generar el script (src/main.sh carga todas las librerías)
 1	muestra la ayuda con -h y con --help
@@ -240,3 +241,8 @@
 3	ssoo-us si el dominio aparece justo antes de crearlo: error 21 y no lo elimina
 3	ssoo-us relanzar con --limpiar durante la espera: la primera deja de ocuparse de la máquina
 4	ssoo-us crea otra máquina mientras los nodos del clúster esperan a configurarse
+3	ssoo-us provision deja en el registro la orden, lo creado y el final
+3	ssoo-us provision si falla a mitad: el registro dice lo creado, lo deshecho y el código
+5	ssoo-us --limpiar deja en el registro lo que elimina
+2	ssoo-us el registro no guarda la contraseña de --ssh-pass
+4	ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base

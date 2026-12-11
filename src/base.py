@@ -20,6 +20,7 @@ import json
 import os
 import pwd
 import re
+import shlex
 import shutil
 import signal
 import socket
@@ -31,6 +32,7 @@ import tempfile
 import termios
 import textwrap
 import time
+import traceback
 import unicodedata
 import xml.etree.ElementTree as ET
 

@@ -16,6 +16,7 @@ personal), su silo (~/imagenesMV o el que tenga).
               máquina y su red, su disco, las claves SSH y el acceso, la
               orden de virt-install y los archivos de cloud-init.
   --ip IP     la IP de la máquina, si no es la de su network-config.
+  --depurar   si falla la herramienta, muestra el detalle para el profesor.
   --version   muestra la versión.
   -h          muestra esta ayuda (también --ayuda).
 
@@ -32,7 +33,7 @@ class ErrorDeUso(Exception):
 
 def analizar_argumentos(argv):
     opciones = {"maquina": None, "modo": None, "ip": None,
-                "ayuda": False, "version": False}
+                "ayuda": False, "version": False, "depurar": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -40,6 +41,8 @@ def analizar_argumentos(argv):
             opciones["ayuda"] = True
         elif a == "--version":
             opciones["version"] = True
+        elif a == "--depurar":   # lo usa revisar() (main.py): la traza de un fallo
+            opciones["depurar"] = True
         elif a in ("--antes", "--acceso"):
             if opciones["modo"] and opciones["modo"] != a[2:]:
                 raise ErrorDeUso("--antes y --acceso no pueden ir juntas.")

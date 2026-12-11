@@ -29,6 +29,8 @@ class TestArnes(unittest.TestCase):
                                          leer(os.path.join(ACEPTACION, "marcha-atras.bats")), re.M)
         cls.de_simultaneas = re.findall(r'^@test "(.*)" \{$',
                                         leer(os.path.join(ACEPTACION, "simultaneas.bats")), re.M)
+        cls.del_registro = re.findall(r'^@test "(.*)" \{$',
+                                      leer(os.path.join(ACEPTACION, "registro.bats")), re.M)
 
     def test_156_tests(self):
         self.assertEqual(len(self.nombres), 156)
@@ -58,6 +60,10 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(len(self.de_simultaneas), 6)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_simultaneas))
 
+    def test_los_del_registro(self):
+        self.assertEqual(len(self.del_registro), 5)
+        self.assertTrue(all(n.startswith("ssoo-us ") for n in self.del_registro))
+
     def test_aceptacion_sh_los_lanza_todos(self):
         guion = leer(os.path.join(RAIZ, "tools", "aceptacion.sh"))
         for fichero in sorted(os.listdir(ACEPTACION)):
@@ -76,7 +82,7 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(set(fases), set(self.nombres) | set(self.del_asistente)
                          | set(self.de_silo_red) | set(self.de_espera)
                          | set(self.de_examen) | set(self.de_marcha_atras)
-                         | set(self.de_simultaneas))
+                         | set(self.de_simultaneas) | set(self.del_registro))
 
     def test_envoltorio(self):
         envoltorio = os.path.join(ACEPTACION, "ssoo-us-provision")

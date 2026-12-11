@@ -17,9 +17,13 @@ def virsh(*argumentos):
     limite = (int(os.environ.get("CI_PROVISION_VIRSH_TIMEOUT") or 0)
               or VIRSH_LIMITE_LARGO.get(argumentos[0], VIRSH_LIMITE))
     try:
-        return ejecutar(["virsh"] + list(argumentos), timeout=limite)
+        resultado = ejecutar(["virsh"] + list(argumentos), timeout=limite)
     except TiempoAgotado:
         raise LibvirtNoContesta(argumentos[0], limite)
+    # Toda máquina que se elimina pasa por aquí
+    if argumentos[0] == "undefine" and resultado[0] == 0:
+        registrar("eliminada la máquina %s" % argumentos[1])
+    return resultado
 
 
 def virsh_ok(*argumentos):

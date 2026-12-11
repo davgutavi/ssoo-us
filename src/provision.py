@@ -1085,7 +1085,12 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False):
     elif inesperado:
         avisar()
         avisar("ERROR: el script ha terminado de forma inesperada (código %d)." % codigo)
-        avisar("       Si el problema persiste, avisa a tu profesor indicando el comando usado.")
+        if ruta_del_registro():
+            avisar("       Avisa a tu profesor con la orden que has usado y el fichero %s"
+                   % ruta_del_registro())
+        else:
+            avisar("       Si el problema persiste, avisa a tu profesor indicando el comando "
+                   "usado.")
     if o.creacion_completa:
         avisar("Lo creado se conserva: no se deshace nada. Comprueba su estado con:")
         avisar("  virsh list --all")
@@ -1112,6 +1117,14 @@ def provision(argv):
     # Como «trap 'INTERRUMPIDO=true; exit 130' INT TERM HUP»
     for senal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(senal, senal_recibida)
+    codigo = provision_con_registro(o, argv)
+    cerrar_registro(codigo)
+    return codigo
+
+
+def provision_con_registro(o, argv):
+    """provision(), salvo cerrar el registro, que lo abre ejecutar_provision.
+    Devuelve el código de salida."""
     try:
         codigo = ejecutar_provision(o, argv)
     except FinProvision as e:
@@ -1129,6 +1142,7 @@ def provision(argv):
         return 130
     except Exception as e:   # un error de programación: se deshace igual
         ignorar_senales()
+        registrar("fallo inesperado:\n" + traceback.format_exc())
         avisar("(%s: %s)" % (type(e).__name__, e))
         al_salir(o, 1, inesperado=True)
         return 1
@@ -1142,6 +1156,9 @@ def ejecutar_provision(o, argv):
         argv = ["--menu"]
     o.argv = list(argv)
     analizar_opciones(o, argv)
+    # El asistente no deja registro: cada orden que lanza deja el suyo
+    if not o.menu:
+        abrir_registro(o.home, o.argv)
     validar_opciones(o)
     calcular_derivados(o)
     validar_entorno(o)

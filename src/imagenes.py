@@ -413,6 +413,7 @@ def descargar_imagen_base(o):
     os.chmod(tmp, 0o644)
     os.replace(tmp, o.base_img)
     quitar_disco_creado(o, tmp)
+    registrar("creada la imagen %s" % o.base_img)
     print("✔ Imagen base lista: %s" % o.base_img)
 
 
@@ -426,7 +427,8 @@ def borrar_si_existe(ruta):
     try:
         os.remove(ruta)
     except FileNotFoundError:
-        pass
+        return
+    registrar("eliminado %s" % ruta)
 
 
 def quitar_disco_creado(o, ruta):
@@ -459,6 +461,7 @@ def crear_disco_cow(o, ruta, base, tam):
     anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", "-b", os.path.basename(base), "-F", "qcow2",
                     os.path.basename(ruta), tam], cwd=os.path.dirname(ruta))
+    registrar("creado el disco %s" % ruta)
 
 
 def crear_disco_copia(o, ruta, origen, tam):
@@ -476,6 +479,7 @@ def crear_disco_copia(o, ruta, origen, tam):
     vs = tam_virtual(ruta)
     if re.fullmatch(r"[0-9]+", vs) and tam_a_bytes(tam) > int(vs):
         qemu_img_crear(["resize", "-q", ruta, tam])
+    registrar("creado el disco %s" % ruta)
 
 
 def crear_disco_principal(o, ruta, imagen, tam):
@@ -490,3 +494,4 @@ def crear_disco_principal(o, ruta, imagen, tam):
 def crear_disco_vacio(o, ruta, tam):
     anotar_disco_nuevo(o, ruta)
     qemu_img_crear(["create", "-f", "qcow2", ruta, tam])
+    registrar("creado el disco %s" % ruta)

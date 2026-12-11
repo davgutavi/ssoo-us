@@ -16,6 +16,7 @@ tiene su usuario administrador.
 
   MAQUINA     la máquina: control2, server1, 1 o <uvus>-server1.
   --ip IP     la IP de la máquina, si no la encuentra sola.
+  --depurar   si falla la herramienta, muestra el detalle para el profesor.
   -h          muestra esta ayuda.
   --version   muestra la versión.
 
@@ -34,7 +35,8 @@ SIN_AGENTE = ("not responding", "not connected", "not configured", "agent is not
 
 
 def analizar_argumentos_acceso(argv):
-    opciones = {"maquina": None, "ip": None, "ayuda": False, "version": False}
+    opciones = {"maquina": None, "ip": None, "ayuda": False, "version": False,
+                "depurar": False}
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -42,6 +44,8 @@ def analizar_argumentos_acceso(argv):
             opciones["ayuda"] = True
         elif a == "--version":
             opciones["version"] = True
+        elif a == "--depurar":   # lo usa revisar() (main.py): la traza de un fallo
+            opciones["depurar"] = True
         elif a == "--ip" or a.startswith("--ip="):
             if a == "--ip":
                 i += 1

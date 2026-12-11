@@ -69,6 +69,11 @@ def revisar(subcomando, argv):
         print("%s %s: la revisión no ha podido terminar por un fallo de la herramienta "
               "(%s).\nAvise al profesor con este mensaje y la orden que ha usado."
               % (PROGRAMA, subcomando, causa), file=sys.stderr)
+        # Estas órdenes solo leen: no dejan registro, y repetirlas no cuesta nada
+        if "--depurar" in argv:
+            print(traceback.format_exc(), end="", file=sys.stderr)
+        else:
+            print("Para ver el detalle, repítala con --depurar.", file=sys.stderr)
         return 2
 
 

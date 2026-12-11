@@ -1,7 +1,8 @@
 #!/bin/bash
 # Tests de aceptación de «ssoo-us provision»: los de bats de ci-provision,
 # importados en tests/aceptacion/, y los propios de ssoo-us (asistente.bats,
-# silo-red.bats, espera.bats, examen.bats, marcha-atras.bats y simultaneas.bats). Ver DESARROLLO.md.
+# silo-red.bats, espera.bats, examen.bats, marcha-atras.bats, simultaneas.bats y
+# registro.bats). Ver DESARROLLO.md.
 #
 #   bash tools/aceptacion.sh                    todos
 #   bash tools/aceptacion.sh --fase 2           los de las fases 0, 1 y 2 del port
@@ -42,4 +43,4 @@ fi
 exec "$BATS" "$@" "$RAIZ/tests/aceptacion/ci-provision.bats" "$RAIZ/tests/aceptacion/asistente.bats" \
     "$RAIZ/tests/aceptacion/silo-red.bats" "$RAIZ/tests/aceptacion/espera.bats" \
     "$RAIZ/tests/aceptacion/examen.bats" "$RAIZ/tests/aceptacion/marcha-atras.bats" \
-    "$RAIZ/tests/aceptacion/simultaneas.bats"
+    "$RAIZ/tests/aceptacion/simultaneas.bats" "$RAIZ/tests/aceptacion/registro.bats"

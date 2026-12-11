@@ -41,6 +41,9 @@ def borrar_ruta(ruta):
         os.remove(ruta)
     elif os.path.isdir(ruta):
         shutil.rmtree(ruta)
+    else:
+        return
+    registrar("eliminado %s" % ruta)
 
 
 def preparar_workdir(o, dominio):
@@ -61,6 +64,8 @@ def preparar_workdir(o, dominio):
     finally:
         os.umask(antes)
     os.chmod(o.workdir, 0o700)
+    if not o.dry_run:
+        registrar("creada la carpeta %s" % o.workdir)
     o.user_data = o.workdir + "/cip-user.yaml"
     o.meta_data = o.workdir + "/cip-meta.yaml"
     o.network_data = ""

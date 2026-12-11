@@ -126,6 +126,7 @@ def crear_dominio(o, nombre):
     codigo = ejecutar_visible(o.virt_install_cmd)
     if codigo != 0:
         raise FalloInesperado(codigo)
+    registrar("creada la máquina %s" % nombre)
     # Para reconocerlo después: otra orden con --limpiar puede eliminarlo y
     # crear otro con el mismo nombre mientras esta espera (ver sustituida)
     o.uuids[nombre] = virsh_salida("domuuid", nombre).strip()

@@ -47,15 +47,18 @@ _SIN_LIBVIRT = tempfile.TemporaryDirectory()
 def entorno_sin_libvirt():
     """Un entorno con qemu-img, virsh y virt-install de mentira, y un virsh que
     no puede conectar con libvirt: provision se detiene con el error 38, aquí
-    y en un servidor con libvirt de verdad."""
+    y en un servidor con libvirt de verdad. Con un HOME propio: provision deja
+    su registro en ~/.cache, y no debe ir al de quien lanza los tests."""
     directorio = _SIN_LIBVIRT.name
+    home = os.path.join(directorio, "home")
+    os.makedirs(home, exist_ok=True)
     for orden, codigo in (("qemu-img", 0), ("virt-install", 0), ("virsh", 1)):
         ruta = os.path.join(directorio, orden)
         if not os.path.exists(ruta):
             with open(ruta, "w") as f:
                 f.write("#!/bin/sh\nexit %d\n" % codigo)
             os.chmod(ruta, 0o755)
-    return dict(os.environ, PATH=directorio + os.pathsep + "/usr/bin:/bin")
+    return dict(os.environ, PATH=directorio + os.pathsep + "/usr/bin:/bin", HOME=home)
 
 
 def leer(ruta):
