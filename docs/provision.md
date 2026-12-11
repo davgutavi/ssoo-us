@@ -193,10 +193,15 @@ IP.
 > mientras se deshace lo creado, borra los discos y te da las órdenes
 > (`virsh destroy` y `virsh undefine`) para eliminar tú la máquina cuando vuelva.
 
-> ⚠️ Mientras se crean o se eliminan máquinas, **no lances otra orden sobre tu
-> silo desde otra terminal** (tampoco la misma, creyendo que se ha colgado): la
-> segunda no hace nada y termina con el error 24. Cuando la máquina ya está
-> creada y solo falta que se configure, sí puedes crear otra.
+> ⚠️ Mientras se crean o se eliminan máquinas, **no lances otra orden que cree
+> o elimine máquinas en tu silo desde otra terminal** (tampoco la misma,
+> creyendo que se ha colgado). La segunda no toca nada y termina con el error 24
+> o, si choca con lo que la primera ya ha creado, con el 21. `--listar` y
+> `--dry-run` sí se pueden usar. Cuando la máquina ya está creada y solo falta
+> que se configure (el contador), puedes crear otra, salvo mientras se configura
+> la imagen base de GlusterFS. Pero si en ese momento repites la orden con
+> `--limpiar`, eliminas la máquina que se estaba configurando y se crea de
+> nuevo: la primera orden te avisa y deja de ocuparse de ella.
 
 > ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la has
 > apagado o reiniciado tú), `ssoo-us provision` deja de esperarla, te avisa y lo
@@ -595,6 +600,11 @@ cloudinit-usuario-server1/
  └── cip-net.yaml                 solo si hay IP estática
 ```
 
+Además, `ssoo-us provision` deja en el silo un fichero oculto, `.ssoo-us.lock`,
+con el que una orden que crea o elimina máquinas sabe si hay otra en marcha
+(error 24). No lo borres: si lo borras con una orden en marcha, la siguiente no
+la vería.
+
 Los discos extra se llaman siempre `MAQUINA-vdX.qcow2`, que es el nombre que
 usan los ejercicios del boletín (por ejemplo, `virsh detach-disk usuario-server1
 $PWD/server1-vdb.qcow2`).
@@ -630,7 +640,7 @@ esos directorios los puedes borrar cuando quieras.
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar` |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútalo desde una terminal, o añade `--si` si de verdad quieres hacerlo sin preguntas |
 | **24** | Hay otra ejecución tuya de `ssoo-us provision` creando o eliminando máquinas en tu silo | Espera a que termine y vuelve a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
-| **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte) | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
+| **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte), o no se puede escribir en él | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
 | **31** | No existe la clave pública (y no has querido que la cree, o no hay terminal para preguntarte), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
 | **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta a tiempo | Si libvirt no contesta, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
