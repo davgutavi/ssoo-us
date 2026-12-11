@@ -40,18 +40,24 @@ quien la lanza. Necesita:
 | `libvirt` de Python | `python3-libvirt` | `diagnosis` |
 | `prompt_toolkit` | `python3-prompt-toolkit` | el asistente (`ssoo-us provision --menu`) |
 
-Se copian `ssoo-us` y `tools/instalar.sh` al servidor (en `DIR/` y
-`DIR/tools/`) y, con la cuenta de un profesor:
+Con la cuenta de un profesor, en el servidor, se crea una carpeta solo suya
+(`DIR`, la ruta que imprime la orden):
 
-- `DIR` tiene que ser una carpeta solo tuya, por ejemplo la que crea
-  `mktemp -d`. El instalador no instala un `ssoo-us` que otros usuarios puedan
-  modificar (él o su carpeta) ni uno que no sea tuyo o de root.
-- Ejecuta las órdenes de abajo:
+```bash
+DIR=$(mktemp -d) && mkdir -m 700 "$DIR/tools" && echo "$DIR"
+```
+
+Se copian a ella `ssoo-us` (en `DIR/`) y `tools/instalar.sh` (en `DIR/tools/`) y
+se ejecuta:
 
 ```bash
 sudo bash DIR/tools/instalar.sh            # instala o actualiza
 sudo bash DIR/tools/instalar.sh --quitar   # lo quita
 ```
+
+El instalador no instala nada si `ssoo-us`, `instalar.sh` o sus carpetas no son
+de quien lanza `sudo` o de root, si otros usuarios pueden modificarlos o si son
+enlaces simbólicos: dice cuál y cómo arreglarlo.
 
 Instala `/usr/local/bin/ssoo-us`:
 

@@ -739,14 +739,22 @@ Para el desarrollo:
   «(Versión en desarrollo.)». El instalador no instala un `ssoo-us` distinto
   con la misma versión que el que ya está.
 - El instalador se ejecuta como root. Todas sus llamadas a Python llevan `-I`,
-  que no carga módulos del directorio actual ni de la carpeta del programa. La
-  copia que instala tiene que ser de quien lanza `sudo` (`SUDO_UID`) o de root,
-  y ni ella ni su carpeta pueden admitir escritura de grupo ni de otros: si no,
-  otro usuario podría cambiarla antes de que quede instalada para todos.
+  que no carga módulos del directorio actual ni de la carpeta del programa, ni
+  lee las variables `PYTHON*` ni la carpeta de módulos del usuario. Antes de
+  ejecutar nada comprueba `ssoo-us`, el propio `instalar.sh` y sus dos
+  carpetas: tienen que ser de quien lanza `sudo` (`SUDO_UID`; sin `sudo`, el
+  usuario actual) o de root, no pueden ser enlaces simbólicos ni admitir
+  escritura de grupo ni de otros. Si no, otro usuario podría cambiar lo que se
+  ejecuta como root o lo que queda instalado para todos. Si no puede hacer la
+  comprobación (falla `find`), no instala. `--quitar` no ejecuta Python ni hace
+  la comprobación.
 - Los tests del instalador (`tests/test_instalar.py`) instalan en un directorio
   temporal (`DESTINO=RUTA`; `SSOO_US=RUTA` instala otro `ssoo-us`). Prueban
   también los módulos con trampa en el directorio actual, junto a la copia y
-  junto a lo ya instalado, y las copias que otros pueden modificar.
+  junto a lo ya instalado, y las copias (y el instalador) que otros pueden
+  modificar, de otro usuario o enlazadas. Sin ser root no se puede crear una
+  carpeta de otro usuario ni una copia de root: eso lo prueba el instalador
+  con `sudo` en una máquina virtual.
 - `ssoo-us-admin` (la revisión de la cuenta de un alumno por un profesor) no
   está en este repositorio: lo instala la herramienta de los servidores en
   `/usr/local/sbin`, y `tools/instalar.sh --quitar` no lo toca.
