@@ -126,6 +126,9 @@ def crear_dominio(o, nombre):
     codigo = ejecutar_visible(o.virt_install_cmd)
     if codigo != 0:
         raise FalloInesperado(codigo)
+    # Para reconocerlo después: otra orden con --limpiar puede eliminarlo y
+    # crear otro con el mismo nombre mientras esta espera (ver sustituida)
+    o.uuids[nombre] = virsh_salida("domuuid", nombre).strip()
 
 
 def crear_maquina(o, vm, host, ip, modo, disco, base, extras=()):
@@ -177,8 +180,9 @@ def ejecutar_maquina(o):
     # Solo se expulsa el medio de cloud-init, y se reinicia, si consta que la
     # máquina ya terminó de configurarse: antes interrumpiría a cloud-init
     elif esperar_maquinas(o, [o.vm_name]):
-        eject_cloudinit_media(o, o.vm_name)
-        reiniciar_en_frio(o, [o.vm_name])
+        if not sustituida(o, o.vm_name):
+            eject_cloudinit_media(o, o.vm_name)
+            reiniciar_en_frio(o, [o.vm_name])
     else:
         aviso_sin_terminar(o, [o.vm_name])
 

@@ -173,11 +173,13 @@ tests/aceptacion/
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
                        agente en un solo dominio, cualquier orden que falle con
-                       MOCK_FALLA o que no conteste con MOCK_CUELGA; el resto, al
-                       de mocks/), virt-install (el de mocks/) e ip; y senal.bash,
-                       con el que virsh y virt-install mandan una señal a
-                       provision (MOCK_SENAL) o la paran hasta que el test la
-                       suelta (MOCK_ESPERA); para los .bats de ssoo-us (se editan)
+                       MOCK_FALLA o que no conteste con MOCK_CUELGA, domuuid, un
+                       dominio que aparece a mitad con MOCK_APARECE_EN_DOMINFO;
+                       el resto, al de mocks/), virt-install (el de mocks/) e ip;
+                       y senal.bash, con el que virsh y virt-install mandan una
+                       señal a provision (MOCK_SENAL) o la paran hasta que el
+                       test la suelta (MOCK_ESPERA, MOCK_ESPERA_DE); para los
+                       .bats de ssoo-us (se editan)
   ORIGEN               de qué commit de ci-provision salen
   fases.txt            en qué fase del port tiene que pasar cada test
   ssoo-us-provision    el envoltorio
@@ -228,14 +230,14 @@ Usa el Python de `.venv` si existe y, si no, el `python3` del `PATH`
 macOS, el de Homebrew por delante de `/bin`). Tarda alrededor de un minuto.
 
 `tests/aceptacion/fases.txt` reparte los 156 tests de `ci-provision.bats` y los
-de los otros cuatro ficheros entre las fases del port (una línea por test: la fase
+de los otros seis ficheros entre las fases del port (una línea por test: la fase
 y su nombre exacto); las fases son acumulativas y `--fase N` lanza los de las fases 0 a N. Un
 test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats`, los 5 de `marcha-atras.bats` y los 4 de `simultaneas.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`examen.bats`, los 5 de `marcha-atras.bats` y los 6 de `simultaneas.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -569,26 +571,38 @@ durante la espera y al deshacer, con `MOCK_SENAL` y `MOCK_CUELGA`).
   `--limpiar`, o en la marcha atrás). Aquí, lo que crea o elimina (todo menos
   `--listar`, `--dry-run` y el asistente, cuyas órdenes toman el bloqueo en su
   proceso hijo) toma con `tomar_bloqueo()` un `flock` exclusivo sobre
-  `SILO/.ssoo-us.lock`, justo después de validar el entorno. Si lo tiene otra
+  `SILO/.ssoo-us.lock` (abierto sin seguir enlaces, en 0600; si no se puede
+  abrir, error 30), justo después de validar el entorno. Si lo tiene otra
   ejecución, termina en el acto con el error 24, que es de `ssoo-us`, y dice qué
-  proceso lo tiene y desde qué hora (el fichero guarda su PID y la hora). El
-  sistema suelta el bloqueo cuando termina el proceso, aunque lo maten. También
-  se suelta en cuanto la creación está completa (`creacion_completada()`, que
-  es lo que hay que llamar en vez de poner `o.creacion_completa`): así se puede
-  crear otra máquina mientras la primera se configura. Además, lo que aparece
-  después de comprobar los conflictos (creado por una orden que no toma el
-  bloqueo, como `ci-provision`) no se toca: `crear_dominio` mira con `dominfo`
-  que el dominio no exista antes de anotarlo y lanzar `virt-install`, y
-  `anotar_disco_nuevo()`, que el disco no exista antes de anotarlo y crearlo.
-  En los dos casos, error 21. El directorio de cloud-init no se comprueba: los
-  que quedan de máquinas eliminadas a mano son normales (`--eliminar-todo` los
-  recoge).
+  proceso lo tiene y desde qué hora (el fichero guarda su PID y la hora). Como
+  `validar_entorno` ya ha comprobado los conflictos sin eliminar nada, una
+  segunda ejecución sin `--limpiar` puede terminar antes con el 21, si choca con
+  lo que la primera ha creado; y la descarga de la imagen base queda fuera del
+  bloqueo (cada descarga va a su propio temporal). El sistema suelta el bloqueo
+  cuando termina el proceso, aunque lo maten.
+  - **Se suelta en cuanto la creación está completa** (`creacion_completada()`,
+    que es lo que hay que llamar en vez de poner `o.creacion_completa`): así se
+    puede crear otra máquina mientras la primera se configura. Por eso la
+    espera y lo que viene después (quitar el medio, el reinicio en frío, la
+    instantánea del examen) reconocen cada máquina por el UUID que tenía al
+    crearla (`o.uuids`, que anota `crear_dominio`): si otra orden con
+    `--limpiar` la ha eliminado y creado de nuevo con el mismo nombre,
+    `sustituida()` lo avisa una vez, la da por eliminada y esta ejecución no la
+    toca más.
+  - **Lo que aparece después de comprobar los conflictos no se toca** (lo ha
+    creado una orden que no toma el bloqueo, como `ci-provision`):
+    `crear_dominio` mira con `dominfo` que el dominio no exista antes de
+    anotarlo y lanzar `virt-install`, y `anotar_disco_nuevo()`, que el disco no
+    exista antes de anotarlo y crearlo. En los dos casos, error 21. El
+    directorio de cloud-init no se comprueba: los que quedan de máquinas
+    eliminadas a mano son normales (`--eliminar-todo` los recoge).
 
 Lo comprueban `test_provision_crear.py` (`TestEjecucionesSimultaneas`) y
-`simultaneas.bats` (dos ejecuciones a la vez, la segunda con `--limpiar` o con
-`--examen-glusterfs`; crear otra máquina durante la espera; y un dominio que
-aparece justo antes de `virt-install`, con `MOCK_ESPERA` y
-`MOCK_APARECE_EN_DOMINFO`).
+`simultaneas.bats`: dos ejecuciones a la vez, la segunda con `--limpiar` o con
+`--examen-glusterfs`; crear otra máquina durante la espera de una máquina suelta
+y de los nodos del clúster; relanzar con `--limpiar` durante la espera; y un
+dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
+`MOCK_ESPERA_DE` y `MOCK_APARECE_EN_DOMINFO`.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

@@ -102,7 +102,12 @@ def tomar_bloqueo(o):
     flock lo suelta el sistema cuando termina el proceso, también si lo matan:
     no quedan bloqueos huérfanos."""
     ruta = os.path.join(o.silo, BLOQUEO)
-    fd = os.open(ruta, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fd = os.open(ruta, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as e:
+        fallar(30, "No se puede usar el fichero %s de tu silo: %s.\n"
+                   "Comprueba que el silo es tuyo y que puedes escribir en él: ls -la %s"
+               % (ruta, e.strerror or e, o.silo))
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
@@ -113,11 +118,12 @@ def tomar_bloqueo(o):
         os.close(fd)
         cuando = ""
         if len(quien) == 2:
-            cuando = " (el proceso %s, que empezó a las %s)" % (quien[0], quien[1])
+            cuando = " (el proceso %s, en marcha desde las %s)" % (quien[0], quien[1])
         fallar(24, "Ya hay otra ejecución de %s creando o eliminando máquinas en tu silo%s.\n"
                    "Espera a que termine y vuelve a lanzar la orden. Si crees que no hay "
                    "ninguna, compruébalo con:\n  pgrep -u %s -af ssoo-us"
                % (orden_provision(), cuando, o.usuario))
+    os.fchmod(fd, 0o600)      # también si ya existía con otros permisos
     os.ftruncate(fd, 0)
     os.write(fd, ("%d %s\n" % (os.getpid(), time.strftime("%H:%M"))).encode())
     o.bloqueo = fd
@@ -235,6 +241,8 @@ class Opciones:
         self.exigir_estado_ci_de = set()  # dominios a los que tampoco (server4 con Podman)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
         self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
+        self.uuids = {}               # dominio → UUID con el que lo creó esta ejecución
+        self.sustituidas = set()      # eliminadas y creadas de nuevo por otra orden
         # Entrega de --examen-glusterfs (espera.py: apagar_con_instantanea)
         self.con_instantanea = []     # nodos apagados con la instantánea estado_inicial
         self.notas_entrega = {}       # nodo → por qué no la tiene

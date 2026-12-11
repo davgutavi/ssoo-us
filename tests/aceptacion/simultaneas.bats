@@ -72,6 +72,33 @@ soltar_primera() {
     dominio_existe "${USUARIO}-server1"
 }
 
+@test "ssoo-us relanzar con --limpiar durante la espera: la primera deja de ocuparse de la máquina" {
+    lanzar_parada qemu-agent-command server1
+    run bash "$SCRIPT" --limpiar --si server1
+    assert_success
+    soltar_primera
+    run cat "$BATS_TEST_TMPDIR/primera"
+    assert_output --partial "${USUARIO}-server1 ya no es la máquina que ha creado esta orden"
+    refute_output --partial "Traceback"
+    dominio_existe "${USUARIO}-server1"
+    # Solo la segunda le quita el medio y la reinicia en frío
+    [ "$(llamadas "virsh start ${USUARIO}-server1")" -eq 1 ]
+    [ "$(llamadas "change-media ${USUARIO}-server1")" -eq 2 ]   # --live y --config, una vez
+}
+
+@test "ssoo-us crea otra máquina mientras los nodos del clúster esperan a configurarse" {
+    # En la espera de los nodos, no en la de la base (que va con el bloqueo tomado)
+    export MOCK_ESPERA_DE="${USUARIO}-server1"
+    lanzar_parada qemu-agent-command --gluster-cluster
+    unset MOCK_ESPERA_DE
+    run bash "$SCRIPT" cliente1
+    assert_success
+    dominio_existe "${USUARIO}-cliente1"
+    soltar_primera
+    [ "$PRIMERA_ESTADO" -eq 0 ]
+    dominio_existe "${USUARIO}-server4"
+}
+
 @test "ssoo-us si el dominio aparece justo antes de crearlo: error 21 y no lo elimina" {
     # El tercer dominfo es el de justo antes de virt-install (los dos primeros,
     # los de comprobar los conflictos)

@@ -238,3 +238,5 @@
 4	ssoo-us --examen-glusterfs mientras otra construye la base: error 24 y la primera termina
 3	ssoo-us crea otra máquina mientras la primera espera a configurarse
 3	ssoo-us si el dominio aparece justo antes de crearlo: error 21 y no lo elimina
+3	ssoo-us relanzar con --limpiar durante la espera: la primera deja de ocuparse de la máquina
+4	ssoo-us crea otra máquina mientras los nodos del clúster esperan a configurarse

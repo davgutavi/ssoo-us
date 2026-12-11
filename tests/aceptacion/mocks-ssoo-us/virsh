@@ -30,6 +30,9 @@
 #                           dominio aparece antes de contestar, encendido y con el
 #                           disco DOMINIO-ajeno.qcow2 (lo crea otra orden a la vez)
 #
+# UUID (domuuid): dominios/NOMBRE/uuid, inventado la primera vez que se pide.
+# Un dominio que se elimina y se vuelve a crear tiene otro.
+#
 # Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
 # estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
 # instantáneas y no se le pasa --snapshots-metadata.
@@ -130,7 +133,7 @@ if [[ " ${MOCK_FALLA:-} " == *" $cmd "* ]]; then
 fi
 
 case "$cmd" in
-    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as) ;;
+    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as|domuuid) ;;
     *) exec "$ORIGINAL" "$@" ;;
 esac
 
@@ -167,6 +170,13 @@ case "$cmd" in
     net-autostart)
         [[ -f "$S/red-$1.xml" ]] || exit 1
         touch "$S/red-$1.autostart" ;;
+    domuuid)
+        [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }
+        if [[ ! -f "$S/dominios/$1/uuid" ]]; then
+            od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$S/dominios/$1/uuid"
+        fi
+        cat "$S/dominios/$1/uuid"
+        echo ;;
     snapshot-create-as)
         # snapshot-create-as DOMINIO NOMBRE [--description TEXTO]
         [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }

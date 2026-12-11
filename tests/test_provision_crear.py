@@ -241,7 +241,29 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
             su.tomar_bloqueo(self.otro())
         self.assertEqual(c.exception.codigo, 24)
         self.assertIn("Ya hay otra ejecución de", c.exception.mensaje)
-        self.assertIn("empezó a las %s" % time.strftime("%H:"), c.exception.mensaje)
+        self.assertIn("en marcha desde las %s" % time.strftime("%H:"), c.exception.mensaje)
+        self.assertEqual(stat.S_IMODE(os.stat(self.s.ruta(".ssoo-us.lock")).st_mode), 0o600)
+
+    def test_si_no_se_puede_abrir_el_bloqueo_lo_dice(self):
+        os.mkdir(self.s.ruta(".ssoo-us.lock"))
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.tomar_bloqueo(self.s.o)
+        self.assertEqual(c.exception.codigo, 30)
+        self.assertIn("No se puede usar el fichero", c.exception.mensaje)
+
+    def test_no_sigue_enlaces_y_deja_el_fichero_en_0600(self):
+        destino = os.path.join(self.s.tmp.name, "fuera")
+        os.symlink(destino, self.s.ruta(".ssoo-us.lock"))
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.tomar_bloqueo(self.s.o)
+        self.assertEqual(c.exception.codigo, 30)
+        self.assertFalse(os.path.exists(destino))
+        os.remove(self.s.ruta(".ssoo-us.lock"))
+        with open(self.s.ruta(".ssoo-us.lock"), "w"):
+            pass
+        os.chmod(self.s.ruta(".ssoo-us.lock"), 0o644)
+        su.tomar_bloqueo(self.s.o)
+        self.addCleanup(su.soltar_bloqueo, self.s.o)
         self.assertEqual(stat.S_IMODE(os.stat(self.s.ruta(".ssoo-us.lock")).st_mode), 0o600)
 
     def test_al_soltarlo_otra_ejecucion_lo_puede_tomar(self):
@@ -296,13 +318,86 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
             with open(ruta, "w") as f:
                 f.write("de otra ejecución")
             lanzados = []
-            with mock.patch.object(su, "ejecutar_visible", lambda argv, **_: lanzados.append(argv) or 0):
+            with mock.patch.object(su, "ejecutar_visible",
+                                   lambda argv, anotar=lanzados.append, **_: anotar(argv) or 0):
                 with self.assertRaises(su.ErrorProvision) as c:
                     crear(ruta)
             self.assertEqual(c.exception.codigo, 21)
             self.assertEqual((self.s.o.discos_creados, lanzados), ([], []))
             with open(ruta) as f:
                 self.assertEqual(f.read(), "de otra ejecución")
+
+    def test_se_reconoce_la_maquina_por_su_uuid(self):
+        o = self.s.o
+        o.uuids["alu0000-server1"] = "uuid-de-esta"
+        uuid = ["uuid-de-esta"]
+        with mock.patch.object(su, "virsh", lambda *a: (0, uuid[0] + "\n", "")):
+            self.assertFalse(su.sustituida(o, "alu0000-server1"))
+            uuid[0] = "uuid-de-otra"
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertTrue(su.sustituida(o, "alu0000-server1"))
+                self.assertFalse(su.maquina_lista(o, "alu0000-server1"))
+                self.assertEqual(su.reiniciar_en_frio(o, ["alu0000-server1"]), [])
+        self.assertEqual(o.paradas["alu0000-server1"], "eliminada")
+        self.assertEqual(err.getvalue().count("ya no es la máquina que ha creado esta orden"), 1)
+
+    def test_la_espera_mira_el_uuid_antes_que_nada(self):
+        o = self.s.o
+        o.uuids["alu0000-server1"] = "uuid-de-esta"
+        llamadas = []
+
+        def virsh(*a):
+            llamadas.append(a[0])
+            return 0, "uuid-de-otra\n", ""
+        with mock.patch.object(su, "virsh", virsh), contextlib.redirect_stderr(io.StringIO()):
+            self.assertFalse(su.maquina_lista(o, "alu0000-server1"))
+        self.assertEqual(llamadas, ["domuuid"])
+        self.assertEqual(o.paradas, {"alu0000-server1": "eliminada"})
+
+    def test_ni_reinicio_ni_instantanea_de_una_sustituida(self):
+        o = self.s.o
+        o.sustituidas.add("alu0000-server1")
+        llamadas = []
+        with mock.patch.object(su, "virsh", lambda *a: llamadas.append(a) or (0, "", "")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(su.reiniciar_en_frio(o, ["alu0000-server1"]), [])
+            su.apagar_con_instantanea(o, ["alu0000-server1"])
+        self.assertEqual(llamadas, [])
+
+    def test_tras_la_espera_no_se_toca_la_maquina_sustituida(self):
+        o = self.s.o
+        o.vm_name, o.maquina = "alu0000-server1", "server1"
+        hechos = []
+        with mock.patch.object(su, "comprobar_conflictos", lambda o: None), \
+                mock.patch.object(su, "crear_maquina", lambda *a, **k: None), \
+                mock.patch.object(su, "esperar_maquinas", lambda o, vms: True), \
+                mock.patch.object(su, "sustituida", lambda o, vm: True), \
+                mock.patch.object(su, "eject_cloudinit_media", lambda o, vm: hechos.append("eject")), \
+                mock.patch.object(su, "reiniciar_en_frio", lambda o, vms: hechos.append("reinicio")), \
+                mock.patch.object(su, "con_ficha", lambda *a: None), \
+                mock.patch.object(su, "avisar_known_hosts", lambda *a: None), \
+                contextlib.redirect_stdout(io.StringIO()):
+            su.ejecutar_maquina(o)
+        self.assertEqual(hechos, [])
+
+    def test_sin_uuid_o_si_no_existe_no_se_da_por_sustituida(self):
+        o = self.s.o
+        with mock.patch.object(su, "virsh", lambda *a: (0, "otro\n", "")):
+            self.assertFalse(su.sustituida(o, "alu0000-server1"))     # no se anotó
+        o.uuids["alu0000-server1"] = "uuid-de-esta"
+        with mock.patch.object(su, "virsh", lambda *a: (1, "", "error: failed to get domain")):
+            self.assertFalse(su.sustituida(o, "alu0000-server1"))
+        with mock.patch.object(su, "virsh", lambda *a: (0, "\n", "")):
+            self.assertFalse(su.sustituida(o, "alu0000-server1"))
+        self.assertEqual(o.paradas, {})
+
+    def test_al_crear_el_dominio_se_anota_su_uuid(self):
+        def virsh(*a):
+            return (1, "", "") if a[0] == "dominfo" else (0, "1234-abcd\n", "")
+        with mock.patch.object(su, "virsh", virsh), \
+                mock.patch.object(su, "ejecutar_visible", lambda argv: 0):
+            su.crear_dominio(self.s.o, "alu0000-server1")
+        self.assertEqual(self.s.o.uuids, {"alu0000-server1": "1234-abcd"})
 
     def test_un_disco_nuevo_se_anota_y_se_crea(self):
         ruta = self.s.ruta("server1.qcow2")

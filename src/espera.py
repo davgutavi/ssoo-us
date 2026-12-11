@@ -103,9 +103,36 @@ def se_ha_parado(o, vm):
     return vm in o.paradas
 
 
+def sustituida(o, vm):
+    """¿La máquina que se llama vm es ya otra? Pasa si, con la creación completa
+    (el bloqueo del silo ya suelto), otra orden la elimina y la vuelve a crear
+    con el mismo nombre: el alumno relanza la orden con --limpiar creyendo que
+    se ha colgado. Entonces cuenta como eliminada y esta ejecución no la toca
+    más (ni esperarla, ni quitarle el medio, ni reiniciarla). Si libvirt no da
+    el UUID, o la máquina no existe, no se decide aquí."""
+    if vm in o.sustituidas:
+        return True
+    creada = o.uuids.get(vm)
+    if not creada:
+        return False
+    codigo, uuid, _ = virsh("domuuid", vm)
+    if codigo != 0 or uuid.strip() in ("", creada):
+        return False
+    o.sustituidas.add(vm)
+    o.paradas[vm] = "eliminada"
+    limpiar_linea()
+    print("AVISO: %s ya no es la máquina que ha creado esta orden: otra la ha eliminado y\n"
+          "       vuelto a crear con el mismo nombre (¿has lanzado la orden otra vez?).\n"
+          "       Esta deja de ocuparse de ella; de la nueva se encarga la otra orden." % vm,
+          file=sys.stderr)
+    return True
+
+
 def maquina_lista(o, vm):
     """¿Está la máquina lista? Deja la IP en o.ips_detectadas y el estado en
     o.estado_ci. Si se ha parado, queda en o.paradas."""
+    if sustituida(o, vm):
+        return False
     ip = obtener_ip_agente(vm)
     if not ip:
         # O todavía arranca o ya no está en marcha: solo entonces se pregunta
@@ -165,6 +192,8 @@ def esperar_maquinas(o, vms):
                     print("✔ %s responde tras %ds. IP: %s" % (vm, transcurrido, ip))
                     print("  (no se ha podido consultar el estado de cloud-init; se da por "
                           "terminado)")
+            elif vm in o.sustituidas:
+                pass        # ya lo ha dicho sustituida()
             elif vm in o.paradas:
                 limpiar_linea()
                 print(("AVISO: %s se ha apagado tras %ds, antes de que constara que había "
@@ -283,6 +312,9 @@ def nota_de_parada(o, vm):
 
 
 def reiniciar_en_frio(o, vms):
+    vms = [vm for vm in vms if not sustituida(o, vm)]
+    if not vms:
+        return []
     print("→ Apagando y volviendo a arrancar %d máquina(s), para que usen su configuración "
           "definitiva…" % len(vms))
     for vm in vms:
@@ -351,6 +383,7 @@ INSTANTANEA_INICIAL = "estado_inicial"
 
 
 def apagar_con_instantanea(o, vms):
+    vms = [vm for vm in vms if not sustituida(o, vm)]
     if not vms:
         return
     print("→ Apagando %d máquina(s) y tomando de cada una la instantánea %s…"

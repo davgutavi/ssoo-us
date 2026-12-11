@@ -11,6 +11,7 @@
 #                           nada, crea FICHERO.llegado y espera (hasta 30 s) a que
 #                           exista FICHERO: el test para ahí una ejecución y lanza
 #                           otra a la vez
+#   MOCK_ESPERA_DE=DOMINIO  con MOCK_ESPERA, solo una llamada que lleve ese dominio
 
 # mandar_senal_si_toca ORDEN TEXTO_DEL_REGISTRO
 mandar_senal_si_toca() {
@@ -32,6 +33,9 @@ mandar_senal_si_toca() {
 esperar_si_toca() {
     local estado="${MOCK_STATE:?MOCK_STATE no definido}" fichero n
     if [[ -z "${MOCK_ESPERA:-}" || "$1" != "${MOCK_ESPERA%%:*}" || -f "$estado/espera-hecha" ]]; then
+        return 0
+    fi
+    if [[ -n "${MOCK_ESPERA_DE:-}" && " $2 " != *" $MOCK_ESPERA_DE "* ]]; then
         return 0
     fi
     touch "$estado/espera-hecha"
