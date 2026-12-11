@@ -240,7 +240,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 4 de
+`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 7 de
 `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -619,8 +619,14 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   por `***`), cada máquina creada (tras `virt-install`), cada disco (tras
   crearlo), la carpeta de cloud-init y la imagen descargada; cada fichero o
   carpeta eliminado (`borrar_si_existe`, `borrar_ruta`) y cada máquina
-  eliminada (todo `virsh undefine` que termina bien, en `virsh()`); y, en un
-  error de programación, la traza. Es un estado del proceso (`_REGISTRO`), no
+  eliminada (todo `virsh undefine` que termina bien, en `virsh()`). Los
+  temporales de la descarga de la imagen base (`DESCARGANDO` en el nombre) no
+  se anotan. Al terminar mal: el mensaje de un `ErrorProvision`, el nombre de
+  la orden externa que falla (`ejecutar_visible`, sin sus argumentos) y, en un
+  error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
+  de abrirlo y no dejan nada. La carpeta se deja en 700 también si ya existía.
+  Una simulación (`--dry-run`) no anota nada como creado, pero sí el borrado de
+  la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del proceso (`_REGISTRO`), no
   de `Opciones`, porque lo usan funciones que no las reciben. Al pasar de 1 MiB
   se renombra a `provision.log.1`, que sustituye al anterior: como mucho ocupa
   unos 2 MiB, y no se borra de otra forma (está en la cuenta del alumno). Si no
@@ -628,7 +634,9 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   inesperado, el mensaje pide enviar ese fichero.
 
 Lo comprueban `test_provision_registro.py` y `registro.bats` (una creación, un
-fallo a mitad con su marcha atrás, `--limpiar` y la contraseña). Los tests que
+fallo a mitad con su marcha atrás, `--limpiar`, la contraseña en una
+simulación, la imagen descargada y la copia de ubuntu-base, un `undefine` que
+falla, y la ayuda, `--version` y una opción mal escrita, que no dejan registro). Los tests que
 lanzan `provision` fuera de bats le dan un `HOME` temporal
 (`entorno_sin_libvirt`), para no escribir en el registro de quien los lanza.
 

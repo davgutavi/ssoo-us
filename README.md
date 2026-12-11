@@ -278,7 +278,8 @@ ARCHIVOS DE CLOUD-INIT
          Manual: sección 5.4.1 (Pasos preliminares)
 ```
 
-Si te dice «avise al profesor», el problema no es tuyo: comunícaselo tal cual.
+Si te dice «avise al profesor», el problema no es tuyo: comunícaselo tal cual
+(ver [Si algo falla](#ayuda)).
 
 ---
 
@@ -325,11 +326,14 @@ profesor, pregunta en el chat de dudas de la asignatura y envía:
 
 1. La versión: `ssoo-us --version`.
 2. La orden que has usado, tal cual (sin tu contraseña, si la escribiste).
-3. Lo que ha salido en pantalla, copiado como texto.
-4. Con `provision`, el fichero `~/.cache/ssoo-us/provision.log`. Guarda lo que ha
-   hecho cada ejecución: la orden (sin la contraseña de `--ssh-pass`), las
-   máquinas, discos y carpetas que ha creado o eliminado, cómo terminó y, si ha
-   fallado la herramienta, el detalle del fallo. Está en tu cuenta, solo lo
+3. Lo que ha salido en pantalla, copiado como texto. Si usaste `--ssh-pass`,
+   borra antes la contraseña: el resumen final la muestra.
+4. Con `provision`, las últimas líneas de su registro, que se ven con
+   `tail -n 40 ~/.cache/ssoo-us/provision.log` (cada línea lleva la fecha y la
+   hora). El registro guarda lo que ha hecho cada ejecución: la orden (sin la
+   contraseña de `--ssh-pass`), las máquinas, discos, imágenes y carpetas que ha
+   creado o eliminado, cómo terminó (con el mensaje de error, si lo hubo) y, si
+   ha fallado la herramienta, el detalle del fallo. Está en tu cuenta, solo lo
    puedes leer tú, y cuando pasa de 1 MB se guarda como `provision.log.1` (que
    sustituye al anterior) y se empieza otro.
 5. Con `diagnosis` o `acceso`, si te dice que ha fallado la herramienta: repite
