@@ -240,7 +240,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 7 de
+`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 8 de
 `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -306,10 +306,10 @@ y la lista del asistente, en la 3.0.3; la imagen por defecto de «máquina bási
 y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
 con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
-La ficha, la lectura de más de la lista de redes, el `domstate` de la espera y
-las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo) se quitan
-antes de comparar (`sin_lo_propio`), solo con esos textos exactos. Las
-diferencias:
+La ficha, la lectura de más de la lista de redes, el `domstate` de la espera,
+las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo) y el aviso de
+`--ssh-pass CONTRASEÑA` (el de la 1.7.2, abajo) se quitan antes de comparar
+(`sin_lo_propio`), solo con esos textos exactos. Las diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
   David el 10-nov): botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
@@ -517,7 +517,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y cinco de la 1.7.2, en `provision`:
+Y seis de la 1.7.2, en `provision`:
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -639,6 +639,17 @@ simulación, la imagen descargada y la copia de ubuntu-base, un `undefine` que
 falla, y la ayuda, `--version` y una opción mal escrita, que no dejan registro). Los tests que
 lanzan `provision` fuera de bats le dan un `HOME` temporal
 (`entorno_sin_libvirt`), para no escribir en el registro de quien los lanza.
+
+- **Aviso con `--ssh-pass CONTRASEÑA`.** La orden, con la contraseña, la ve
+  cualquier usuario del servidor con `ps` mientras se ejecuta, y queda en el
+  historial. Con el valor en la orden (no con `-`, ni desde el asistente, que la
+  pasa por `CI_PROVISION_SSH_PASS`), `avisar_contrasena_en_la_orden` lo dice por
+  la salida de errores y recomienda `--ssh-pass -`. Sale después de
+  `validar_entorno` (si los datos no valen, solo el error) y antes de crear nada,
+  también con `--dry-run`; el código de salida no cambia. Lo comprueban
+  `test_provision_opciones.py` (`TestContrasenaEnLaOrden`) y un test de
+  `registro.bats`. La batería del servidor pasa su contraseña de prueba por el
+  entorno.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
