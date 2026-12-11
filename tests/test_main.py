@@ -4,10 +4,12 @@ import contextlib
 import io
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest import mock
 
+import falso_libvirt as fl
 from comun import SCRIPT, entorno_sin_libvirt, lanzar, su
 
 
@@ -75,15 +77,41 @@ class TestDespachador(unittest.TestCase):
         return codigo, errores.getvalue()
 
     def test_un_fallo_de_la_herramienta_da_un_mensaje_y_el_2(self):
-        class libvirtError(Exception):
-            pass
         for subcomando in ("diagnosis", "acceso"):
-            codigo, errores = self.fallo_en(subcomando, libvirtError("conexión cortada"))
+            codigo, errores = self.fallo_en(subcomando, fl.libvirtError("conexión cortada"))
             self.assertEqual(codigo, 2, subcomando)
             self.assertIn("ssoo-us %s: la revisión no ha podido terminar por un fallo de la "
                           "herramienta (libvirtError: conexión cortada)." % subcomando, errores)
             self.assertIn("Avise al profesor con este mensaje y la orden que ha usado.", errores)
             self.assertNotIn("Traceback", errores)
+
+    def test_un_fallo_sin_texto(self):
+        codigo, errores = self.fallo_en("diagnosis", ValueError())
+        self.assertEqual(codigo, 2)
+        self.assertIn("fallo de la herramienta (ValueError).", errores)
+
+    def test_salida_cortada_sin_mensaje(self):
+        # ssoo-us diagnosis | head: quien lee cierra la tubería a mitad
+        programa = (
+            "import importlib.machinery, importlib.util, sys\n"
+            "cargador = importlib.machinery.SourceFileLoader('su', sys.argv[1])\n"
+            "su = importlib.util.module_from_spec("
+            "importlib.util.spec_from_loader('su', cargador))\n"
+            "cargador.exec_module(su)\n"
+            "def diagnosis(argv):\n"
+            "    for i in range(100000):\n"
+            "        print('línea %d del informe' % i)\n"
+            "    return 0\n"
+            "su.diagnosis = diagnosis\n"
+            "sys.exit(su.main(['diagnosis']))\n")
+        p = subprocess.Popen([sys.executable, "-c", programa, SCRIPT], stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, universal_newlines=True)
+        p.stdout.readline()
+        p.stdout.close()
+        errores = p.stderr.read()
+        p.stderr.close()
+        self.assertEqual(p.wait(timeout=60), 141)
+        self.assertEqual(errores, "")
 
     def test_ctrl_c_en_diagnosis_y_acceso(self):
         for subcomando in ("diagnosis", "acceso"):

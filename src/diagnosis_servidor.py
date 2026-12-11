@@ -80,6 +80,14 @@ def _es_error_de_libvirt(e):
     return type(e).__name__ == "libvirtError"
 
 
+VIR_ERR_NO_DOMAIN = 42   # el código de libvirt de «la máquina no existe»
+
+
+def _ya_no_existe(e):
+    """El error de una máquina que su dueño ha eliminado después de listarla."""
+    return _es_error_de_libvirt(e) and e.get_error_code() == VIR_ERR_NO_DOMAIN
+
+
 def comprobar_entorno_compartido(silos, home):
     """A1: virt-install recorre los volúmenes de todos los silos activos (con
     XMLDesc de cada volumen) y falla para todos si alguno no se puede leer.

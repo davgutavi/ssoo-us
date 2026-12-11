@@ -53,10 +53,22 @@ def revisar(subcomando, argv):
     except KeyboardInterrupt:
         print("\nInterrumpido.", file=sys.stderr)
         return 130
+    except BrokenPipeError:
+        # Quien leía la salida la ha cerrado (ssoo-us diagnosis | head): no es un
+        # fallo de la herramienta. Lo que quede por escribir va a /dev/null, para
+        # que Python no vuelva a fallar al vaciar la salida al terminar; 141 es
+        # 128 más SIGPIPE, como en la shell. (communicate() ya descarta el de la
+        # entrada de las órdenes que se lanzan.)
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError):
+            pass
+        return 141
     except Exception as e:
+        causa = type(e).__name__ + (": %s" % e if str(e) else "")
         print("%s %s: la revisión no ha podido terminar por un fallo de la herramienta "
-              "(%s: %s).\nAvise al profesor con este mensaje y la orden que ha usado."
-              % (PROGRAMA, subcomando, type(e).__name__, e), file=sys.stderr)
+              "(%s).\nAvise al profesor con este mensaje y la orden que ha usado."
+              % (PROGRAMA, subcomando, causa), file=sys.stderr)
         return 2
 
 

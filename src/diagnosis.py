@@ -21,7 +21,8 @@ personal), su silo (~/imagenesMV o el que tenga).
 
 Solo lee: no cambia archivos, no arranca ni apaga máquinas y no muestra
 nunca su clave privada. Código de salida: 0 sin errores, 1 si hay algún
-ERROR, 2 si la herramienta no ha podido hacer la revisión.
+ERROR, 2 si la herramienta no ha podido hacer la revisión, 130 si la
+interrumpe con Ctrl+C.
 """
 
 
@@ -369,8 +370,10 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False):
     for d in conn.listAllDomains(0):
         try:
             activa = d.name() != maquina.nombre and d.isActive()
-        except Exception:
-            continue    # la ha eliminado su dueño mientras tanto (es de todo el servidor)
+        except Exception as e:
+            if not _ya_no_existe(e):
+                raise   # cualquier otro fallo: la revisión no se da por buena
+            continue    # su dueño la ha eliminado después de listarla
         if activa and disco in discos_de(d):
             return rs + [error(
                 "El disco lo está usando la máquina encendida %s" % d.name(),

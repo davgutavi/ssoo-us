@@ -11,7 +11,15 @@ from unittest import mock
 
 
 class libvirtError(Exception):
-    pass
+    """codigo: el de libvirt (42, VIR_ERR_NO_DOMAIN: la máquina no existe; 1,
+    VIR_ERR_INTERNAL_ERROR, por defecto)."""
+
+    def __init__(self, mensaje="", codigo=1):
+        super().__init__(mensaje)
+        self._codigo = codigo
+
+    def get_error_code(self):
+        return self._codigo
 
 
 class _Simulado:

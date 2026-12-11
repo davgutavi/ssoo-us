@@ -6720,6 +6720,14 @@ def _es_error_de_libvirt(e):
     return type(e).__name__ == "libvirtError"
 
 
+VIR_ERR_NO_DOMAIN = 42   # el código de libvirt de «la máquina no existe»
+
+
+def _ya_no_existe(e):
+    """El error de una máquina que su dueño ha eliminado después de listarla."""
+    return _es_error_de_libvirt(e) and e.get_error_code() == VIR_ERR_NO_DOMAIN
+
+
 def comprobar_entorno_compartido(silos, home):
     """A1: virt-install recorre los volúmenes de todos los silos activos (con
     XMLDesc de cada volumen) y falla para todos si alguno no se puede leer.
@@ -8218,7 +8226,8 @@ personal), su silo (~/imagenesMV o el que tenga).
 
 Solo lee: no cambia archivos, no arranca ni apaga máquinas y no muestra
 nunca su clave privada. Código de salida: 0 sin errores, 1 si hay algún
-ERROR, 2 si la herramienta no ha podido hacer la revisión.
+ERROR, 2 si la herramienta no ha podido hacer la revisión, 130 si la
+interrumpe con Ctrl+C.
 """
 
 
@@ -8566,8 +8575,10 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False):
     for d in conn.listAllDomains(0):
         try:
             activa = d.name() != maquina.nombre and d.isActive()
-        except Exception:
-            continue    # la ha eliminado su dueño mientras tanto (es de todo el servidor)
+        except Exception as e:
+            if not _ya_no_existe(e):
+                raise   # cualquier otro fallo: la revisión no se da por buena
+            continue    # su dueño la ha eliminado después de listarla
         if activa and disco in discos_de(d):
             return rs + [error(
                 "El disco lo está usando la máquina encendida %s" % d.name(),
@@ -8691,7 +8702,8 @@ tiene su usuario administrador.
 
 Solo lee: no cambia nada en la máquina ni en su cuenta, y no muestra nunca
 su clave privada. Código de salida: 0 si no hay ningún ERROR, 1 si hay
-alguno, 2 si no se ha podido hacer la revisión.
+alguno, 2 si no se ha podido hacer la revisión, 130 si la interrumpe con
+Ctrl+C.
 """
 
 FUENTE_LEASE = 0   # VIR_DOMAIN_INTERFACE_ADDRESSES_SRC_LEASE
@@ -9252,10 +9264,22 @@ def revisar(subcomando, argv):
     except KeyboardInterrupt:
         print("\nInterrumpido.", file=sys.stderr)
         return 130
+    except BrokenPipeError:
+        # Quien leía la salida la ha cerrado (ssoo-us diagnosis | head): no es un
+        # fallo de la herramienta. Lo que quede por escribir va a /dev/null, para
+        # que Python no vuelva a fallar al vaciar la salida al terminar; 141 es
+        # 128 más SIGPIPE, como en la shell. (communicate() ya descarta el de la
+        # entrada de las órdenes que se lanzan.)
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        except (OSError, ValueError):
+            pass
+        return 141
     except Exception as e:
+        causa = type(e).__name__ + (": %s" % e if str(e) else "")
         print("%s %s: la revisión no ha podido terminar por un fallo de la herramienta "
-              "(%s: %s).\nAvise al profesor con este mensaje y la orden que ha usado."
-              % (PROGRAMA, subcomando, type(e).__name__, e), file=sys.stderr)
+              "(%s).\nAvise al profesor con este mensaje y la orden que ha usado."
+              % (PROGRAMA, subcomando, causa), file=sys.stderr)
         return 2
 
 

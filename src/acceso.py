@@ -21,7 +21,8 @@ tiene su usuario administrador.
 
 Solo lee: no cambia nada en la máquina ni en su cuenta, y no muestra nunca
 su clave privada. Código de salida: 0 si no hay ningún ERROR, 1 si hay
-alguno, 2 si no se ha podido hacer la revisión.
+alguno, 2 si no se ha podido hacer la revisión, 130 si la interrumpe con
+Ctrl+C.
 """
 
 FUENTE_LEASE = 0   # VIR_DOMAIN_INTERFACE_ADDRESSES_SRC_LEASE

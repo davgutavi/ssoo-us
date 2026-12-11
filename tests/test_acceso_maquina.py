@@ -396,6 +396,26 @@ class TestOrden(unittest.TestCase):
         self.assertEqual(codigo, 2)
         self.assertIn("avise al profesor", errores)
 
+    def test_un_fallo_de_libvirt_da_el_2(self):
+        # Por la orden entera (main), sin tocar las señales del proceso de los tests
+        conn = fl.Conexion()
+
+        def falla(flags=0):
+            raise fl.libvirtError("internal error: client socket is closed")
+        conn.listAllDomains = falla
+        errores = io.StringIO()
+        with mock.patch.dict(os.environ, {"CI_DIAGNOSIS_USUARIO": UVUS}), \
+                fl.instalado(conn), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(errores), \
+                mock.patch.object(cd, "terminar_con_las_senales", lambda: None):
+            codigo = cd.main(["acceso", "control2"])
+        self.assertEqual(codigo, 2)
+        self.assertIn("ssoo-us acceso: la revisión no ha podido terminar por un fallo de la "
+                      "herramienta (libvirtError: internal error: client socket is closed).",
+                      errores.getvalue())
+        self.assertNotIn("Traceback", errores.getvalue())
+        self.assertTrue(conn.cerrada)
+
     def test_de_principio_a_fin(self):
         conn = fl.Conexion(dominios=[fl.Dominio(DOMINIO)])
         with mock.patch.dict(os.environ, {"CI_DIAGNOSIS_USUARIO": UVUS}):

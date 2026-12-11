@@ -145,10 +145,13 @@ class TestOpciones(unittest.TestCase):
             with self.assertRaises(cd.ErrorDeUso):
                 cd.analizar_argumentos(argv)
 
-    def ejecutar_main(self, argv):
+    def ejecutar_main(self, argv, por_main=False):
+        """diagnosis(argv) o, con por_main, la orden entera (main), sin tocar
+        las señales del proceso de los tests."""
         salida, errores = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
-            codigo = cd.diagnosis(argv)
+        with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores), \
+                mock.patch.object(cd, "terminar_con_las_senales", lambda: None):
+            codigo = cd.main(["diagnosis"] + argv) if por_main else cd.diagnosis(argv)
         return codigo, salida.getvalue(), errores.getvalue()
 
     def test_version_y_ayuda(self):
@@ -192,7 +195,8 @@ class TestOpciones(unittest.TestCase):
             dominios=[fl.Dominio("zzz9999-server1", ["/home/zzz9999/server1.qcow2"])])
 
     def ejecutar_en(self, home, silo, conn, argv=(), puerto="sin ruta", ping=False,
-                    ssh=(255, "", "Permission denied (publickey).\n"), disco=None):
+                    ssh=(255, "", "Permission denied (publickey).\n"), disco=None,
+                    por_main=False):
         """main() en el silo, con libvirt, la red, ssh y guestfish simulados."""
         entorno = {"HOME": home, "CI_DIAGNOSIS_USUARIO": "alu0000"}
         anterior = os.getcwd()
@@ -204,7 +208,7 @@ class TestOpciones(unittest.TestCase):
                     mock.patch.object(cd, "probar_puerto", return_value=puerto), \
                     mock.patch.object(cd, "_ssh", return_value=ssh), \
                     mock.patch.object(cd, "leer_disco", return_value=disco):
-                return self.ejecutar_main(list(argv))
+                return self.ejecutar_main(list(argv), por_main)
         finally:
             os.chdir(anterior)
 
@@ -295,14 +299,21 @@ class TestOpciones(unittest.TestCase):
         self.assertIn("la máquina está apagada", salida)
         self.assertEqual(codigo, 0, salida)
 
+    class Desaparecida(fl.Dominio):
+        """Una máquina que su dueño elimina después de que se haya listado."""
+        def isActive(self):
+            raise fl.libvirtError("Domain not found: no domain with matching uuid", 42)
+
+    class SinConexion(fl.Dominio):
+        """Una máquina por la que se pregunta cuando la conexión se ha cortado."""
+        def isActive(self):
+            raise fl.libvirtError("Cannot write data: Broken pipe", 38)
+
     @necesita_yaml
     def test_acceso_con_una_maquina_ajena_que_desaparece(self):
         # Otro alumno elimina su máquina mientras se recorren las del servidor
         from test_diagnosis_acceso import disco_bueno
-
-        class Desaparecida(fl.Dominio):
-            def isActive(self):
-                raise fl.libvirtError("Domain not found: no domain with matching uuid")
+        Desaparecida = self.Desaparecida
         with tempfile.TemporaryDirectory() as tmp:
             home = os.path.realpath(tmp)
             silo, conn = self.con_maquina(home)
@@ -311,6 +322,47 @@ class TestOpciones(unittest.TestCase):
                 home, silo, conn, disco=(disco_bueno(), ["alu0000-server1"], None))
         self.assertIn("La máquina tiene su clave", salida)
         self.assertEqual(codigo, 0, salida)
+
+    @necesita_yaml
+    def test_tras_una_maquina_que_desaparece_se_siguen_mirando_las_demas(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.con_maquina(home)
+            disco = os.path.join(silo, "server1.qcow2")
+            conn.dominios[-1:-1] = [self.Desaparecida("zzz9999-server2", ["/x.qcow2"]),
+                                    fl.Dominio("zzz9999-server3", [disco], activo=True)]
+            codigo, salida, _ = self.ejecutar_en(home, silo, conn)
+        self.assertIn("El disco lo está usando la máquina encendida zzz9999-server3",
+                      " ".join(salida.split()))
+        self.assertEqual(codigo, 1, salida)
+
+    @necesita_yaml
+    def test_si_se_corta_la_conexion_no_se_da_por_buena(self):
+        # Por la orden entera: el fallo de libvirt llega al alumno como tal, con el 2
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.con_maquina(home)
+            disco = os.path.join(silo, "server1.qcow2")
+            conn.dominios.insert(0, self.SinConexion("zzz9999-server3", [disco], activo=True))
+            codigo, salida, errores = self.ejecutar_en(home, silo, conn, por_main=True)
+        self.assertEqual(codigo, 2, salida)
+        self.assertIn("ssoo-us diagnosis: la revisión no ha podido terminar por un fallo de "
+                      "la herramienta (libvirtError: Cannot write data: Broken pipe).", errores)
+        self.assertNotIn("Traceback", errores)
+
+    def test_un_fallo_de_libvirt_al_listar_da_el_2(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            silo, conn = self.preparar_alumno(home)
+
+            def falla(flags=0):
+                raise fl.libvirtError("internal error: client socket is closed")
+            conn.listAllDomains = falla
+            codigo, _, errores = self.ejecutar_en(home, silo, conn, ["server1"], por_main=True)
+        self.assertEqual(codigo, 2)
+        self.assertIn("(libvirtError: internal error: client socket is closed)", errores)
+        self.assertIn("Avise al profesor", errores)
+        self.assertNotIn("Traceback", errores)
 
     @necesita_yaml
     def test_acceso_sin_ip(self):
