@@ -5411,7 +5411,7 @@ def revertir_cambios(o):
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 
 
-def al_salir(o, codigo, interrumpido=False, inesperado=False):
+def al_salir(o, codigo, interrumpido=False, inesperado=False, salida_cerrada=False):
     """Lo que hace el «trap al_salir EXIT» de ci-provision.sh. Desde aquí, nada
     lo interrumpe (ignorar_senales) ni le impide terminar (avisar)."""
     if codigo == 0:
@@ -5420,6 +5420,10 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False):
     if interrumpido:
         avisar()
         avisar("Interrumpido por el usuario.")
+    elif salida_cerrada:
+        avisar()
+        avisar("Interrumpido: se ha cerrado la orden que recibía la salida del script (un head, "
+               "un tee…).")
     elif inesperado:
         avisar()
         avisar("ERROR: el script ha terminado de forma inesperada (código %d)." % codigo)
@@ -5434,7 +5438,7 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False):
         avisar("  virsh list --all")
         # Interrumpido, o libvirt ha dejado de contestar durante la espera
         sin_expulsar = [d for d in o.dominios_creados if d not in o.expulsados]
-        if interrumpido or (codigo == 38 and sin_expulsar):
+        if interrumpido or salida_cerrada or (codigo == 38 and sin_expulsar):
             avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
                    "primer")
             avisar("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera")
@@ -5474,11 +5478,15 @@ def provision_con_registro(o, argv):
         al_salir(o, e.codigo)
         return e.codigo
     except FalloInesperado as e:
+        if e.codigo == -signal.SIGPIPE:
+            return salida_cerrada(o)
         al_salir(o, e.codigo, inesperado=True)
         return e.codigo
     except (Interrumpido, KeyboardInterrupt):
         al_salir(o, 130, interrumpido=True)
         return 130
+    except BrokenPipeError:
+        return salida_cerrada(o)
     except Exception as e:   # un error de programación: se deshace igual
         ignorar_senales()
         registrar("fallo inesperado:\n" + traceback.format_exc())
@@ -5486,6 +5494,18 @@ def provision_con_registro(o, argv):
         al_salir(o, 1, inesperado=True)
         return 1
     return codigo
+
+
+def salida_cerrada(o):
+    """Quien leía la salida la ha cerrado (un «| head» que ya ha terminado, un
+    «| tee» al que ha matado el mismo Ctrl+C): falla una escritura de provision
+    o muere por SIGPIPE una orden que escribe en ella (virt-install). Es una
+    interrupción, no un fallo de la herramienta: como Ctrl+C, y 141, que es 128
+    más SIGPIPE, como en la shell."""
+    ignorar_senales()
+    registrar("se ha cerrado la salida")
+    al_salir(o, 141, salida_cerrada=True)
+    return 141
 
 
 def ejecutar_provision(o, argv):

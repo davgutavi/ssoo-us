@@ -235,6 +235,8 @@
 5	ssoo-us --listar si libvirt no contesta: error 38 sin quedarse esperando
 3	ssoo-us si libvirt deja de contestar mientras deshace: conserva los discos y dice cómo eliminarlo
 3	ssoo-us si al deshacer no se puede comprobar de quién es la máquina, o eliminarla, se conservan sus discos
+3	ssoo-us si se cierra la orden que recibe la salida mientras se crea la máquina: lo deshace y sale con 141
+3	ssoo-us si se cierra la orden que recibe la salida con la máquina ya creada: la conserva y sale con 141
 3	ssoo-us si libvirt deja de contestar durante la espera: conserva la máquina y avisa del medio
 3	ssoo-us dos ejecuciones a la vez: la segunda, aunque sea con --limpiar, no toca nada
 4	ssoo-us --examen-glusterfs mientras otra construye la base: error 24 y la primera termina

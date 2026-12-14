@@ -667,6 +667,7 @@ esos directorios los puedes borrar cuando quieras.
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
 | **130** | La has interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
+| **141** | Se ha cerrado la orden que recibía su salida (un `\| head` que ya ha terminado, o un `\| tee` al que ha cortado el mismo `Ctrl+C`) | Como con `Ctrl+C`: se deshace lo creado, salvo que la creación ya estuviera completa |
 
 Los de `ssoo-us diagnosis` son otros: ver [su referencia](diagnosis.md#resultado).
 

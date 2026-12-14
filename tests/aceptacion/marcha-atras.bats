@@ -106,3 +106,53 @@ setup() {
     dominio_existe "${USUARIO}-server1"
     [ -e "$SILO/server1.qcow2" ]
 }
+
+# salida_cortada_en ORDEN ARGUMENTOS...: lanza provision con la salida hacia una
+# tubería; al llegar a ORDEN cierra quien la lee (como un «| head» que ya ha
+# terminado) y la deja seguir. Su código, en status; sus errores, en output
+salida_cortada_en() {
+    local orden="$1" parada="$BATS_TEST_TMPDIR/sigue" lector provision n
+    shift
+    mkfifo "$BATS_TEST_TMPDIR/tuberia"
+    cat "$BATS_TEST_TMPDIR/tuberia" > /dev/null &
+    lector=$!
+    MOCK_ESPERA="$orden:$parada" bash "$SCRIPT" "$@" \
+        > "$BATS_TEST_TMPDIR/tuberia" 2> "$BATS_TEST_TMPDIR/errores" &
+    provision=$!
+    for (( n = 0; n < 200; n++ )); do
+        [[ -e "$parada.llegado" ]] && break
+        sleep 0.1
+    done
+    kill "$lector"
+    wait "$lector" || true
+    touch "$parada"
+    status=0
+    wait "$provision" || status=$?
+    output="$(cat "$BATS_TEST_TMPDIR/errores")"
+}
+
+@test "ssoo-us si se cierra la orden que recibe la salida mientras se crea la máquina: lo deshace y sale con 141" {
+    export MOCK_VIRT_INSTALL_ESCRIBE=1
+    salida_cortada_en virt-install --extra-disks server1
+    [ "$status" -eq 141 ]
+    assert_output --partial "Interrumpido: se ha cerrado la orden que recibía la salida del script (un head, un tee…)."
+    refute_output --partial "de forma inesperada"
+    refute_output --partial "Traceback"
+    ! dominio_existe "${USUARIO}-server1"
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/server1-vdb.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+}
+
+@test "ssoo-us si se cierra la orden que recibe la salida con la máquina ya creada: la conserva y sale con 141" {
+    # domuuid es lo último antes de dar la creación por completa
+    salida_cortada_en domuuid server1
+    [ "$status" -eq 141 ]
+    assert_output --partial "Interrumpido: se ha cerrado la orden que recibía la salida del script (un head, un tee…)."
+    assert_output --partial "Lo creado se conserva"
+    assert_output --partial "OJO: no se ha expulsado el medio de cloud-init"
+    refute_output --partial "de forma inesperada"
+    refute_output --partial "Traceback"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+}

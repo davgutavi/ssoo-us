@@ -872,7 +872,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`; los de `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
+  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`, y el
+  141 si se cierra la orden que recibe la salida: `salida_cerrada` lo trata como
+  un Ctrl+C, tanto si falla una escritura de provision (`BrokenPipeError`) como
+  si muere por SIGPIPE una orden que escribe en ella (`virt-install`, código
+  -13), y avisa con «Interrumpido: se ha cerrado la orden que recibía la salida
+  del script (un head, un tee…).» (lo comprueba `marcha-atras.bats`, con
+  `MOCK_VIRT_INSTALL_ESCRIBE`); los de `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2. `diagnosis` y `acceso` se
   lanzan desde `revisar()` (`main.py`), que convierte Ctrl+C en «Interrumpido.» y

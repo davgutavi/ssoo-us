@@ -1,10 +1,17 @@
 #!/bin/bash
 # virt-install simulado de ssoo-us: el de ci-provision (mocks/virt-install,
-# importado: no se toca) más MOCK_SENAL="virt-install:SEÑAL" y
-# MOCK_ESPERA="virt-install:FICHERO" (ver senal.bash).
+# importado: no se toca) más MOCK_SENAL="virt-install:SEÑAL",
+# MOCK_ESPERA="virt-install:FICHERO" (ver senal.bash) y
+# MOCK_VIRT_INSTALL_ESCRIBE=1: tras definir el dominio, escribe en la salida
+# como el de verdad (si quien la lee ya no está, muere por SIGPIPE).
 ORIGINAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mocks" && pwd)/virt-install"
 # shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
 . "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
 mandar_senal_si_toca virt-install "virt-install $*"
 esperar_si_toca virt-install "virt-install $*"
+if [[ -n "${MOCK_VIRT_INSTALL_ESCRIBE:-}" ]]; then
+    "$ORIGINAL" "$@" || exit
+    echo "Domain creation completed."
+    exit 0
+fi
 exec "$ORIGINAL" "$@"
