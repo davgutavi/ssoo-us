@@ -100,7 +100,9 @@ huella() {
 
 @test "ssoo-us --examen-glusterfs y cloud-init falla en server4: no da Podman por instalado" {
     MOCK_CI_RESULT_DE="${USUARIO}-server4:error" run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:"
+    assert_output --partial "  ${USUARIO}-server4: cloud-init ha terminado con errores"
     assert_output --partial "cloud-init informa de errores"
     refute_output --partial "Podman       : instalado"
     assert_output --partial "Podman       : en server4, sin confirmar (no consta que cloud-init haya terminado"
@@ -112,7 +114,8 @@ huella() {
     # («responde tras... se da por terminado»); a server4 (apt), no
     export CI_PROVISION_WAIT_TIMEOUT=8
     MOCK_EXEC_UNSUPPORTED_DE="${USUARIO}-server4" run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server4: no ha terminado de configurarse en 8s"
     assert_output --partial "${USUARIO}-server1 operativa tras"
     refute_output --partial "se da por terminado"
     assert_output --partial "AVISO: no ha(n) terminado en 8s: ${USUARIO}-server4"
@@ -128,7 +131,8 @@ huella() {
     export CI_PROVISION_SHUTDOWN_TIMEOUT=2
     # server3 se apaga en el reinicio en frío, pero no en el apagado final
     MOCK_SHUTDOWN_NUNCA_DESDE="${USUARIO}-server3:2" run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server3: encendida y sin la instantánea estado_inicial"
     assert_output --partial "AVISO: ${USUARIO}-server3 no se ha apagado en 2s: sigue encendida y sin la instantánea."
     assert_output --partial "virsh snapshot-create-as ${USUARIO}-server3 estado_inicial --atomic"
     assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
@@ -143,7 +147,8 @@ huella() {
 @test "ssoo-us --examen-glusterfs y un nodo no se apaga en el reinicio en frío: encendido, sin instantánea y fuera de la orden de revertir" {
     export CI_PROVISION_SHUTDOWN_TIMEOUT=2
     MOCK_SHUTDOWN_NUNCA_DESDE="${USUARIO}-server3:1" run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server3: encendida y sin la instantánea estado_inicial"
     assert_output --partial "${USUARIO}-server3"
     assert_output --partial "OJO: encendida y sin la instantánea estado_inicial"
     assert_output --partial "for n in server1 server2 server4; do virsh snapshot-revert"
@@ -154,7 +159,8 @@ huella() {
 
 @test "ssoo-us --examen-glusterfs y los nodos se apagan tras el arranque final: sin instantánea, y lo dice" {
     MOCK_SE_APAGA_AL_ARRANCAR=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que estas máquinas hayan quedado bien configuradas:"
     assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial (mira la nota de cada uno)"
     assert_output --partial "; sin la instantánea estado_inicial"
     assert_output --partial "Para tenerla en todos, lo más seguro es repetir la orden"
@@ -176,7 +182,7 @@ huella() {
     assert_output --partial "Estado       : apagados, cada uno con la instantánea estado_inicial (recién creado)"
     # Si no, ninguna: al revertirla fallaría
     MOCK_ISO_PERSISTENTE=1 MOCK_EJECT_NUNCA=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
     assert_output --partial "pero no se toma su instantánea: sigue enganchada la"
     assert_output --partial "virsh change-media ${USUARIO}-server1 sda --eject --config"
     assert_output --partial "OJO: apagada, pero sin la instantánea estado_inicial"
@@ -186,7 +192,8 @@ huella() {
 
 @test "ssoo-us --examen-glusterfs y falla la instantánea: avisa, quedan apagados y no da la orden de revertir" {
     MOCK_FALLA="snapshot-create-as" run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server1: apagada, pero sin la instantánea estado_inicial"
     assert_output --partial "está apagada, pero no se ha podido tomar su instantánea:"
     assert_output --partial "snapshot-create-as ha fallado (simulado)"
     assert_output --partial "OJO: apagada, pero sin la instantánea estado_inicial"
@@ -303,7 +310,8 @@ huella() {
           sleep 0.1
       done ) >/dev/null 2>&1 3>&- &
     MOCK_CI_RUNNING=4 run bash "$SCRIPT" --examen-glusterfs </dev/null
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server4: se ha apagado antes de terminar de configurarse"
     assert_output --partial "${USUARIO}-server4 se ha apagado tras"
     assert_output --partial "Lo más seguro es repetir la orden. OJO: elimina y vuelve a crear"
     refute_output --partial "--limpiar"

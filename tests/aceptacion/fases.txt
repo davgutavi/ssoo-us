@@ -261,3 +261,5 @@
 5	ssoo-us --eliminar si no puede eliminar una máquina: elimina las demás, conserva lo de esa y da la orden
 3	ssoo-us al deshacer, elimina la máquina aunque tenga estado guardado
 4	ssoo-us --gluster-cluster elimina la definición de la imagen base aunque tenga estado guardado
+3	ssoo-us cloud-init termina con errores: quita el medio, da el resumen y la ficha, y error 72
+3	ssoo-us con --no-wait, o si no se puede consultar cloud-init y se da por terminada: 0

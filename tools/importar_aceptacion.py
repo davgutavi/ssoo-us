@@ -76,6 +76,25 @@ SUSTITUCIONES_BATS = [
     PYTHONPATH="$bin" run bash "$SCRIPT" --menu --dry-run </dev/null
 """, 1, "el asistente lanza el hijo con el mismo python, no con «bash» del PATH: los "
         "argumentos se anotan con un sitecustomize"),
+    ('    MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1\n'
+     '    assert_success\n',
+     '    MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1\n'
+     '    assert_failure 72\n', 1,
+     "si la espera se agota, ssoo-us termina con 72 (creada, pero sin confirmar la configuración)"),
+    ('    MOCK_AGENT_DELAY=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1\n'
+     '    assert_success\n',
+     '    MOCK_AGENT_DELAY=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1\n'
+     '    assert_failure 72\n', 1, "ídem"),
+    ('    MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server2\n'
+     '    assert_success\n',
+     '    MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server2\n'
+     '    assert_failure 72\n', 1, "ídem"),
+    ('    MOCK_CI_RESULT=degraded run bash "$SCRIPT" server1\n    assert_success\n',
+     '    MOCK_CI_RESULT=degraded run bash "$SCRIPT" server1\n    assert_failure 72\n', 2,
+     "si cloud-init termina con errores, ssoo-us termina con 72 (creada, pero sin confirmar "
+     "la configuración)"),
+    ('    MOCK_CI_RESULT=error run bash "$SCRIPT" server1\n    assert_success\n',
+     '    MOCK_CI_RESULT=error run bash "$SCRIPT" server1\n    assert_failure 72\n', 1, "ídem"),
     (r"'^ci-provision.sh [0-9]+\.[0-9]+\.[0-9]+$'",
      r"'^ssoo-us [0-9]+\.[0-9]+\.[0-9]+(-dev)?$'", 1,
      "--version dice «ssoo-us X.Y.Z» (propuesta, pendiente del visto bueno de David)"),

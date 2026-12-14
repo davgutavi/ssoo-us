@@ -242,6 +242,9 @@ class Opciones:
         self.exigir_estado_ci = False  # True: no vale asumir (la base GlusterFS)
         self.exigir_estado_ci_de = set()  # dominios a los que tampoco (server4 con Podman)
         self.ip_vista = {}            # dominio → última IP del agente, esté lista o no
+        self.esperadas = []           # máquinas o nodos cuya configuración se espera
+        self.paradas_en_espera = {}   # las de o.paradas al terminar esa espera
+        self.sustituidas_en_espera = set()  # y las de o.sustituidas
         self.paradas = {}             # dominio → apagada | eliminada, mientras se esperaba
         self.uuids = {}               # dominio → UUID con el que lo creó esta ejecución
         self.sustituidas = set()      # eliminadas y creadas de nuevo por otra orden
@@ -1266,8 +1269,10 @@ def ejecutar_provision(o, argv):
         eliminar_maquinas(o, o.nombres)
     elif o.eliminar_todo:
         eliminar_todo(o)
-    elif o.cluster:
-        ejecutar_cluster(o)
     else:
-        ejecutar_maquina(o)
+        if o.cluster:
+            ejecutar_cluster(o)
+        else:
+            ejecutar_maquina(o)
+        fallar_si_incompletas(o)
     return 0

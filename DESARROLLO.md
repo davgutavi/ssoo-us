@@ -522,7 +522,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y diez de la 1.7.2: nueve en `provision` y una en `acceso`.
+Y once de la 1.7.2: diez en `provision` y una en `acceso`.
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -724,6 +724,21 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
   (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y
   `TestSiUnaMaquinaNoSePuedeEliminar` (`test_provision_gestion.py`).
+- **Error 72: creada, pero sin confirmar la configuración.** `ci-provision`
+  termina con 0 aunque una máquina se apague o desaparezca durante la espera,
+  cloud-init termine con errores, la espera se agote o, en el examen, algún nodo
+  se quede sin la instantánea: solo lo avisa en pantalla. Aquí termina con 72, al
+  final y con el resumen y la ficha ya hechos, para que quien lance la orden desde
+  un script lo sepa. `esperar_configuradas` anota en `o.esperadas` las máquinas o
+  los nodos que se entregan (no la imagen base, que ya falla con 70 o 71);
+  `ejecutar_provision` llama al final a `fallar_si_incompletas`, que pregunta a
+  `por_que_incompleta` por cada una. Siguen con 0 `--no-wait`, la máquina que se da
+  por terminada sin poder consultar cloud-init («asumido») y el reinicio en frío
+  que no se completa (la configuración ya había terminado): solo cuenta lo que
+  pasa durante la espera (`paradas_en_espera`, `sustituidas_en_espera`). Seis tests
+  importados de `ci-provision.bats` esperan 0 al agotarse la espera o con cloud-init
+  terminado con errores: el importador los cambia a 72 (`SUSTITUCIONES_BATS`). Lo comprueban `espera.bats`, `examen.bats` y
+  `TestSiNoConstaQueHayanQuedadoBien` (`test_provision_crear.py`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -937,8 +952,9 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo) y el 141 (la salida
-  cortada: ver las diferencias de la 1.7.2), que son de `ssoo-us`; los de
+  45, 70 y 71), más el 24 (otra ejecución en el silo), el 72 (creada, pero sin
+  confirmar la configuración) y el 141 (la salida cortada), que son de
+  `ssoo-us` (ver las diferencias de la 1.7.2); los de
   `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2. `diagnosis` y `acceso` se

@@ -1036,7 +1036,7 @@ PY
     assert_output --partial "20G"
     # Como cloud-init >= 23.4: escribe "done" pero sale con código 2
     MOCK_CI_RESULT=degraded run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
     assert_output --partial "informa de errores"
 }
 
@@ -1085,7 +1085,7 @@ PY
 
 @test "si cloud-init no termina pero el agente ya da la IP, el aviso y el resumen la muestran" {
     MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
     assert_output --partial "ya responde en 192.168.7."
     refute_output --partial "consúltala con"
     assert_output --regexp "IP           : 192\\.168\\.7\\.[0-9]+ \\(DHCP\\)"
@@ -1324,14 +1324,14 @@ PY
 
 @test "si cloud-init termina con error, lo dice pero no aborta" {
     MOCK_CI_RESULT=error run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
     assert_output --partial "informa de errores"
     assert_output --partial "cloud-init status --long"
 }
 
 @test "si se agota el tiempo: aviso, sin expulsar el medio, y el resumen igualmente" {
     MOCK_AGENT_DELAY=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
     assert_output --partial "no ha(n) terminado en 3s"
     [ "$(llamadas 'change-media')" -eq 0 ]
     assert_output --partial "consúltala con"
@@ -1661,7 +1661,7 @@ PY
     MOCK_CI_RESULT=degraded run bash "$SCRIPT" --glusterfs gluster-base
     assert_failure 71
     MOCK_CI_RESULT=degraded run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
     assert_output --partial "informa de errores"
 }
 
@@ -1931,7 +1931,7 @@ PY
     run virsh dumpxml "${USUARIO}-server1"
     assert_output --partial "<on_reboot>destroy</on_reboot>"
     MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server2
-    assert_success
+    assert_failure 72
     [ "$(llamadas '^virsh start')" -eq 0 ]
     assert_output --partial "se apagan en su primer reinicio"
 }

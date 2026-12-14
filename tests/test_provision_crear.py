@@ -554,3 +554,72 @@ class TestPermisosDeLaCopiaDeUbuntuBase(unittest.TestCase):
         finally:
             os.umask(anterior)
         self.assertEqual(su.stat.S_IMODE(os.stat(s.ruta("server1.qcow2")).st_mode), 0o644)
+
+
+class TestSiNoConstaQueHayanQuedadoBien(unittest.TestCase):
+    """Error 72 al final si alguna máquina esperada no consta que haya quedado bien
+    configurada; 0 si todas constan, o se dan por terminadas."""
+
+    def opciones(self, **estado):
+        o = su.Opciones()
+        o.prefijo_dominio, o.esperas = "alu0000", {"WAIT_TIMEOUT": 180}
+        o.esperadas = ["alu0000-server%d" % i for i in (1, 2, 3, 4, 5, 6)]
+        o.estado_ci = {"alu0000-server1": "done", "alu0000-server2": "asumido",
+                       "alu0000-server3": "error", "alu0000-server5": "done",
+                       "alu0000-server6": "done"}
+        o.paradas = {"alu0000-server5": "apagada", "alu0000-server6": "eliminada"}
+        o.paradas_en_espera = dict(o.paradas)
+        for clave, valor in estado.items():
+            setattr(o, clave, valor)
+        return o
+
+    def test_cada_caso_con_su_motivo(self):
+        o = self.opciones()
+        o.sustituidas = o.sustituidas_en_espera = {"alu0000-server6"}
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(o)
+        self.assertEqual(c.exception.codigo, 72)
+        m = c.exception.mensaje
+        self.assertTrue(m.startswith(
+            "La orden ha terminado, pero no consta que estas máquinas hayan quedado bien "
+            "configuradas:\n"
+            "  alu0000-server3: cloud-init ha terminado con errores\n"
+            "  alu0000-server4: no ha terminado de configurarse en 180s\n"
+            "  alu0000-server5: se ha apagado antes de terminar de configurarse\n"
+            "  alu0000-server6: otra orden la ha eliminado y vuelto a crear con el mismo nombre\n"
+            "Qué hacer con cada una está en los avisos de arriba. Para examinarlas por dentro:\n"),
+            m)
+        # Solo las que siguen ahí (ni la apagada ni la eliminada)
+        self.assertTrue(m.endswith(" diagnosis server3\n  %s diagnosis server4"
+                                   % su.nombre_programa()), m)
+
+    def test_con_prefijo_no_sugiere_diagnosis(self):
+        o = self.opciones(prefijo_opt="demo")
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(o)
+        self.assertNotIn("diagnosis", c.exception.mensaje)
+
+    def test_una_sola(self):
+        o = self.opciones(esperadas=["alu0000-server6"])
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(o)
+        self.assertEqual(c.exception.mensaje,
+                         "La orden ha terminado, pero no consta que esta máquina haya quedado "
+                         "bien configurada:\n  alu0000-server6: se ha eliminado durante la espera\n"
+                         "Qué hacer con cada una está en los avisos de arriba.")
+
+    def test_todas_bien_o_dadas_por_terminadas_o_sin_esperar(self):
+        su.fallar_si_incompletas(self.opciones(esperadas=["alu0000-server1",
+                                                          "alu0000-server2"]))
+        su.fallar_si_incompletas(self.opciones(esperadas=[]))
+
+    def test_examen_sin_instantanea(self):
+        o = self.opciones(esperadas=["alu0000-server1", "alu0000-server2"], examen=True,
+                          con_instantanea=["alu0000-server1"],
+                          notas_entrega={"alu0000-server2": "encendida y sin la instantánea "
+                                                            "estado_inicial"})
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(o)
+        self.assertIn("\n  alu0000-server2: encendida y sin la instantánea estado_inicial\n",
+                      c.exception.mensaje)
+        self.assertNotIn("server1:", c.exception.mensaje)

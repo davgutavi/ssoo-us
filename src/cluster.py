@@ -351,7 +351,7 @@ def ejecutar_cluster(o):
             # server4 instala Podman con apt: darlo por terminado sin saberlo
             # podría cortar la instalación con el reinicio en frío
             o.exigir_estado_ci_de.add("%s-%s" % (o.prefijo_dominio, NODO_PODMAN))
-        esperar_maquinas(o, nodos)
+        esperar_configuradas(o, nodos)
         listos = [vm for vm in nodos if o.estado_ci.get(vm)]
         sin_terminar = [vm for vm in nodos if not o.estado_ci.get(vm)]
         for vm in listos:

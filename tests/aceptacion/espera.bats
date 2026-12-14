@@ -37,7 +37,9 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
 @test "ssoo-us la máquina se apaga durante la espera: deja de esperarla, lo dice y propone --limpiar" {
     apagar_al_crearse "${USUARIO}-server1"
     MOCK_AGENT_DELAY=999 run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
+    assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:"
+    assert_output --partial "  ${USUARIO}-server1: se ha apagado antes de terminar de configurarse"
     assert_output --regexp "AVISO: ${USUARIO}-server1 se ha apagado tras [0-9]s, antes de que constara"
     assert_output --partial "repite la orden añadiendo --limpiar"
     refute_output --partial "no ha(n) terminado en"
@@ -56,7 +58,8 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
 @test "ssoo-us la máquina falla (crashed) durante la espera: igual que si se apaga" {
     apagar_al_crearse "${USUARIO}-server1" crashed
     MOCK_AGENT_DELAY=999 run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server1: se ha apagado antes de terminar de configurarse"
     assert_output --partial "${USUARIO}-server1 se ha apagado tras"
 }
 
@@ -75,7 +78,8 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     apagar_al_crearse "${USUARIO}-server2"
     # running al principio, para que el nodo se apague antes de que terminen todos
     MOCK_CI_RUNNING=4 run bash "$SCRIPT" --gluster-cluster --base mibase.qcow2 --imagen noble
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server2: se ha apagado antes de terminar de configurarse"
     assert_output --partial "${USUARIO}-server2 se ha apagado tras"
     assert_output --partial "a medio configurar: ${USUARIO}-server2"
     # --limpiar los rehace todos, y hay que decirlo; con --base no se habla de la base
@@ -95,7 +99,8 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
 @test "ssoo-us un nodo se apaga y la base se ha construido en la misma orden: propone aprovecharla con --base" {
     apagar_al_crearse "${USUARIO}-server4"
     MOCK_CI_RUNNING=4 run bash "$SCRIPT" --gluster-cluster
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server4: se ha apagado antes de terminar de configurarse"
     assert_output --partial "${USUARIO}-server4 se ha apagado tras"
     assert_output --partial "añade también: --base gluster-base.qcow2"
     # Y esa orden vale: conserva la base y rehace los nodos
@@ -108,7 +113,8 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
 @test "ssoo-us la máquina se elimina durante la espera: deja de esperarla, sin resumen ni ficha" {
     eliminar_al_crearse "${USUARIO}-server1"
     MOCK_AGENT_DELAY=999 run bash "$SCRIPT" server1
-    assert_success
+    assert_failure 72
+    assert_output --partial "  ${USUARIO}-server1: se ha eliminado durante la espera"
     assert_output --partial "${USUARIO}-server1 ya no existe: se ha eliminado durante la espera"
     refute_output --partial "no ha(n) terminado en"
     refute_output --partial "--limpiar"
@@ -121,7 +127,8 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     qemu-img create -q -f qcow2 "$SILO/mibase.qcow2" 40G
     eliminar_al_crearse "${USUARIO}-server2"
     MOCK_CI_RUNNING=4 run bash "$SCRIPT" --gluster-cluster --base mibase.qcow2 --imagen noble
-    assert_success
+    assert_failure 72
+    assert_output --partial "se ha eliminado durante la espera"
     assert_output --partial "${USUARIO}-server2 ya no existe"
     assert_output --partial "hostname server2  OJO: eliminada mientras se creaba"
     [ ! -e "$SILO/server2-ficha.txt" ]
@@ -149,4 +156,28 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     refute_output --partial "✔ ${USUARIO}-server1 reiniciada"
     refute_output --partial "no han vuelto a responder"
     refute_output --partial "--limpiar"
+}
+
+@test "ssoo-us cloud-init termina con errores: quita el medio, da el resumen y la ficha, y error 72" {
+    MOCK_CI_RESULT_DE="${USUARIO}-server1:error" run bash "$SCRIPT" server1
+    assert_failure 72
+    assert_output --partial "cloud-init informa de errores"
+    assert_output --partial "IP           :"
+    assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:"
+    assert_output --partial "  ${USUARIO}-server1: cloud-init ha terminado con errores"
+    assert_output --partial "ssoo-us diagnosis server1"
+    assert_output --partial "Lo creado se conserva: no se deshace nada."
+    [ -e "$SILO/server1-ficha.txt" ]
+    dominio_existe "${USUARIO}-server1"
+    [ "$(llamadas 'change-media')" -ge 1 ]
+}
+
+@test "ssoo-us con --no-wait, o si no se puede consultar cloud-init y se da por terminada: 0" {
+    run bash "$SCRIPT" --no-wait server1
+    assert_success
+    refute_output --partial "ERROR [72]"
+    MOCK_EXEC_UNSUPPORTED=1 run bash "$SCRIPT" --limpiar --si server2
+    assert_success
+    assert_output --partial "se da por terminado"
+    refute_output --partial "ERROR [72]"
 }

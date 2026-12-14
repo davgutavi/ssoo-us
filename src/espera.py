@@ -233,6 +233,57 @@ def esperar_maquinas(o, vms):
         time.sleep(o.esperas["POLL_SECS"])
 
 
+def esperar_configuradas(o, vms):
+    """esperar_maquinas, para las máquinas o los nodos que se entregan: si al final
+    no consta que hayan quedado bien, fallar_si_incompletas lo dice (error 72)."""
+    o.esperadas = list(vms)
+    terminadas = esperar_maquinas(o, vms)
+    # Lo que pasa después (se apaga tras el reinicio en frío, otra orden la
+    # elimina) ya no es de la configuración
+    o.paradas_en_espera = {vm: o.paradas[vm] for vm in vms if vm in o.paradas}
+    o.sustituidas_en_espera = {vm for vm in vms if vm in o.sustituidas}
+    return terminadas
+
+
+def por_que_incompleta(o, vm):
+    """Por qué no consta que una máquina esperada haya quedado bien configurada,
+    o None si consta (o se da por terminada sin poder consultar cloud-init)."""
+    if vm in o.sustituidas_en_espera:
+        return "otra orden la ha eliminado y vuelto a crear con el mismo nombre"
+    if o.paradas_en_espera.get(vm) == "eliminada":
+        return "se ha eliminado durante la espera"
+    if o.paradas_en_espera.get(vm) == "apagada":
+        return "se ha apagado antes de terminar de configurarse"
+    if not o.estado_ci.get(vm):
+        return "no ha terminado de configurarse en %ds" % o.esperas["WAIT_TIMEOUT"]
+    if o.estado_ci[vm] == "error":
+        return "cloud-init ha terminado con errores"
+    if o.examen and vm not in o.con_instantanea:
+        return o.notas_entrega.get(vm, "sin la instantánea %s" % INSTANTANEA_INICIAL)
+    return None
+
+
+def fallar_si_incompletas(o):
+    """Error 72, al final y con el resumen ya mostrado, si alguna máquina esperada
+    no consta que haya quedado bien configurada. Lo creado se conserva: los avisos
+    de la espera ya dicen qué hacer con cada una."""
+    motivos = [(vm, por_que_incompleta(o, vm)) for vm in o.esperadas]
+    motivos = [(vm, m) for vm, m in motivos if m]
+    if not motivos:
+        return
+    varias = len(motivos) > 1
+    msg = ("La orden ha terminado, pero no consta que estas máquinas hayan quedado bien "
+           "configuradas:" if varias else
+           "La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:")
+    msg += "".join("\n  %s: %s" % (vm, m) for vm, m in motivos)
+    msg += "\nQué hacer con cada una está en los avisos de arriba."
+    existen = [vm[len(o.prefijo_dominio) + 1:] for vm, _ in motivos if vm not in o.paradas]
+    if existen and not prefijo_en_orden(o):
+        msg += " Para examinarla%s por dentro:" % ("s" if len(existen) > 1 else "")
+        msg += "".join("\n  %s diagnosis %s" % (nombre_programa(), m) for m in existen)
+    fallar(72, msg)
+
+
 def apagar_maquina(o, vm):
     """Apaga una máquina de forma limpia y espera a que esté parada. False si no
     se ha apagado en SHUTDOWN_TIMEOUT."""
