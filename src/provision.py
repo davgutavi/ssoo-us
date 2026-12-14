@@ -1227,10 +1227,14 @@ def salida_cerrada(o):
     «| tee» al que ha matado el mismo Ctrl+C): falla una escritura de provision
     o muere por SIGPIPE una orden que escribe en ella (virt-install). Es una
     interrupción, no un fallo de la herramienta: como Ctrl+C, y 141, que es 128
-    más SIGPIPE, como en la shell."""
+    más SIGPIPE, como en la shell. Si no había creado nada (--listar, --dry-run),
+    no hay nada que contar: sale sin más, como diagnosis y acceso."""
     ignorar_senales()
     registrar("se ha cerrado la salida")
-    al_salir(o, 141, salida_cerrada=True)
+    if o.creacion_completa or o.dominios_creados or o.discos_creados or o.dirs_creados:
+        al_salir(o, 141, salida_cerrada=True)
+    else:
+        soltar_terminal()
     return 141
 
 

@@ -184,6 +184,8 @@ class TestRed(Acceso):
         self.assertIn("Nada responde en el puerto 22 de 192.168.7.140", texto)
         # Con IP fija, ni el DHCP (--source lease) ni las tablas ARP la conocen
         self.assertIn("virsh domifaddr %s --source agent" % DOMINIO, texto)
+        # El agente tarda en contestar al arrancar: --listar da también la fija
+        self.assertIn("ssoo-us provision --listar", texto)
 
 
 class TestSsh(Acceso):

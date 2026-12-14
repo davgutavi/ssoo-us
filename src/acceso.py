@@ -363,8 +363,12 @@ def comprobar_puerto(dominio, ip):
                         detalle=["ssh dice «Connection timed out» o «No route to host»."],
                         efecto="o la máquina todavía arranca, o esa no es su IP.",
                         arreglo=["Espere un minuto y repita.",
-                                 "Si sigue igual, compruebe su IP:",
-                                 "$ virsh domifaddr %s --source agent" % dominio]))
+                                 "Si sigue igual, compruebe su IP (la da su agente QEMU, que "
+                                 "tarda en contestar al arrancar):",
+                                 "$ virsh domifaddr %s --source agent" % dominio,
+                                 "Si la creó con ssoo-us provision, también la da la lista de "
+                                 "sus máquinas:",
+                                 "$ ssoo-us provision --listar"]))
     return rs, False
 
 

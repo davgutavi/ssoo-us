@@ -201,3 +201,14 @@ salida_cortada_en() {
     refute_output --partial "OJO: no se ha expulsado el medio"
     dominio_existe "${USUARIO}-server1"
 }
+
+@test "ssoo-us --listar con la orden que recibe la salida cerrada: sale con 141 sin más" {
+    run bash "$SCRIPT" server1
+    assert_success
+    # «virsh list» es lo primero que hace --listar
+    salida_cortada_en list --listar
+    [ "$status" -eq 141 ]
+    refute_output --partial "Interrumpido"
+    refute_output --partial "Traceback"
+    dominio_existe "${USUARIO}-server1"
+}
