@@ -229,6 +229,40 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
         self.assertIn("provision --eliminar server1 server2", texto)
         self.assertIn("(espera a que termine)", texto)
 
+    def test_solo_se_conservan_los_ficheros_de_la_maquina_en_duda(self):
+        # Dos máquinas: la primera se elimina bien y libvirt deja de contestar
+        # con la segunda. Lo de la primera se borra; lo de la segunda, no
+        o = self.s.o
+        open(self.s.ruta("server2.qcow2"), "w").close()
+        su.generar_cloudinit(o, "alu0000-server2", "server2", "", "normal")
+        o.discos_creados.append(self.s.ruta("server2.qcow2"))
+        o.dominios_creados = ["alu0000-server1", "alu0000-server2"]
+        o.ficheros_de = {
+            "alu0000-server1": [self.s.ruta("server1.qcow2"), self.s.ruta("server1-vdb.qcow2"),
+                                self.s.ruta("cloudinit-alu0000-server1")],
+            "alu0000-server2": [self.s.ruta("server2.qcow2"),
+                                self.s.ruta("cloudinit-alu0000-server2")]}
+
+        def no_contesta(argv):
+            if argv[1:3] == ["destroy", "alu0000-server2"]:
+                raise su.TiempoAgotado(argv, 60)
+        with self.libvirt(no_contesta), contextlib.redirect_stderr(io.StringIO()) as errores:
+            su.al_salir(o, 130, interrumpido=True)
+        self.assertEqual(sorted(os.listdir(o.silo)), ["cloudinit-alu0000-server2", "server2.qcow2"])
+        self.assertIn("provision --eliminar server2\n", errores.getvalue())
+
+    def test_si_no_se_sabe_de_quien_es_cada_fichero_se_conserva_todo(self):
+        o = self.s.o
+        antes = sorted(os.listdir(o.silo))
+        o.ficheros_de = {}
+
+        def no_contesta(argv):
+            if argv[1] == "destroy":
+                raise su.TiempoAgotado(argv, 60)
+        with self.libvirt(no_contesta), contextlib.redirect_stderr(io.StringIO()):
+            su.al_salir(o, 130, interrumpido=True)
+        self.assertEqual(sorted(os.listdir(o.silo)), antes)
+
 
 class TestEjecucionesSimultaneas(unittest.TestCase):
     """Dos ejecuciones del mismo alumno a la vez no se pisan: un bloqueo por

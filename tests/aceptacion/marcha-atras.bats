@@ -71,6 +71,27 @@ setup() {
     assert_output --partial "provision --eliminar server1"
 }
 
+@test "ssoo-us si libvirt deja de contestar con un nodo mientras deshace: solo se conserva lo de ese nodo" {
+    # Falla el virt-install del tercer nodo (el cuarto); al deshacer, server1 se
+    # elimina y libvirt deja de contestar con server2. De server3 (anotado antes
+    # de lanzar virt-install) ya no se puede saber si llegó a definirse
+    export MOCK_VIRT_INSTALL_FALLA_EN=4 MOCK_CUELGA="destroy" MOCK_CUELGA_DE="${USUARIO}-server2"
+    export CI_PROVISION_VIRSH_TIMEOUT=2
+    run bash "$SCRIPT" --gluster-cluster
+    assert_failure
+    refute_output --partial "Traceback"
+    assert_output --partial "dominio '${USUARIO}-server1' eliminado"
+    assert_output --partial "dominio '${USUARIO}-server2': libvirt no contesta"
+    assert_output --partial "provision --eliminar server2 server3"$'\n'
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/server1-vdb.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    [ -e "$SILO/server2.qcow2" ]
+    [ -e "$SILO/server2-vdb.qcow2" ]
+    [ -e "$SILO/cloudinit-${USUARIO}-server2" ]
+    [ -e "$SILO/server3.qcow2" ]
+}
+
 @test "ssoo-us al deshacer, la máquina es suya aunque lleve además otro medio, como el de cloud-init" {
     # virt-install define la máquina y falla; su definición lleva también la ISO
     # de cloud-init, que no es un disco creado por esta ejecución

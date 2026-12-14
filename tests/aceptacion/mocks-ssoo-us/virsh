@@ -23,6 +23,7 @@
 #                           puede consultar cloud-init), solo para ese dominio
 #   MOCK_CUELGA="orden ..."  esas órdenes no contestan (como libvirt bloqueado):
 #                           esperan hasta que las maten
+#   MOCK_CUELGA_DE=DOMINIO  con MOCK_CUELGA, solo las que llevan ese dominio
 #   MOCK_SENAL, MOCK_SENAL_CIERRA  mandar una señal a provision antes de una
 #                           orden de virsh (ver senal.bash)
 #   MOCK_ESPERA="ORDEN:FICHERO"  parar en una orden de virsh (ver senal.bash)
@@ -121,7 +122,8 @@ if [[ "$cmd" == dominfo && -n "${MOCK_APARECE_EN_DOMINFO:-}" &&
     fi
 fi
 
-if [[ " ${MOCK_CUELGA:-} " == *" $cmd "* ]]; then
+if [[ " ${MOCK_CUELGA:-} " == *" $cmd "* &&
+      ( -z "${MOCK_CUELGA_DE:-}" || "${2:-}" == "$MOCK_CUELGA_DE" ) ]]; then
     echo "virsh $* (no contesta)" >> "$S/log"
     exec sleep 30
 fi

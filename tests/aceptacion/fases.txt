@@ -234,6 +234,7 @@
 3	ssoo-us si se cierra la terminal durante la creación: lo deshace igual
 5	ssoo-us --listar si libvirt no contesta: error 38 sin quedarse esperando
 3	ssoo-us si libvirt deja de contestar mientras deshace: conserva los discos y dice cómo eliminarlo
+3	ssoo-us si libvirt deja de contestar con un nodo mientras deshace: solo se conserva lo de ese nodo
 3	ssoo-us al deshacer, la máquina es suya aunque lleve además otro medio, como el de cloud-init
 3	ssoo-us si al deshacer no se puede comprobar de quién es la máquina, o eliminarla, se conservan sus discos
 3	ssoo-us si se cierra la orden que recibe la salida mientras se crea la máquina: lo deshace y sale con 141

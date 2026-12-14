@@ -137,6 +137,8 @@ def crear_maquina(o, vm, host, ip, modo, disco, base, extras=()):
     rollback. Lo usan la máquina suelta, la base GlusterFS y cada nodo."""
     generar_cloudinit(o, vm, host, ip, modo)
     construir_comando(o, vm, o.ram_mb, o.vcpus, [disco] + list(extras))
+    # Si al deshacer no se puede eliminar el dominio, esto es lo que se conserva
+    o.ficheros_de[vm] = [disco] + list(extras) + [o.workdir]
 
     print("→ Creando el disco %s (%s, %s)…" % (os.path.basename(disco),
                                              origen_disco_principal(o, base), o.tam_disco))

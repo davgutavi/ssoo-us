@@ -2495,6 +2495,8 @@ def crear_maquina(o, vm, host, ip, modo, disco, base, extras=()):
     rollback. Lo usan la máquina suelta, la base GlusterFS y cada nodo."""
     generar_cloudinit(o, vm, host, ip, modo)
     construir_comando(o, vm, o.ram_mb, o.vcpus, [disco] + list(extras))
+    # Si al deshacer no se puede eliminar el dominio, esto es lo que se conserva
+    o.ficheros_de[vm] = [disco] + list(extras) + [o.workdir]
 
     print("→ Creando el disco %s (%s, %s)…" % (os.path.basename(disco),
                                              origen_disco_principal(o, base), o.tam_disco))
@@ -4528,6 +4530,7 @@ class Opciones:
 
         # Registro de lo creado, para deshacerlo si algo falla a medias
         self.dominios_creados = []
+        self.ficheros_de = {}         # dominio → sus discos y su carpeta cloud-init
         self.expulsados = set()        # máquinas a las que ya se les ha quitado el medio de cloud-init
         self.discos_creados = []
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
@@ -5357,6 +5360,30 @@ def de_esta_ejecucion(o, dominio):
     return any(os.path.realpath(f) in propios for f in fuentes_de_domblklist(salida))
 
 
+def conservar_ficheros_de(o, dudosos):
+    """Las máquinas que pueden seguir definidas conservan sus discos y su
+    carpeta cloud-init (sin sus discos no se pueden arrancar ni eliminar bien),
+    y se dice cómo eliminarlas. Si de alguna no se sabe cuáles son, se conserva
+    todo lo creado en esta ejecución."""
+    if all(d in o.ficheros_de for d in dudosos):
+        suyos = {os.path.realpath(f) for d in dudosos for f in o.ficheros_de[d]}
+    else:
+        suyos = {os.path.realpath(f) for f in o.discos_creados + o.dirs_creados}
+
+    def es_suyo(ruta):
+        return os.path.realpath(ruta) in suyos
+    nombres = [d[len(o.prefijo_dominio) + 1:] for d in dudosos]
+    avisar("  - se conservan sus discos y sus ficheros cloud-init (una máquina sin sus discos\n"
+           "    no se puede arrancar ni eliminar bien). Después, %s con:\n"
+           "      %s %s--eliminar %s" % ("elimínalas" if len(nombres) > 1 else "elimínala",
+                                         orden_provision(), prefijo_en_orden(o), " ".join(nombres)))
+    for ruta in o.discos_creados + o.dirs_creados:
+        if es_suyo(ruta) and os.path.lexists(ruta):
+            avisar("  - se conserva '%s'" % ruta)
+    o.discos_creados = [f for f in o.discos_creados if not es_suyo(f)]
+    o.dirs_creados = [f for f in o.dirs_creados if not es_suyo(f)]
+
+
 def revertir_cambios(o):
     if not o.dominios_creados and not o.discos_creados:
         return
@@ -5392,15 +5419,7 @@ def revertir_cambios(o):
         avisar("  - dominio '%s': libvirt no contesta" % dominio)
         dudosos.append(dominio)
     if dudosos:
-        nombres = [d[len(o.prefijo_dominio) + 1:] for d in dudosos]
-        avisar("  - se conservan sus discos y sus ficheros cloud-init (una máquina sin sus discos\n"
-               "    no se puede arrancar ni eliminar bien). Cuando libvirt conteste, elimínalo todo con:\n"
-               "      %s %s--eliminar %s" % (orden_provision(), prefijo_en_orden(o), " ".join(nombres)))
-        conservados = o.discos_creados + o.dirs_creados
-        o.discos_creados, o.dirs_creados = [], []
-        for ruta in conservados:
-            if os.path.lexists(ruta):
-                avisar("  - se conserva '%s'" % ruta)
+        conservar_ficheros_de(o, dudosos)
     for disco in o.discos_creados:
         if not os.path.exists(disco):
             continue
