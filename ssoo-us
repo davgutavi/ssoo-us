@@ -4743,6 +4743,9 @@ def analizar_opciones(o, argv):
             valor = argv[i + 1]
             if valor == "":
                 fallar(11, "La opción %s no admite un valor vacío." % a)
+            if a == "--ssh-pass" and valor != "-":
+                # Aunque luego se repita con «-»: esta sigue en la orden
+                o.ssh_pass_en_la_orden = True
             if a == "--tam":
                 o.tam_disco, o.tam_explicito = valor, True
             else:
@@ -4781,7 +4784,6 @@ def analizar_opciones(o, argv):
             o.args.append(a)
         i += 1
 
-    o.ssh_pass_en_la_orden = o.ssh_pass not in ("", "-")
     if o.ssh_pass == "-" and not o.examen:   # con --examen-glusterfs no se admite
         o.ssh_pass = leer_contrasena()
 

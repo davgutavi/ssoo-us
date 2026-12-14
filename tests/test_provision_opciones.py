@@ -199,6 +199,7 @@ class TestContrasenaEnLaOrden(unittest.TestCase):
     """--ssh-pass CONTRASEÑA: se avisa de que la ven los demás usuarios."""
 
     def test_solo_con_el_valor_en_la_orden(self):
+        """Solo con la contraseña escrita en la orden; con «-», no."""
         self.assertTrue(opciones("--ssh-pass", "Secreta1", "s").ssh_pass_en_la_orden)
         self.assertFalse(opciones("s").ssh_pass_en_la_orden)
         os.environ["CI_PROVISION_SSH_PASS"] = "DelAsistente1"
@@ -209,7 +210,17 @@ class TestContrasenaEnLaOrden(unittest.TestCase):
         self.assertEqual(o.ssh_pass, "DelAsistente1")
         self.assertFalse(o.ssh_pass_en_la_orden)
 
+    def test_con_la_opcion_repetida_cuenta_cualquier_valor(self):
+        """La primera sigue en la orden aunque la última sea «-»."""
+        os.environ["CI_PROVISION_SSH_PASS"] = "DelAsistente1"
+        try:
+            o = opciones("--ssh-pass", "Secreta1", "--ssh-pass", "-", "s")
+        finally:
+            os.environ.pop("CI_PROVISION_SSH_PASS", None)
+        self.assertTrue(o.ssh_pass_en_la_orden)
+
     def test_el_aviso_va_a_la_salida_de_errores(self):
+        """Por la salida de errores, y sin la contraseña."""
         for argv, avisa in ((("--ssh-pass", "Secreta1", "s"), True), (("s",), False)):
             salida, errores = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
@@ -218,6 +229,19 @@ class TestContrasenaEnLaOrden(unittest.TestCase):
             self.assertEqual("'--ssh-pass -': te la pide por teclado." in errores.getvalue(),
                              avisa, argv)
             self.assertNotIn("Secreta1", errores.getvalue())
+
+    def test_la_equivalencia_quita_el_mismo_texto(self):
+        """tools/equivalencia.py lo quita antes de comparar con ci-provision:
+        tiene que ser exactamente el que se escribe."""
+        sys.path.insert(0, os.path.join(os.path.dirname(SCRIPT), "tools"))
+        try:
+            import equivalencia
+        finally:
+            sys.path.pop(0)
+        errores = io.StringIO()
+        with contextlib.redirect_stderr(errores):
+            su.avisar_contrasena_en_la_orden(opciones("--ssh-pass", "Secreta1", "s"))
+        self.assertEqual(errores.getvalue(), equivalencia.AVISO_CONTRASENA)
 
 
 class TestAyuda(unittest.TestCase):

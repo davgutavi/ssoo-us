@@ -71,6 +71,15 @@ setup() {
     assert_success
     assert_output --partial "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor"
     assert_output --partial "'--ssh-pass -': te la pide por teclado."
+    # Creando la máquina de verdad, antes que nada
+    run bash "$SCRIPT" --ssh-pass Secreta1 web
+    assert_success
+    [[ "${lines[0]}" == "Aviso: la contraseña de --ssh-pass"* ]]
+    assert_output --partial "Creando el disco web.qcow2"
+    # Y en el clúster
+    run bash "$SCRIPT" --dry-run --gluster-cluster --ssh-pass Clave1
+    assert_success
+    assert_output --partial "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor"
     # Con '-' (la contraseña llega por teclado o, desde el asistente, por el entorno)
     export CI_PROVISION_SSH_PASS=Secreta1
     run bash "$SCRIPT" --dry-run --ssh-pass - server1

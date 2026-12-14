@@ -581,9 +581,10 @@ OPCIONES_DE_DISCO = re.compile(
 ESPERA_A_QUE_TERMINE = " (espera a que termine):"
 
 # El aviso de --ssh-pass CONTRASEÑA (DESARROLLO.md)
-AVISO_CONTRASENA = ("Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
-                    "mientras se ejecuta esta orden, y queda en tu historial. Para que no se vea, usa\n"
-                    "'--ssh-pass -': te la pide por teclado.\n")
+AVISO_CONTRASENA = (
+    "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
+    "mientras se ejecuta esta orden, y queda en tu historial. Para que no se vea, usa\n"
+    "'--ssh-pass -': te la pide por teclado.\n")
 
 
 def sin_lo_propio(b, ea, eb):
