@@ -285,11 +285,12 @@ silo que queden sin máquina (con `--si` **los borra también, sin preguntar**).
 imágenes cloud (`noble-server-cloudimg-amd64.img` y `debian12.qcow2`) no se tocan nunca. Con `--dry-run`, las tres opciones solo enseñan
 lo que harían.
 
-Eliminar una máquina elimina también sus instantáneas y su estado guardado (el
-que deja `virsh managedsave`). Si libvirt no deja eliminar alguna, `--eliminar` y
-`--eliminar-todo` siguen con las demás, conservan los discos, los ficheros
-cloud-init y la ficha de esa máquina y terminan con el error 22, que dice qué ha
-fallado y cómo eliminarla a mano.
+Eliminar una máquina elimina también sus instantáneas, su estado guardado (el
+que deja `virsh managedsave`), sus puntos de control y su NVRAM. Si libvirt no deja
+eliminar alguna, `--eliminar` y `--eliminar-todo` siguen con las demás. Esa máquina
+queda apagada, y se conservan sus discos, sus ficheros cloud-init, su ficha y la
+imagen base de sus discos. Terminan con el error 22, que dice qué ha fallado, qué
+se conserva y qué orden repetir; si vuelve a fallar, cómo eliminarla a mano.
 
 ---
 

@@ -151,7 +151,9 @@ setup() {
     assert_failure 22
     refute_output --partial "Traceback"
     assert_output --partial "✔ máquina ${USUARIO}-server2 eliminada"
-    assert_output --partial "undefine ha fallado (simulado)"
+    assert_output --partial "No se ha podido eliminar la máquina:"$'\n'"  ${USUARIO}-server1: undefine ha fallado (simulado)"
+    assert_output --partial "Ha quedado apagada, y se conserva lo suyo:"
+    assert_output --partial "provision --eliminar server1"$'\n'
     assert_output --partial "virsh undefine ${USUARIO}-server1 --snapshots-metadata --managed-save --checkpoints-metadata --nvram"
     dominio_existe "${USUARIO}-server1"
     [ -e "$SILO/server1.qcow2" ]

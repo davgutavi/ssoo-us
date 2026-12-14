@@ -708,11 +708,18 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `--snapshots-metadata --managed-save --checkpoints-metadata --nvram`
   (`orden_undefine`); libvirt 8.0 las admite todas y, sin estado guardado ni
   NVRAM, no fallan. Además, si una máquina no se puede eliminar, `--eliminar` y
-  `--eliminar-todo` siguen con las demás (`ejecutar_eliminacion` devuelve las que
-  fallan) y conservan lo suyo, que el plan anota en `de_maquina`: sus discos, su
-  carpeta cloud-init y su ficha. Al final, `fallar_si_no_se_eliminaron` da el error
-  22 con el error de libvirt, la orden a mano y el `--eliminar` que borra lo que
-  queda. `--limpiar` y el examen se siguen parando en el primer fallo (error 21):
+  `--eliminar-todo` siguen con las demás (`ejecutar_eliminacion` anota las que
+  fallan en `plan.fallidas`) y conservan lo suyo, que el plan anota en
+  `de_maquina` (sus discos, su carpeta cloud-init y su ficha), y toda la cadena de
+  imágenes base de sus discos (`lo_que_se_conserva`): `filtrar_borrables` había
+  decidido qué se borraba contando con que la máquina desaparecía, así que sin
+  esto se borraría, por ejemplo, la imagen base del clúster. Vale también para los
+  discos sin máquina de `--eliminar-todo`. Al final, `fallar_si_no_se_eliminaron`
+  da el error 22: el motivo (la última línea del error de libvirt), que la máquina
+  ha quedado apagada, lo que se conserva, la orden que hay que repetir (en
+  `--eliminar`, los nombres que aún tienen algo) y, si vuelve a fallar, el
+  `undefine` a mano y el `rm` de los discos que no llevan su nombre
+  (`sin_su_nombre`), que la orden ya no encontraría. `--limpiar` y el examen se siguen parando en el primer fallo (error 21):
   no deben crear nada si no han podido eliminar algo. `tools/equivalencia.py`
   quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
   (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y

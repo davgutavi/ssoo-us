@@ -168,17 +168,21 @@ def libvirt_que_falla(dominios, falla, listas=None, ordenes=None):
 
 class TestSiUnaMaquinaNoSePuedeEliminar(unittest.TestCase):
     """Si libvirt no deja eliminar una máquina, se eliminan las demás, se
-    conserva lo de esa y el error 22 dice cómo terminar a mano."""
+    conserva lo de esa (con las imágenes base de sus discos) y el error 22 dice
+    qué ha pasado y cómo terminar."""
 
     def test_eliminar_todo_sigue_con_lo_demas(self):
         s = Silo("--si", "--prefijo", "demo", "--eliminar-todo")
-        # demo-server1-vdb.qcow2 lleva el nombre de server1 aunque no lo tenga conectado
+        # demo-server1-vdb.qcow2 lleva el nombre de server1 aunque no lo tenga
+        # conectado; demo-base.qcow2, sin máquina, es la imagen base de su disco,
+        # y demo-raiz.qcow2, la de demo-base.qcow2
         for nombre in ("demo-server1.qcow2", "demo-server1-vdb.qcow2", "demo-server2.qcow2",
-                       "demo-suelto.qcow2"):
+                       "demo-suelto.qcow2", "demo-base.qcow2", "demo-raiz.qcow2"):
             open(s.ruta(nombre), "w").close()
         for nombre in ("cloudinit-demo-server1", "cloudinit-demo-server2"):
             os.makedirs(s.ruta(nombre))
-        s.o.respaldos = {}
+        s.o.respaldos = {s.ruta("demo-server1.qcow2"): s.ruta("demo-base.qcow2"),
+                         s.ruta("demo-base.qcow2"): s.ruta("demo-raiz.qcow2")}
         dominios = {"demo-server1": ("shut off", [s.ruta("demo-server1.qcow2")]),
                     "demo-server2": ("shut off", [s.ruta("demo-server2.qcow2")])}
         falla = {("undefine", "demo-server1") + su.OPCIONES_UNDEFINE}
@@ -188,17 +192,63 @@ class TestSiUnaMaquinaNoSePuedeEliminar(unittest.TestCase):
             su.eliminar_todo(s.o)
         self.assertEqual(c.exception.codigo, 22)
         self.assertEqual(sorted(os.listdir(s.o.silo)),
-                         ["cloudinit-demo-server1", "demo-server1-vdb.qcow2",
-                          "demo-server1.qcow2"])
+                         ["cloudinit-demo-server1", "demo-base.qcow2", "demo-raiz.qcow2",
+                          "demo-server1-vdb.qcow2", "demo-server1.qcow2"])
         self.assertIn("✘ máquina demo-server1: no se ha podido eliminar", salida.getvalue())
         self.assertIn("✔ máquina demo-server2 eliminada", salida.getvalue())
         m = c.exception.mensaje
-        self.assertIn("No se ha podido eliminar la máquina. Se conservan", m)
-        self.assertIn("\n  demo-server1: failed to connect to the hypervisor\n", m)
-        self.assertIn("\n  virsh destroy demo-server1; virsh undefine demo-server1 "
-                      "--snapshots-metadata --managed-save --checkpoints-metadata --nvram\n", m)
-        self.assertTrue(m.endswith("provision --prefijo demo --eliminar server1"), m)
+        self.assertTrue(m.startswith("No se ha podido eliminar la máquina:\n"
+                                     "  demo-server1: failed to connect to the hypervisor\n"
+                                     "Ha quedado apagada, y se conserva lo suyo:\n"), m)
+        self.assertIn("\n  disco    %s\n" % s.ruta("demo-server1.qcow2"), m)
+        self.assertIn("\n  ficheros %s/\n" % s.ruta("cloudinit-demo-server1"), m)
+        self.assertIn("\n  disco    %s (imagen base de un disco que se conserva)\n"
+                      % s.ruta("demo-base.qcow2"), m)
+        self.assertNotIn("ficha", m)
+        self.assertIn("\n  %s --prefijo demo --eliminar-todo\n" % su.orden_provision(), m)
+        self.assertTrue(m.endswith("\n  " + su.orden_undefine("demo-server1")), m)
+        self.assertNotIn("rm ", m)
 
+    def test_eliminar_conserva_la_imagen_base_de_las_que_fallan(self):
+        s = Silo("--si", "--eliminar", "server1", "server2", "server3", "gluster-base")
+        for nombre in ("server1.qcow2", "server2.qcow2", "server3.qcow2", "gluster-base.qcow2",
+                       "datos.qcow2"):
+            open(s.ruta(nombre), "w").close()
+        base = s.ruta("gluster-base.qcow2")
+        s.o.respaldos = {s.ruta("server%d.qcow2" % i): base for i in (1, 2, 3)}
+        # datos.qcow2 está conectado a server1 sin llevar su nombre
+        dominios = {"alu0000-server1": ("running", [s.ruta("server1.qcow2"),
+                                                    s.ruta("datos.qcow2")]),
+                    "alu0000-server2": ("shut off", [s.ruta("server2.qcow2")]),
+                    "alu0000-server3": ("shut off", [s.ruta("server3.qcow2")])}
+        simulado = libvirt_simulado(dominios).new
+
+        def virsh(*argumentos):
+            if argumentos[0] == "undefine" and argumentos[1] != "alu0000-server3":
+                return 1, "", ("error: Failed to undefine domain '%s'\nerror: Requested operation "
+                               "is not valid: no se puede (simulado)\n" % argumentos[1])
+            return simulado(*argumentos)
+        with mock.patch.object(su, "virsh", virsh), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_maquinas(s.o, ["server1", "server2", "server3", "gluster-base"])
+        self.assertEqual(sorted(os.listdir(s.o.silo)),
+                         ["datos.qcow2", "gluster-base.qcow2", "server1.qcow2", "server2.qcow2"])
+        m = c.exception.mensaje
+        self.assertTrue(m.startswith(
+            "No se han podido eliminar estas máquinas:\n"
+            "  alu0000-server1: Requested operation is not valid: no se puede (simulado)\n"
+            "  alu0000-server2: Requested operation is not valid: no se puede (simulado)\n"
+            "Han quedado apagadas, y se conserva lo suyo:\n"), m)
+        self.assertIn("\n  disco    %s (imagen base de un disco que se conserva)\n" % base, m)
+        # También gluster-base, que se ha conservado; server3 ya no tiene nada
+        self.assertIn("\n  %s --eliminar server1 server2 gluster-base\n" % su.orden_provision(), m)
+        self.assertIn("elimina las máquinas a mano", m)
+        self.assertIn("\n  %s\n  %s\n" % (su.orden_undefine("alu0000-server1"),
+                                            su.orden_undefine("alu0000-server2")), m)
+        # El disco sin su nombre no lo encontraría --eliminar una vez eliminada la máquina
+        self.assertTrue(m.endswith("\nY los discos que no llevan su nombre, que esa orden ya no "
+                                   "encontrará:\n  rm %s" % s.ruta("datos.qcow2")), m)
 
     def test_la_equivalencia_quita_las_mismas_opciones(self):
         """tools/equivalencia.py las quita antes de comparar con ci-provision:
@@ -210,7 +260,8 @@ class TestSiUnaMaquinaNoSePuedeEliminar(unittest.TestCase):
         finally:
             sys.path.pop(0)
         self.assertEqual(equivalencia.OPCIONES_DE_UNDEFINE, " " + " ".join(su.OPCIONES_UNDEFINE))
-        self.assertEqual(su.orden_undefine("x"), "virsh undefine x" + equivalencia.OPCIONES_DE_UNDEFINE)
+        self.assertEqual(su.orden_undefine("x"),
+                         "virsh undefine x" + equivalencia.OPCIONES_DE_UNDEFINE)
 
 
 class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
