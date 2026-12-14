@@ -809,6 +809,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   cualquier error. Dentro (`revertir_cambios`), sí: ver las diferencias de la
   1.7.2.
 
+- **Con IP fija, solo el agente da la IP** (visto en los servidores de la
+  asignatura, libvirt 8.0, dic-2026): `virsh domifaddr --source lease` y
+  `--source arp` vuelven vacíos, porque la IP no sale del DHCP de la red. Por
+  eso `ip_dominio` (`--listar` y el asistente), si el agente aún no contesta y
+  el DHCP no la conoce, da la IP fija del `cip-net.yaml` de la máquina en el
+  silo (`ip_fija_de`), y lo que se aconseja al alumno es `--source agent`.
+
 - **`diagnosis` y `acceso` solo leen.** Sus órdenes externas, solo con
   `ejecutar_lectura()` (lista blanca: `qemu-img`, `ssh-keygen`, `ssh`,
   `ssh-add`, `ping`, `guestfish`, `virt-cat`, `virt-ls`), y libvirt con

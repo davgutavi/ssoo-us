@@ -364,7 +364,7 @@ def comprobar_puerto(dominio, ip):
                         efecto="o la máquina todavía arranca, o esa no es su IP.",
                         arreglo=["Espere un minuto y repita.",
                                  "Si sigue igual, compruebe su IP:",
-                                 "$ virsh domifaddr %s --source lease" % dominio]))
+                                 "$ virsh domifaddr %s --source agent" % dominio]))
     return rs, False
 
 

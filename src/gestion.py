@@ -34,9 +34,21 @@ def estado_dominio(dominio):
     return ESTADOS_DOMINIO.get(estado, estado)
 
 
-def ip_dominio(dominio):
-    """IP de una máquina en ejecución: la que reporta el agente o, si no, la del
-    DHCP. «-» si no hay ninguna."""
+IP_FIJA_RE = re.compile(r"^ *- ([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)/[0-9]+$", re.M)
+
+
+def ip_fija_de(o, dominio):
+    """La IP fija con la que se creó la máquina (su cip-net.yaml en el silo), o ""."""
+    datos = leer_bytes(os.path.join(o.silo, "cloudinit-" + dominio, "cip-net.yaml")) or b""
+    encontrada = IP_FIJA_RE.search(datos.decode("utf-8", "replace"))
+    return encontrada.group(1) if encontrada else ""
+
+
+def ip_dominio(o, dominio):
+    """IP de una máquina en ejecución: la que reporta el agente; si no, la del
+    DHCP, y si no, la fija con la que se creó (con IP fija, ni el DHCP ni las
+    tablas ARP la conocen, y el agente tarda en contestar al arrancar). «-» si
+    no hay ninguna."""
     ip = obtener_ip_agente(dominio)
     if not ip:
         for linea in virsh_salida("domifaddr", dominio, "--source", "lease").split("\n"):
@@ -44,7 +56,7 @@ def ip_dominio(dominio):
             if len(campos) >= 3 and campos[2] == "ipv4":
                 ip = campos[3].split("/")[0] if len(campos) >= 4 else ""
                 break
-    return ip or "-"
+    return ip or ip_fija_de(o, dominio) or "-"
 
 
 def respaldo_de(o, ruta):
@@ -116,7 +128,7 @@ def listar_maquinas(o):
         print("Máquinas %s-* (%d):" % (o.prefijo_dominio, len(dominios)))
         for d in dominios:
             estado = estado_dominio(d)
-            ip = ip_dominio(d) if estado == "en ejecución" else "-"
+            ip = ip_dominio(o, d) if estado == "en ejecución" else "-"
             print("  %s %s %s %s" % (rellenar(d, 26), rellenar(estado, 13), rellenar(ip, 16),
                                      descripcion_discos(o, discos_de_dominio(o, d))))
 

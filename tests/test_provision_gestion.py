@@ -56,6 +56,52 @@ class TestTextos(unittest.TestCase):
         self.assertIn("Debian 12", su.descripcion_disco_suelto(s.o, s.ruta("debian12.qcow2")))
 
 
+class TestIpDeLaMaquina(unittest.TestCase):
+    """La IP que dan --listar y el asistente. Con IP fija, ni el DHCP ni las
+    tablas ARP la conocen: si el agente aún no contesta, la de su cloud-init."""
+
+    def setUp(self):
+        self.s = Silo("--listar")
+        directorio = self.s.ruta("cloudinit-alu0000-server1")
+        os.makedirs(directorio)
+        with open(os.path.join(directorio, "cip-net.yaml"), "w") as f:
+            f.write("version: 2\nethernets:\n  enp1s0:\n    addresses:\n"
+                    "      - 192.168.7.50/24\n    routes:\n      - to: default\n"
+                    "        via: 192.168.7.1\n    nameservers:\n      addresses:\n"
+                    "        - 150.214.186.69\n        - 150.214.130.15\n")
+        # --listar solo muestra las que tienen discos en el silo
+        open(self.s.ruta("server1.qcow2"), "w").close()
+        self.s.o.respaldos = {}
+        self.dominios = {"alu0000-server1": ("running", [self.s.ruta("server1.qcow2")]),
+                         "alu0000-dhcp": ("running", [])}
+
+    def ip(self, dominio, agente=""):
+        with libvirt_simulado(self.dominios), \
+                mock.patch.object(su, "obtener_ip_agente", return_value=agente):
+            return su.ip_dominio(self.s.o, dominio)
+
+    def test_sin_agente_la_ip_fija_de_su_cloud_init(self):
+        self.assertEqual(self.ip("alu0000-server1"), "192.168.7.50")
+
+    def test_la_del_agente_manda(self):
+        self.assertEqual(self.ip("alu0000-server1", agente="192.168.7.61"), "192.168.7.61")
+
+    def test_sin_ip_fija_ni_agente_ni_dhcp(self):
+        self.assertEqual(self.ip("alu0000-dhcp"), "-")
+
+    def test_la_simulacion_no_cuenta(self):
+        os.rename(self.s.ruta("cloudinit-alu0000-server1"),
+                  self.s.ruta("cloudinit-alu0000-dhcp.dry-run"))
+        self.assertEqual(self.ip("alu0000-dhcp"), "-")
+
+    def test_listar_la_muestra(self):
+        with libvirt_simulado(self.dominios), \
+                mock.patch.object(su, "obtener_ip_agente", return_value=""), \
+                contextlib.redirect_stdout(io.StringIO()) as salida:
+            su.listar_maquinas(self.s.o)
+        self.assertRegex(salida.getvalue(), r"alu0000-server1 +en ejecución +192\.168\.7\.50 ")
+
+
 class TestEliminar(unittest.TestCase):
 
     def test_plan(self):

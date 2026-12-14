@@ -392,7 +392,7 @@ class Asistente:
         filas = []
         for d in dominios_propios(o):
             estado = estado_dominio(d)
-            ip = ip_dominio(d) if estado == "en ejecución" else "-"
+            ip = ip_dominio(o, d) if estado == "en ejecución" else "-"
             n = len(discos_de_dominio(o, d))
             filas.append(("m:" + d, "%s %s %s %d disco(s)" % (
                 rellenar(d[len(o.prefijo_dominio) + 1:], 16), rellenar(estado, 12),
@@ -437,7 +437,7 @@ class Asistente:
         o = self.o
         corto = d[len(o.prefijo_dominio) + 1:] if d.startswith(o.prefijo_dominio + "-") else d
         estado = estado_dominio(d)
-        ip = ip_dominio(d) if estado == "en ejecución" else "-"
+        ip = ip_dominio(o, d) if estado == "en ejecución" else "-"
         texto = ("Máquina : %s   (hostname: %s)\nEstado  : %s\nIP      : %s\nDiscos  :"
                  % (d, corto, estado, ip))
         discos = discos_de_dominio(o, d)

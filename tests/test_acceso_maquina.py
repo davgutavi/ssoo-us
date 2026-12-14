@@ -182,7 +182,8 @@ class TestRed(Acceso):
     def test_puerto_sin_respuesta(self):
         texto = self.textos(self.revisar([self.encendida()], puerto="sin respuesta"))
         self.assertIn("Nada responde en el puerto 22 de 192.168.7.140", texto)
-        self.assertIn("virsh domifaddr %s --source lease" % DOMINIO, texto)
+        # Con IP fija, ni el DHCP (--source lease) ni las tablas ARP la conocen
+        self.assertIn("virsh domifaddr %s --source agent" % DOMINIO, texto)
 
 
 class TestSsh(Acceso):
