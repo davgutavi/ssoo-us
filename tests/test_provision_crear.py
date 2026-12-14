@@ -71,6 +71,7 @@ class TestDeshacer(unittest.TestCase):
         s = Silo("server1")
         open(s.ruta("server1.qcow2"), "w").close()
         s.o.discos_creados = [s.ruta("server1.qcow2")]
+        s.o.dominios_creados = ["alu0000-server1"]
         s.o.creacion_completa = True
         with contextlib.redirect_stderr(io.StringIO()) as errores:
             su.al_salir(s.o, 130, interrumpido=True)
@@ -192,6 +193,21 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()) as errores:
             su.al_salir(self.s.o, 38)
         self.assertNotIn("OJO", errores.getvalue())
+
+    def test_interrumpida_con_el_medio_ya_expulsado_no_avisa_del_medio(self):
+        self.s.o.creacion_completa = True
+        self.s.o.expulsados.add("alu0000-server1")
+        for como in ({"interrumpido": True}, {"salida_cerrada": True}):
+            with contextlib.redirect_stderr(io.StringIO()) as errores:
+                su.al_salir(self.s.o, 130, **como)
+            self.assertIn("Lo creado se conserva", errores.getvalue())
+            self.assertNotIn("OJO", errores.getvalue())
+        # Sin expulsar, sí
+        self.s.o.expulsados.clear()
+        for como in ({"interrumpido": True}, {"salida_cerrada": True}):
+            with contextlib.redirect_stderr(io.StringIO()) as errores:
+                su.al_salir(self.s.o, 130, **como)
+            self.assertIn("OJO: no se ha expulsado el medio", errores.getvalue())
 
     def test_se_anota_a_que_maquinas_se_les_ha_quitado_el_medio(self):
         quitado = []

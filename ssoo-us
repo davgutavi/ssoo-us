@@ -5467,9 +5467,10 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False, salida_cerrada=Fal
     if o.creacion_completa:
         avisar("Lo creado se conserva: no se deshace nada. Comprueba su estado con:")
         avisar("  virsh list --all")
-        # Interrumpido, o libvirt ha dejado de contestar durante la espera
+        # Interrumpido, o libvirt ha dejado de contestar durante la espera,
+        # antes de quitar el medio a alguna
         sin_expulsar = [d for d in o.dominios_creados if d not in o.expulsados]
-        if interrumpido or salida_cerrada or (codigo == 38 and sin_expulsar):
+        if sin_expulsar and (interrumpido or salida_cerrada or codigo == 38):
             avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
                    "primer")
             avisar("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera")

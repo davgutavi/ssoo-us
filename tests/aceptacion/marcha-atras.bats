@@ -190,3 +190,14 @@ salida_cortada_en() {
     dominio_existe "${USUARIO}-server1"
     [ -e "$SILO/server1.qcow2" ]
 }
+
+@test "ssoo-us si se cierra la orden que recibe la salida con el medio ya expulsado: no avisa del medio" {
+    # «virsh start» es el arranque tras expulsar el medio y apagarla (un «| head»
+    # que termina antes del resumen final)
+    salida_cortada_en start server1
+    [ "$status" -eq 141 ]
+    assert_output --partial "Interrumpido: se ha cerrado la orden que recibía la salida del script"
+    assert_output --partial "Lo creado se conserva"
+    refute_output --partial "OJO: no se ha expulsado el medio"
+    dominio_existe "${USUARIO}-server1"
+}
