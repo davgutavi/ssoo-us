@@ -41,7 +41,7 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us asistente: ") for n in self.del_asistente))
 
     def test_los_de_silo_y_red(self):
-        self.assertEqual(len(self.de_silo_red), 10)
+        self.assertEqual(len(self.de_silo_red), 12)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_silo_red))
 
     def test_los_de_la_espera(self):
@@ -49,11 +49,11 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_espera))
 
     def test_los_del_examen(self):
-        self.assertEqual(len(self.de_examen), 23)
+        self.assertEqual(len(self.de_examen), 24)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
 
     def test_los_de_la_marcha_atras(self):
-        self.assertEqual(len(self.de_marcha_atras), 12)
+        self.assertEqual(len(self.de_marcha_atras), 13)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_marcha_atras))
 
     def test_los_de_ejecuciones_simultaneas(self):

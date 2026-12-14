@@ -174,8 +174,7 @@ def comprobar_conflictos(o, solo_detectar=False):
         msg += "".join("\n  disco    %s" % f for f in ficheros)
         msg += "\n\nEl script siempre crea máquinas y discos nuevos. Tienes estas opciones:"
         msg += "\n  a) Eliminarlos tú:"
-        msg += "".join("\n       virsh destroy %s; virsh undefine %s --snapshots-metadata" % (d, d)
-                       for d in dominios)
+        msg += "".join("\n       virsh destroy %s; %s" % (d, orden_undefine(d)) for d in dominios)
         if dominios:
             msg += ("\n       (si la máquina ya está apagada, 'virsh destroy' dará un error; "
                     "es normal)")
@@ -214,9 +213,9 @@ def comprobar_conflictos(o, solo_detectar=False):
     o.eliminado_antes = True
     for d in dominios:
         virsh("destroy", d)
-        if not virsh_ok("undefine", d, "--snapshots-metadata"):
+        if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
             fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtalo a mano:\n"
-                       "  virsh destroy %s; virsh undefine %s --snapshots-metadata" % (d, d, d))
+                       "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
         print("  ✔ dominio %s eliminado" % d)
     for f in ficheros:
         borrar_si_existe(f)

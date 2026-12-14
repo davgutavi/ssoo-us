@@ -9,6 +9,10 @@
 #
 #   MOCK_FALLA="orden ..."  esas órdenes fallan, también las que atiende el
 #                           original (p.ej. "net-start pool-define-as domblklist")
+#   MOCK_FALLA_DE=DOMINIO   con MOCK_FALLA, solo las que llevan ese dominio
+#   MOCK_ESTADO_GUARDADO=DOMINIO  ese dominio tiene estado guardado (virsh
+#                           managedsave): como libvirt, undefine falla si no se le
+#                           pasa --managed-save
 #   MOCK_DOMSTATE="a|b..."  lo que contestan las primeras llamadas a domstate: un
 #                           estado, FALLA (falla solo domstate) o CAIDO (falla
 #                           también el list --all siguiente)
@@ -102,6 +106,13 @@ if [[ "$cmd" == undefine && " $* " != *" --snapshots-metadata "* ]] &&
     echo "error: Requested operation is not valid: cannot delete inactive domain with snapshots" >&2
     exit 1
 fi
+if [[ "$cmd" == undefine && "${2:-}" == "${MOCK_ESTADO_GUARDADO:-}" &&
+      " $* " != *" --managed-save "* ]]; then
+    echo "virsh $*" >> "$S/log"
+    echo "error: Failed to undefine domain '$2'" >&2
+    echo "error: Requested operation is not valid: Refusing to undefine while domain managed save image exists" >&2
+    exit 1
+fi
 
 # shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
 . "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
@@ -128,7 +139,8 @@ if [[ " ${MOCK_CUELGA:-} " == *" $cmd "* &&
     exec sleep 30
 fi
 
-if [[ " ${MOCK_FALLA:-} " == *" $cmd "* ]]; then
+if [[ " ${MOCK_FALLA:-} " == *" $cmd "* &&
+      ( -z "${MOCK_FALLA_DE:-}" || "${2:-}" == "$MOCK_FALLA_DE" ) ]]; then
     echo "virsh $*" >> "$S/log"
     echo "error: $cmd ha fallado (simulado)" >&2
     exit 1

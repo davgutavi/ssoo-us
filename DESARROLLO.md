@@ -178,7 +178,8 @@ tests/aceptacion/
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
                        agente en un solo dominio, cualquier orden que falle con
                        MOCK_FALLA o que no conteste con MOCK_CUELGA (solo con un
-                       dominio, MOCK_CUELGA_DE), domuuid, un dominio que aparece
+                       dominio, MOCK_FALLA_DE y MOCK_CUELGA_DE), un estado
+                       guardado (MOCK_ESTADO_GUARDADO), domuuid, un dominio que aparece
                        a mitad con MOCK_APARECE_EN_DOMINFO; el resto, al de
                        mocks/), virt-install (el de mocks/, y con
                        MOCK_VIRT_INSTALL_ESCRIBE escribe en la salida) e ip;
@@ -310,9 +311,9 @@ y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
 con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
 La ficha, la lectura de más de la lista de redes, el `domstate` de la espera,
-las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo) y el aviso de
-`--ssh-pass CONTRASEÑA` y el `domblklist` del deshacer (los dos, de la 1.7.2, abajo)
-se quitan antes de comparar
+las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo), el aviso de
+`--ssh-pass CONTRASEÑA`, el `domblklist` del deshacer y las opciones de más de
+`undefine` (estos tres, de la 1.7.2, abajo) se quitan antes de comparar
 (`sin_lo_propio`), solo con esos textos exactos. Las diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
@@ -521,7 +522,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y nueve de la 1.7.2: ocho en `provision` y una en `acceso`.
+Y diez de la 1.7.2: nueve en `provision` y una en `acceso`.
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -698,6 +699,24 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   comprobarla con `virsh domifaddr --source agent` o con
   `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
   `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
+
+- **Eliminar una máquina con estado guardado.** `ci-provision` elimina las
+  máquinas con `virsh undefine --snapshots-metadata`, que libvirt rechaza si la
+  máquina tiene estado guardado (`virsh managedsave`, el «Guardar» de
+  virt-manager), puntos de control o NVRAM. Aquí, todos los `undefine` y las
+  órdenes que se aconseja escribir a mano llevan `OPCIONES_UNDEFINE` (`virsh.py`):
+  `--snapshots-metadata --managed-save --checkpoints-metadata --nvram`
+  (`orden_undefine`); libvirt 8.0 las admite todas y, sin estado guardado ni
+  NVRAM, no fallan. Además, si una máquina no se puede eliminar, `--eliminar` y
+  `--eliminar-todo` siguen con las demás (`ejecutar_eliminacion` devuelve las que
+  fallan) y conservan lo suyo, que el plan anota en `de_maquina`: sus discos, su
+  carpeta cloud-init y su ficha. Al final, `fallar_si_no_se_eliminaron` da el error
+  22 con el error de libvirt, la orden a mano y el `--eliminar` que borra lo que
+  queda. `--limpiar` y el examen se siguen parando en el primer fallo (error 21):
+  no deben crear nada si no han podido eliminar algo. `tools/equivalencia.py`
+  quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
+  (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y
+  `TestSiUnaMaquinaNoSePuedeEliminar` (`test_provision_gestion.py`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

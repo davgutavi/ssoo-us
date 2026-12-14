@@ -119,7 +119,8 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
 
     def comprobar_deshecho(self):
         self.assertEqual(os.listdir(self.s.o.silo), [])
-        self.assertIn("virsh undefine alu0000-server1 --snapshots-metadata", self.ordenes)
+        self.assertIn("virsh undefine alu0000-server1 --snapshots-metadata --managed-save "
+                      "--checkpoints-metadata --nvram", self.ordenes)
 
     def test_un_segundo_ctrl_c_no_la_corta(self):
         for senal in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):

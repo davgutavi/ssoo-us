@@ -174,19 +174,20 @@ def crear_base_gluster(o, vm, host, disco):
                    "aquí.\nLa máquina se conserva para que puedas examinarla:\n"
                    "  %s\n  y dentro: cloud-init status --long\n"
                    "Cuando termines, repite el comando%s, o elimínala tú:\n"
-                   "  virsh destroy %s; virsh undefine %s --snapshots-metadata; rm %s"
-               % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, vm, disco))
+                   "  virsh destroy %s; %s; rm %s"
+               % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, orden_undefine(vm),
+                  disco))
 
     print("→ Apagando '%s'…" % vm)
     if not apagar_maquina(o, vm):
         fallar(70, "La máquina '%s' no se ha apagado en %ds.\n"
                    "Se deshace lo creado en esta ejecución. Comprueba la carga del servidor "
                    "(virsh list --all, uptime)\ny vuelve a intentarlo. Si el dominio siguiera "
-                   "ahí: virsh destroy %s; virsh undefine %s --snapshots-metadata"
-               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], vm, vm))
+                   "ahí: virsh destroy %s; %s"
+               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], vm, orden_undefine(vm)))
 
     # El dominio sobra: el disco se queda como respaldo de las copias
-    codigo, _, errores = virsh("undefine", vm, "--snapshots-metadata")
+    codigo, _, errores = virsh("undefine", vm, *OPCIONES_UNDEFINE)
     if codigo != 0:
         sys.stderr.write(errores)
         raise FalloInesperado(codigo)

@@ -396,3 +396,11 @@ huella() {
     assert_output --partial "--examen-glusterfs no se combina con --eliminar."
     dominio_existe "${USUARIO}-server1"
 }
+
+@test "ssoo-us --gluster-cluster elimina la definición de la imagen base aunque tenga estado guardado" {
+    MOCK_ESTADO_GUARDADO="${USUARIO}-gluster-base" run bash "$SCRIPT" --gluster-cluster </dev/null
+    assert_success
+    refute_output --partial "Traceback"
+    ! dominio_existe "${USUARIO}-gluster-base" || false
+    dominio_existe "${USUARIO}-server4"
+}

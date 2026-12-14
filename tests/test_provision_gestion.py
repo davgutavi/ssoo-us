@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import sys
 import time
 import unittest
 from unittest import mock
@@ -163,6 +164,53 @@ def libvirt_que_falla(dominios, falla, listas=None, ordenes=None):
             return 0, "".join(d + "\n" for d in actuales) + "\n", ""
         return base(*argumentos)
     return mock.patch.object(su, "virsh", virsh)
+
+
+class TestSiUnaMaquinaNoSePuedeEliminar(unittest.TestCase):
+    """Si libvirt no deja eliminar una máquina, se eliminan las demás, se
+    conserva lo de esa y el error 22 dice cómo terminar a mano."""
+
+    def test_eliminar_todo_sigue_con_lo_demas(self):
+        s = Silo("--si", "--prefijo", "demo", "--eliminar-todo")
+        # demo-server1-vdb.qcow2 lleva el nombre de server1 aunque no lo tenga conectado
+        for nombre in ("demo-server1.qcow2", "demo-server1-vdb.qcow2", "demo-server2.qcow2",
+                       "demo-suelto.qcow2"):
+            open(s.ruta(nombre), "w").close()
+        for nombre in ("cloudinit-demo-server1", "cloudinit-demo-server2"):
+            os.makedirs(s.ruta(nombre))
+        s.o.respaldos = {}
+        dominios = {"demo-server1": ("shut off", [s.ruta("demo-server1.qcow2")]),
+                    "demo-server2": ("shut off", [s.ruta("demo-server2.qcow2")])}
+        falla = {("undefine", "demo-server1") + su.OPCIONES_UNDEFINE}
+        with libvirt_que_falla(dominios, falla), \
+                contextlib.redirect_stdout(io.StringIO()) as salida, \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.eliminar_todo(s.o)
+        self.assertEqual(c.exception.codigo, 22)
+        self.assertEqual(sorted(os.listdir(s.o.silo)),
+                         ["cloudinit-demo-server1", "demo-server1-vdb.qcow2",
+                          "demo-server1.qcow2"])
+        self.assertIn("✘ máquina demo-server1: no se ha podido eliminar", salida.getvalue())
+        self.assertIn("✔ máquina demo-server2 eliminada", salida.getvalue())
+        m = c.exception.mensaje
+        self.assertIn("No se ha podido eliminar la máquina. Se conservan", m)
+        self.assertIn("\n  demo-server1: failed to connect to the hypervisor\n", m)
+        self.assertIn("\n  virsh destroy demo-server1; virsh undefine demo-server1 "
+                      "--snapshots-metadata --managed-save --checkpoints-metadata --nvram\n", m)
+        self.assertTrue(m.endswith("provision --prefijo demo --eliminar server1"), m)
+
+
+    def test_la_equivalencia_quita_las_mismas_opciones(self):
+        """tools/equivalencia.py las quita antes de comparar con ci-provision:
+        tienen que ser exactamente las que se usan."""
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
+            __file__))), "tools"))
+        try:
+            import equivalencia
+        finally:
+            sys.path.pop(0)
+        self.assertEqual(equivalencia.OPCIONES_DE_UNDEFINE, " " + " ".join(su.OPCIONES_UNDEFINE))
+        self.assertEqual(su.orden_undefine("x"), "virsh undefine x" + equivalencia.OPCIONES_DE_UNDEFINE)
 
 
 class TestSiLibvirtOQemuImgFallan(unittest.TestCase):

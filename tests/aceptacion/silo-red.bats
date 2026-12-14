@@ -127,3 +127,39 @@ setup() {
     dominio_existe "${USUARIO}-server1"
     [ -e "$SILO/server1.qcow2" ]
 }
+
+@test "ssoo-us --limpiar y --eliminar eliminan una máquina con estado guardado" {
+    run bash "$SCRIPT" --si --no-wait server1 </dev/null
+    assert_success
+    export MOCK_ESTADO_GUARDADO="${USUARIO}-server1"
+    run bash "$SCRIPT" --si --no-wait --limpiar server1 </dev/null
+    assert_success
+    assert_output --partial "✔ dominio ${USUARIO}-server1 eliminado"
+    run bash "$SCRIPT" --si --eliminar server1 </dev/null
+    assert_success
+    ! dominio_existe "${USUARIO}-server1" || false
+    [ ! -e "$SILO/server1.qcow2" ]
+}
+
+@test "ssoo-us --eliminar si no puede eliminar una máquina: elimina las demás, conserva lo de esa y da la orden" {
+    run bash "$SCRIPT" --si --no-wait server1 </dev/null
+    assert_success
+    run bash "$SCRIPT" --si --no-wait --extra-disks server2 </dev/null
+    assert_success
+    MOCK_FALLA=undefine MOCK_FALLA_DE="${USUARIO}-server1" \
+        run bash "$SCRIPT" --si --eliminar server1 server2 </dev/null
+    assert_failure 22
+    refute_output --partial "Traceback"
+    assert_output --partial "✔ máquina ${USUARIO}-server2 eliminada"
+    assert_output --partial "undefine ha fallado (simulado)"
+    assert_output --partial "virsh undefine ${USUARIO}-server1 --snapshots-metadata --managed-save --checkpoints-metadata --nvram"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+    [ -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    [ -e "$SILO/server1-ficha.txt" ]
+    ! dominio_existe "${USUARIO}-server2" || false
+    [ ! -e "$SILO/server2.qcow2" ]
+    [ ! -e "$SILO/server2-vdb.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server2" ]
+    [ ! -e "$SILO/server2-ficha.txt" ]
+}

@@ -26,6 +26,18 @@ def virsh(*argumentos):
     return resultado
 
 
+# Al eliminar una máquina se eliminan también sus instantáneas, su estado guardado
+# (virsh managedsave, el «Guardar» de virt-manager), sus puntos de control y su
+# NVRAM: con cualquiera de ellos, «virsh undefine» sin la opción se niega
+OPCIONES_UNDEFINE = ("--snapshots-metadata", "--managed-save", "--checkpoints-metadata",
+                     "--nvram")
+
+
+def orden_undefine(dominio):
+    """La orden para eliminar a mano la definición de DOMINIO."""
+    return "virsh undefine %s %s" % (dominio, " ".join(OPCIONES_UNDEFINE))
+
+
 def virsh_ok(*argumentos):
     """¿Ha terminado bien «virsh ARGUMENTOS»? (Si no contesta a tiempo, error 38.)"""
     return virsh(*argumentos)[0] == 0

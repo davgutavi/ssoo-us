@@ -285,6 +285,12 @@ silo que queden sin máquina (con `--si` **los borra también, sin preguntar**).
 imágenes cloud (`noble-server-cloudimg-amd64.img` y `debian12.qcow2`) no se tocan nunca. Con `--dry-run`, las tres opciones solo enseñan
 lo que harían.
 
+Eliminar una máquina elimina también sus instantáneas y su estado guardado (el
+que deja `virsh managedsave`). Si libvirt no deja eliminar alguna, `--eliminar` y
+`--eliminar-todo` siguen con las demás, conservan los discos, los ficheros
+cloud-init y la ficha de esa máquina y terminan con el error 22, que dice qué ha
+fallado y cómo eliminarla a mano.
+
 ---
 
 # 📘 Notas sobre los ejemplos
@@ -652,7 +658,7 @@ esos directorios los puedes borrar cuando quieras.
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
 | **20** | Nombre de máquina o prefijo (`--prefijo`) no válido | Solo letras, números y guiones; sin tu usuario delante |
 | **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o usa `--limpiar` (con `--examen-glusterfs` ya va incluido) |
-| **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar` |
+| **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar`, o sigue lo que dice el mensaje |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútalo desde una terminal, o añade `--si` si de verdad quieres hacerlo sin preguntas |
 | **24** | Hay otra ejecución tuya de `ssoo-us provision` creando o eliminando máquinas en tu silo | Espera a que termine y vuelve a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
 | **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte), o no se puede escribir en él | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |

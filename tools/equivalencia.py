@@ -574,6 +574,9 @@ ESTADO_EN_LA_ESPERA = re.compile(
 DISCOS_EN_EL_DESHACER = re.compile(
     r"^(virsh dominfo (\S+)\n)virsh domblklist \2 --inactive\n"
     r"(?=virsh (?:destroy|undefine) \2\b)", flags=re.M)
+# Lo que ssoo-us añade a cada «virsh undefine», en las llamadas y en las órdenes
+# que aconseja (DESARROLLO.md)
+OPCIONES_DE_UNDEFINE = " --snapshots-metadata --managed-save --checkpoints-metadata --nvram"
 REGISTRO = "(registro de los mocks)"
 # Opciones que ssoo-us añade a cada --disk de virt-install (DESARROLLO.md)
 OPCIONES_DE_DISCO = re.compile(
@@ -593,6 +596,9 @@ AVISO_CONTRASENA = (
 
 def sin_lo_propio(b, ea, eb):
     """(b, eb) de ssoo-us sin lo que añade a propósito."""
+    b = (b[0], b[1].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"),
+         b[2].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"))
+    eb = {k: v.replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata") for k, v in eb.items()}
     b = (b[0], OPCIONES_DE_DISCO.sub(r"\1", LINEAS_DE_LA_FICHA.sub("", b[1])),
          OPCIONES_DE_DISCO.sub(r"\1", b[2]).replace(ESPERA_A_QUE_TERMINE, ":")
          .replace(AVISO_CONTRASENA, "", 1))

@@ -153,6 +153,9 @@ class PlanEliminacion:
         self.fichas = []
         self.conservados = []
         self.sin_nada = []
+        # Lo de cada máquina (discos, cloud-init y ficha): si no se puede
+        # eliminar la máquina, se conserva
+        self.de_maquina = {}
 
     def hay_algo(self):
         return bool(self.dominios or self.ficheros or self.dirs or self.fichas)
@@ -173,23 +176,29 @@ def planificar_eliminacion(o, nombres):
         elif virsh_ok("dominfo", vm):
             plan.dominios.append(vm)
             habia = True
-            for f in discos_de_dominio(o, vm):
+            plan.de_maquina[vm] = list(discos_de_dominio(o, vm))
+            for f in plan.de_maquina[vm]:
                 if f not in ficheros:
                     ficheros.append(f)
+        suyos = plan.de_maquina.get(vm, [])
         # También los discos que llevan su nombre aunque no estén conectados
         # (una imagen base hecha con --glusterfs, restos de otra ejecución)
         principal = o.silo + "/" + disco_de(o, m)
         extra = ficheros_del_silo(o, glob.escape("%s%s" % (o.prefijo_fichero, m)) + "-vd?.qcow2")
         for f in [principal] + extra:
-            if os.path.isfile(f) and f not in ficheros:
-                ficheros.append(f)
-                habia = True
+            if os.path.isfile(f):
+                suyos.append(f)
+                if f not in ficheros:
+                    ficheros.append(f)
+                    habia = True
         for d in ("%s/cloudinit-%s" % (o.silo, vm), "%s/cloudinit-%s.dry-run" % (o.silo, vm)):
             if os.path.isdir(d):
                 plan.dirs.append(d)
+                suyos.append(d)
                 habia = True
         if es_ficha_nuestra(ruta_ficha(o, m)):
             plan.fichas.append(ruta_ficha(o, m))
+            suyos.append(ruta_ficha(o, m))
             habia = True
         if not habia:
             plan.sin_nada.append(m)
@@ -226,21 +235,48 @@ def mostrar_plan_eliminacion(o, plan):
 
 
 def ejecutar_eliminacion(plan):
+    """Elimina lo del plan. Si una máquina no se puede eliminar, sigue con las
+    demás y conserva lo suyo (sigue definida y lo usa). Devuelve las que no se
+    han podido eliminar, con el error de libvirt: [(máquina, error)]."""
+    fallidas = []
     for d in plan.dominios:
         virsh("destroy", d)
-        if not virsh_ok("undefine", d, "--snapshots-metadata"):
-            fallar(22, "No se ha podido eliminar la máquina '%s'. Inténtalo a mano:\n"
-                       "  virsh destroy %s; virsh undefine %s --snapshots-metadata" % (d, d, d))
+        codigo, _, errores = virsh("undefine", d, *OPCIONES_UNDEFINE)
+        if codigo != 0:
+            lineas = [x.strip() for x in errores.splitlines() if x.strip()]
+            fallidas.append((d, re.sub(r"^error:\s*", "", lineas[-1]) if lineas
+                             else "«virsh undefine» ha terminado con el código %d" % codigo))
+            print("  ✘ máquina %s: no se ha podido eliminar" % d)
+            continue
         print("  ✔ máquina %s eliminada" % d)
+    conservar = {os.path.realpath(x) for d, _ in fallidas for x in plan.de_maquina.get(d, [])}
     for f in plan.ficheros:
-        borrar_si_existe(f)
-        print("  ✔ disco %s eliminado" % f)
+        if os.path.realpath(f) not in conservar:
+            borrar_si_existe(f)
+            print("  ✔ disco %s eliminado" % f)
     for x in plan.dirs:
-        borrar_ruta(x)
-        print("  ✔ ficheros %s eliminados" % x)
+        if os.path.realpath(x) not in conservar:
+            borrar_ruta(x)
+            print("  ✔ ficheros %s eliminados" % x)
     for x in plan.fichas:
-        borrar_si_existe(x)
-        print("  ✔ ficha %s eliminada" % x)
+        if os.path.realpath(x) not in conservar:
+            borrar_si_existe(x)
+            print("  ✔ ficha %s eliminada" % x)
+    return fallidas
+
+
+def fallar_si_no_se_eliminaron(o, fallidas):
+    """Error 22 con las máquinas que no se han podido eliminar y cómo hacerlo."""
+    if not fallidas:
+        return
+    msg = ("No se ha podido eliminar %s. Se conservan sus discos, sus ficheros cloud-init y "
+           "su ficha:" % ("estas máquinas" if len(fallidas) > 1 else "la máquina"))
+    msg += "".join("\n  %s: %s" % (d, error) for d, error in fallidas)
+    msg += "\nInténtalo a mano y, después, repite la orden para eliminar lo que se conserva:"
+    msg += "".join("\n  virsh destroy %s; %s" % (d, orden_undefine(d)) for d, _ in fallidas)
+    msg += "\n  %s %s--eliminar %s" % (orden_provision(), prefijo_en_orden(o), " ".join(
+        d[len(o.prefijo_dominio) + 1:] for d, _ in fallidas))
+    fallar(22, msg)
 
 
 def cancelar_eliminacion():
@@ -267,7 +303,7 @@ def eliminar_maquinas(o, nombres):
         return
     if not confirmar(o, "¿Eliminar?"):
         cancelar_eliminacion()
-    ejecutar_eliminacion(plan)
+    fallar_si_no_se_eliminaron(o, ejecutar_eliminacion(plan))
 
 
 def eliminar_todo(o):
@@ -321,10 +357,11 @@ def eliminar_todo(o):
         print("  (--dry-run: no se elimina nada)")
         return
 
+    fallidas = []
     if plan.hay_algo():
         if not confirmar(o, "¿Eliminar las máquinas con sus discos?"):
             cancelar_eliminacion()
-        ejecutar_eliminacion(plan)
+        fallidas = ejecutar_eliminacion(plan)
     if sueltos:
         if confirmar(o, "¿Eliminar también los %d discos sin máquina?" % len(sueltos)):
             for f in sueltos:
@@ -332,3 +369,4 @@ def eliminar_todo(o):
                 print("  ✔ disco %s eliminado" % f)
         else:
             print("Los discos sin máquina se conservan.")
+    fallar_si_no_se_eliminaron(o, fallidas)

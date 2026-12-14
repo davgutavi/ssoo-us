@@ -212,3 +212,13 @@ salida_cortada_en() {
     refute_output --partial "Traceback"
     dominio_existe "${USUARIO}-server1"
 }
+
+@test "ssoo-us al deshacer, elimina la máquina aunque tenga estado guardado" {
+    export MOCK_VIRT_INSTALL_FALLA_TARDE=1 MOCK_ESTADO_GUARDADO="${USUARIO}-server1"
+    run bash "$SCRIPT" server1
+    assert_failure
+    refute_output --partial "Traceback"
+    assert_output --partial "dominio '${USUARIO}-server1' eliminado"
+    ! dominio_existe "${USUARIO}-server1" || false
+    [ ! -e "$SILO/server1.qcow2" ]
+}

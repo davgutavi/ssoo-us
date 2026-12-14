@@ -1102,7 +1102,7 @@ def revertir_cambios(o):
                     dudosos.append(dominio)
                     continue
                 virsh("destroy", dominio)
-                if virsh_ok("undefine", dominio, "--snapshots-metadata"):
+                if virsh_ok("undefine", dominio, *OPCIONES_UNDEFINE):
                     avisar("  - dominio '%s' eliminado" % dominio)
                 else:
                     avisar("  - dominio '%s': no se ha podido eliminar" % dominio)
