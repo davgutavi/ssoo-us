@@ -102,10 +102,17 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
         self.ordenes = []
 
     def libvirt(self, al_llamar=None):
+        # domblklist da los discos de esta ejecución, como haría libvirt con el
+        # dominio que ha definido
+        discos = "".join(" vd%s   %s\n" % (letra, ruta) for letra, ruta
+                         in zip("ab", self.s.o.discos_creados))
+
         def ejecutar(argv, **_):
             self.ordenes.append(" ".join(argv))
             if al_llamar:
                 al_llamar(argv)
+            if argv[1] == "domblklist":
+                return 0, " Target   Source\n---\n" + discos, ""
             return 0, "", ""
         return mock.patch.object(su, "ejecutar", ejecutar)
 
@@ -201,23 +208,25 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
             su.eject_cloudinit_media(self.s.o, "alu0000-server2")   # sin medio: ya está
         self.assertEqual(self.s.o.expulsados, {"alu0000-server1", "alu0000-server2"})
 
-    def test_si_libvirt_no_contesta_se_borra_lo_demas(self):
+    def test_si_libvirt_no_contesta_se_conservan_los_discos(self):
         self.s.o.dominios_creados = ["alu0000-server1", "alu0000-server2"]
+        antes = sorted(os.listdir(self.s.o.silo))
 
         def no_contesta(argv):
             if argv[1] == "destroy":
                 raise su.TiempoAgotado(argv, 60)
         with self.libvirt(no_contesta), contextlib.redirect_stderr(io.StringIO()) as errores:
             su.al_salir(self.s.o, 130, interrumpido=True)
-        self.assertEqual(os.listdir(self.s.o.silo), [])
+        # Los dominios pueden seguir definidos: sus discos y sus ficheros cloud-init se quedan
+        self.assertEqual(sorted(os.listdir(self.s.o.silo)), antes)
         # Tras la primera orden sin respuesta, no se le pregunta nada más a libvirt
         self.assertEqual(self.ordenes, ["virsh dominfo alu0000-server1",
+                                        "virsh domblklist alu0000-server1 --inactive",
                                         "virsh destroy alu0000-server1"])
         texto = errores.getvalue()
         for dominio in ("alu0000-server1", "alu0000-server2"):
-            self.assertIn("virsh destroy %s; virsh undefine %s --snapshots-metadata"
-                          % (dominio, dominio), texto)
-        self.assertIn("libvirt no contesta", texto)
+            self.assertIn("dominio '%s': libvirt no contesta" % dominio, texto)
+        self.assertIn("provision --eliminar server1 server2", texto)
         self.assertIn("(espera a que termine)", texto)
 
 

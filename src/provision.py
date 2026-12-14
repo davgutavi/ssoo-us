@@ -1040,30 +1040,63 @@ def ignorar_senales():
         signal.signal(senal, signal.SIG_IGN)
 
 
+def de_esta_ejecucion(o, dominio):
+    """¿Es dominio la máquina que ha creado esta ejecución? Los nombres son de
+    todo el servidor: otro alumno con el mismo --prefijo puede definir uno igual
+    mientras virt-install trabaja (y entonces falla por el nombre). Lo es si
+    alguno de sus discos es de los que ha creado esta ejecución, que están en el
+    silo del alumno. None si libvirt no lo dice."""
+    salida = virsh_lectura("domblklist", dominio, "--inactive")
+    if salida is None:
+        return None
+    propios = {os.path.realpath(d) for d in o.discos_creados}
+    return any(os.path.realpath(f) in propios for f in fuentes_de_domblklist(salida))
+
+
 def revertir_cambios(o):
     if not o.dominios_creados and not o.discos_creados:
         return
     avisar()
     avisar("Deshaciendo lo que se había creado en esta ejecución (espera a que termine):")
     libvirt_contesta = True
+    # Las que pueden seguir definidas: sus discos no se borran
+    dudosos = []
     for dominio in o.dominios_creados:
         if libvirt_contesta:
             try:
                 # Se registra antes de lanzar virt-install: puede que no llegara a definirlo
                 if not virsh_ok("dominfo", dominio):
                     continue
+                propia = de_esta_ejecucion(o, dominio)
+                if propia is False:
+                    avisar("  - dominio '%s': no lo ha creado esta ejecución; no se toca" % dominio)
+                    continue
+                if propia is None:
+                    avisar("  - dominio '%s': no se ha podido comprobar si es de esta ejecución; "
+                           "no se toca" % dominio)
+                    dudosos.append(dominio)
+                    continue
                 virsh("destroy", dominio)
                 if virsh_ok("undefine", dominio, "--snapshots-metadata"):
                     avisar("  - dominio '%s' eliminado" % dominio)
                 else:
-                    avisar("  - dominio '%s': no se ha podido eliminar. Hazlo tú: virsh undefine "
-                           "%s --snapshots-metadata" % (dominio, dominio))
+                    avisar("  - dominio '%s': no se ha podido eliminar" % dominio)
+                    dudosos.append(dominio)
                 continue
             except LibvirtNoContesta:
                 libvirt_contesta = False
-        avisar("  - dominio '%s': libvirt no contesta. Cuando vuelva, elimínalo tú (si existe):\n"
-               "      virsh destroy %s; virsh undefine %s --snapshots-metadata"
-               % (dominio, dominio, dominio))
+        avisar("  - dominio '%s': libvirt no contesta" % dominio)
+        dudosos.append(dominio)
+    if dudosos:
+        nombres = [d[len(o.prefijo_dominio) + 1:] for d in dudosos]
+        avisar("  - se conservan sus discos y sus ficheros cloud-init (una máquina sin sus discos\n"
+               "    no se puede arrancar ni eliminar bien). Cuando libvirt conteste, elimínalo todo con:\n"
+               "      %s %s--eliminar %s" % (orden_provision(), prefijo_en_orden(o), " ".join(nombres)))
+        conservados = o.discos_creados + o.dirs_creados
+        o.discos_creados, o.dirs_creados = [], []
+        for ruta in conservados:
+            if os.path.lexists(ruta):
+                avisar("  - se conserva '%s'" % ruta)
     for disco in o.discos_creados:
         if not os.path.exists(disco):
             continue

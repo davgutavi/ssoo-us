@@ -54,18 +54,46 @@ setup() {
     refute_output --partial "Traceback"
 }
 
-@test "ssoo-us si libvirt deja de contestar mientras deshace: borra lo demás y dice qué falta" {
+@test "ssoo-us si libvirt deja de contestar mientras deshace: conserva los discos y dice cómo eliminarlo" {
     export MOCK_VIRT_INSTALL_CTRL_C=1 MOCK_CUELGA="destroy" CI_PROVISION_VIRSH_TIMEOUT=2
     SECONDS=0
     run bash "$SCRIPT" --extra-disks server1
     assert_failure 130
     (( SECONDS < 15 ))
-    assert_output --partial "virsh destroy ${USUARIO}-server1; virsh undefine ${USUARIO}-server1 --snapshots-metadata"
     assert_output --partial "libvirt no contesta"
     refute_output --partial "Traceback"
-    [ ! -e "$SILO/server1.qcow2" ]
-    [ ! -e "$SILO/server1-vdb.qcow2" ]
-    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    # La máquina puede seguir definida: sus discos no se borran, y se dice cómo
+    # eliminarlo todo cuando libvirt conteste
+    [ -e "$SILO/server1.qcow2" ]
+    [ -e "$SILO/server1-vdb.qcow2" ]
+    [ -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    assert_output --partial "se conservan sus discos"
+    assert_output --partial "provision --eliminar server1"
+}
+
+@test "ssoo-us si al deshacer no se puede comprobar de quién es la máquina, o eliminarla, se conservan sus discos" {
+    # virt-install define la máquina y falla; al deshacer, domblklist falla
+    export MOCK_VIRT_INSTALL_FALLA_TARDE=1 MOCK_FALLA="domblklist"
+    run bash "$SCRIPT" server1
+    assert_failure
+    refute_output --partial "Traceback"
+    assert_output --partial "no se ha podido comprobar si es de esta ejecución; no se toca"
+    [ "$(llamadas "destroy ${USUARIO}-server1")" -eq 0 ]
+    [ "$(llamadas "undefine ${USUARIO}-server1")" -eq 0 ]
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+    [ -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    assert_output --partial "provision --eliminar server1"
+    # Si es suya pero undefine falla, sigue definida: tampoco se borran sus discos
+    unset MOCK_FALLA MOCK_VIRT_INSTALL_FALLA_TARDE
+    run bash "$SCRIPT" --eliminar --si server1
+    assert_success
+    MOCK_VIRT_INSTALL_FALLA_TARDE=1 MOCK_FALLA="undefine" run bash "$SCRIPT" server1
+    assert_failure
+    assert_output --partial "dominio '${USUARIO}-server1': no se ha podido eliminar"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+    assert_output --partial "provision --eliminar server1"
 }
 
 @test "ssoo-us si libvirt deja de contestar durante la espera: conserva la máquina y avisa del medio" {

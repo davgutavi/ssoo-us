@@ -53,11 +53,11 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
 
     def test_los_de_la_marcha_atras(self):
-        self.assertEqual(len(self.de_marcha_atras), 5)
+        self.assertEqual(len(self.de_marcha_atras), 6)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_marcha_atras))
 
     def test_los_de_ejecuciones_simultaneas(self):
-        self.assertEqual(len(self.de_simultaneas), 6)
+        self.assertEqual(len(self.de_simultaneas), 7)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_simultaneas))
 
     def test_los_del_registro(self):

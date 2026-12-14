@@ -114,3 +114,21 @@ soltar_primera() {
     # Lo que sí ha creado esta ejecución se deshace
     [ ! -e "$SILO/server1.qcow2" ]
 }
+
+@test "ssoo-us si otro define una máquina con el mismo nombre mientras se crea, el deshacer no la toca" {
+    # virt-install falla sin crear nada y, antes de deshacer, aparece una máquina
+    # con ese nombre y otro disco (la de otro alumno con el mismo --prefijo). El
+    # cuarto dominfo es el del deshacer (dos de los conflictos y el de antes de
+    # virt-install)
+    export MOCK_VIRT_INSTALL_FALLA=1 MOCK_APARECE_EN_DOMINFO="${USUARIO}-server1:4"
+    run bash "$SCRIPT" server1
+    assert_failure
+    refute_output --partial "Traceback"
+    assert_output --partial "no lo ha creado esta ejecución"
+    [ "$(llamadas "destroy ${USUARIO}-server1")" -eq 0 ]
+    [ "$(llamadas "undefine ${USUARIO}-server1")" -eq 0 ]
+    dominio_existe "${USUARIO}-server1"
+    # Lo suyo sí se deshace
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+}

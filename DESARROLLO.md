@@ -559,8 +559,8 @@ Y seis de la 1.7.2, en `provision`:
   completa (pasa sobre todo durante la espera), las máquinas se conservan y, si
   a alguna no se le ha quitado el medio de cloud-init (`o.expulsados`), se avisa
   como con Ctrl+C. En la marcha atrás, en cambio, no se para: deja de llamar a
-  `virsh`, borra los discos y los ficheros de cloud-init y dice cómo eliminar
-  cada dominio a mano. Las órdenes
+  `virsh`, conserva los discos y los ficheros de cloud-init (el dominio puede
+  seguir definido) y da la orden `--eliminar` para cuando libvirt conteste. Las órdenes
   que escriben en la terminal (`virt-install`, `cp`, `qemu-img convert`,
   `wget`) no tienen límite: pueden tardar mucho sin que nada vaya mal, y se
   pueden cortar con Ctrl+C.
@@ -858,6 +858,16 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   mensaje que toque y deshace lo creado en esta ejecución (los dominios se
   registran antes de lanzar `virt-install`; los discos, antes de crearlos),
   salvo que la creación ya esté completa.
+- **La marcha atrás solo elimina sus dominios.** Los nombres de dominio son de
+  todo el servidor: dos alumnos con el mismo `--prefijo` pueden crear a la vez
+  uno igual, y el `virt-install` que llega tarde falla por el nombre. Antes de
+  eliminar un dominio anotado, `de_esta_ejecucion` mira con `domblklist` si
+  alguno de sus discos es de los creados en esta ejecución. Si no, no se toca.
+  Si no se puede saber, o `undefine` falla, o libvirt deja de contestar, el
+  dominio puede seguir definido: no se borra ninguno de los discos ni de los
+  ficheros de cloud-init de esta ejecución, y se da la orden `--eliminar`. Lo
+  comprueban `simultaneas.bats` (`MOCK_APARECE_EN_DOMINFO` en el deshacer) y
+  `marcha-atras.bats` (`MOCK_FALLA=domblklist` y `undefine`, y `MOCK_CUELGA`).
 - **Orden de recorrido:** bash recorre sus tablas asociativas en el orden de su
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
