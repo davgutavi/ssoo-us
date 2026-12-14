@@ -636,7 +636,8 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
 Lo comprueban `test_provision_registro.py` y `registro.bats` (una creación, un
 fallo a mitad con su marcha atrás, `--limpiar`, la contraseña en una
 simulación, la imagen descargada y la copia de ubuntu-base, un `undefine` que
-falla, y la ayuda, `--version` y una opción mal escrita, que no dejan registro). Los tests que
+falla, y la ayuda, `--version` y una opción mal escrita, que no dejan registro), y
+también el aviso de `--ssh-pass CONTRASEÑA` (abajo). Los tests que
 lanzan `provision` fuera de bats le dan un `HOME` temporal
 (`entorno_sin_libvirt`), para no escribir en el registro de quien los lanza.
 
@@ -644,9 +645,10 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   cualquier usuario del servidor con `ps` mientras se ejecuta, y queda en el
   historial. Con el valor en la orden (no con `-`, ni desde el asistente, que la
   pasa por `CI_PROVISION_SSH_PASS`), `avisar_contrasena_en_la_orden` lo dice por
-  la salida de errores y recomienda `--ssh-pass -`. Sale después de
-  `validar_entorno` (si los datos no valen, solo el error) y antes de crear nada,
-  también con `--dry-run`; el código de salida no cambia. Lo comprueban
+  la salida de errores y recomienda `--ssh-pass -`. Sale después de validar las
+  opciones (si no valen, solo el error) y antes de `validar_entorno`, que puede
+  crear el silo, la clave o la red y descargar la imagen base; también con
+  `--dry-run` y aunque el entorno no valga. El código de salida no cambia. Lo comprueban
   `test_provision_opciones.py` (`TestContrasenaEnLaOrden`) y un test de
   `registro.bats`. La batería del servidor pasa su contraseña de prueba por el
   entorno.
