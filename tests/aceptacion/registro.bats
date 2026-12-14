@@ -85,6 +85,12 @@ setup() {
     run bash "$SCRIPT" --dry-run server1
     assert_success
     refute_output --partial "Aviso: la contraseña"
+    # Sale antes de comprobar el entorno, que puede crear cosas o tardar (la
+    # descarga de la imagen base): también si el entorno no vale
+    rm -f "$HOME/.ssh/id_rsa.pub"
+    run bash "$SCRIPT" --dry-run --ssh-pass Secreta1 server1
+    assert_failure 31
+    assert_output --partial "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor"
 }
 
 @test "ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base" {

@@ -499,7 +499,7 @@ def avisar_contrasena_en_la_orden(o):
     usuario del servidor (con ps) mientras se ejecuta, y queda en el historial."""
     if o.ssh_pass_en_la_orden:
         avisar("Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
-               "mientras se crea la máquina, y queda en tu historial. Para que no se vea, usa\n"
+               "mientras se ejecuta esta orden, y queda en tu historial. Para que no se vea, usa\n"
                "'--ssh-pass -': te la pide por teclado.")
 
 
@@ -1173,8 +1173,10 @@ def ejecutar_provision(o, argv):
         abrir_registro(o.home, o.argv)
     validar_opciones(o)
     calcular_derivados(o)
-    validar_entorno(o)
+    # Antes del entorno, que puede crear el silo, la clave o la red y descargar
+    # la imagen base: la contraseña ya se ve desde que empieza la orden
     avisar_contrasena_en_la_orden(o)
+    validar_entorno(o)
     # Lo que crea o elimina, uno a la vez por silo (el asistente lanza cada
     # orden en un proceso hijo, que lo toma)
     if not (o.menu or o.listar or o.dry_run):
