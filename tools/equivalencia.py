@@ -570,6 +570,10 @@ ESTADO_EN_LA_ESPERA = re.compile(
     # Si el agente dio la IP, lo siguiente es preguntarle por cloud-init (o, tras
     # reiniciarla, mirar su definición): entonces no debía preguntar el estado
     r"(?!virsh (?:qemu-agent-command|dumpxml) \2\b)", flags=re.M)
+# Antes de eliminar un dominio, el deshacer de ssoo-us mira sus discos (DESARROLLO.md)
+DISCOS_EN_EL_DESHACER = re.compile(
+    r"^(virsh dominfo (\S+)\n)virsh domblklist \2 --inactive\n"
+    r"(?=virsh (?:destroy|undefine) \2\b)", flags=re.M)
 REGISTRO = "(registro de los mocks)"
 # Opciones que ssoo-us añade a cada --disk de virt-install (DESARROLLO.md)
 OPCIONES_DE_DISCO = re.compile(
@@ -600,6 +604,10 @@ def sin_lo_propio(b, ea, eb):
         eb[REGISTRO] = eb[REGISTRO].replace(LISTA_DE_REDES * 2, LISTA_DE_REDES, 1)
     if REGISTRO in eb:
         eb[REGISTRO] = ESTADO_EN_LA_ESPERA.sub(r"\1", eb[REGISTRO])
+    if REGISTRO in ea and REGISTRO in eb:
+        de_mas = eb[REGISTRO].count("virsh domblklist ") - ea[REGISTRO].count("virsh domblklist ")
+        if de_mas > 0:
+            eb[REGISTRO] = DISCOS_EN_EL_DESHACER.sub(r"\1", eb[REGISTRO], count=de_mas)
     return b, eb
 
 

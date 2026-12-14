@@ -189,11 +189,13 @@ IP.
 > ⚠️ Si pulsas `Ctrl+C` mientras se crea la máquina, se deshace lo creado, y un
 > segundo `Ctrl+C` no corta esa marcha atrás: espera a que termine. Durante la
 > espera, en cambio, `Ctrl+C` deja de esperar y la máquina se conserva (como con
-> `--no-wait`). Si libvirt deja de contestar, termina con el error 38. Si pasa
-> mientras se deshace lo creado, conserva los discos de la máquina (puede seguir
-> definida) y te da la orden `--eliminar` para eliminarla cuando libvirt conteste.
-> Una máquina con el mismo nombre que no ha creado esa orden (la de otro alumno
-> con el mismo `--prefijo`) no se toca.
+> `--no-wait`). Si libvirt deja de contestar, termina con el error 38. Si una
+> máquina no se puede eliminar mientras se deshace lo creado (libvirt deja de
+> contestar, falla al eliminarla o no se puede comprobar que es tuya), puede
+> seguir definida: se conservan sus discos y sus ficheros cloud-init, y te da la
+> orden `--eliminar` para eliminarla después. Lo demás se borra. Una máquina con
+> el mismo nombre que no ha creado esa orden (la de otro alumno con el mismo
+> `--prefijo`) no se toca.
 
 > ⚠️ Mientras se crean o se eliminan máquinas, **no lances otra orden que cree
 > o elimine máquinas en tu silo desde otra terminal** (tampoco la misma,

@@ -168,17 +168,20 @@ tests/aceptacion/
                        no contestan (de ssoo-us; se editan)
   espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
-  marcha-atras.bats    la marcha atrás termina siempre, y virsh tiene límite de
-                       tiempo (de ssoo-us; se editan)
+  marcha-atras.bats    la marcha atrás termina siempre y solo elimina lo suyo,
+                       virsh tiene límite de tiempo y la salida cortada es una
+                       interrupción (de ssoo-us; se editan)
   simultaneas.bats     dos ejecuciones a la vez no se pisan (de ssoo-us; se editan)
   registro.bats        el registro de provision (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
   mocks/               importados (no se editan)
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
                        agente en un solo dominio, cualquier orden que falle con
-                       MOCK_FALLA o que no conteste con MOCK_CUELGA, domuuid, un
-                       dominio que aparece a mitad con MOCK_APARECE_EN_DOMINFO;
-                       el resto, al de mocks/), virt-install (el de mocks/) e ip;
+                       MOCK_FALLA o que no conteste con MOCK_CUELGA (solo con un
+                       dominio, MOCK_CUELGA_DE), domuuid, un dominio que aparece
+                       a mitad con MOCK_APARECE_EN_DOMINFO; el resto, al de
+                       mocks/), virt-install (el de mocks/, y con
+                       MOCK_VIRT_INSTALL_ESCRIBE escribe en la salida) e ip;
                        y senal.bash, con el que virsh y virt-install mandan una
                        señal a provision (MOCK_SENAL) o la paran hasta que el
                        test la suelta (MOCK_ESPERA, MOCK_ESPERA_DE); para los
@@ -308,7 +311,8 @@ equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
 con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
 La ficha, la lectura de más de la lista de redes, el `domstate` de la espera,
 las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo) y el aviso de
-`--ssh-pass CONTRASEÑA` (el de la 1.7.2, abajo) se quitan antes de comparar
+`--ssh-pass CONTRASEÑA` y el `domblklist` del deshacer (los dos, de la 1.7.2, abajo)
+se quitan antes de comparar
 (`sin_lo_propio`), solo con esos textos exactos. Las diferencias:
 
 - **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
@@ -517,7 +521,7 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y seis de la 1.7.2, en `provision`:
+Y nueve de la 1.7.2: ocho en `provision` y una en `acceso`.
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -548,7 +552,8 @@ Y seis de la 1.7.2, en `provision`:
     `virsh` que se lanzan desde ahí, que heredan la señal ignorada;
   - los avisos se escriben con `avisar()`, que no falla si la terminal ya no
     está, y al final se descarta lo que quede por escribir (`soltar_terminal`),
-    para que el código de salida sea el de provision (130) y no el de Python;
+    para que el código de salida sea el de provision (130, o 141 con la salida
+    cortada) y no el de Python;
   - el aviso dice «Deshaciendo lo que se había creado en esta ejecución (espera
     a que termine):» (`tools/equivalencia.py` quita el paréntesis al comparar).
 - **`virsh` y `qemu-img info` tienen límite de tiempo:** 60 s (300 s para
@@ -559,8 +564,8 @@ Y seis de la 1.7.2, en `provision`:
   completa (pasa sobre todo durante la espera), las máquinas se conservan y, si
   a alguna no se le ha quitado el medio de cloud-init (`o.expulsados`), se avisa
   como con Ctrl+C. En la marcha atrás, en cambio, no se para: deja de llamar a
-  `virsh`, conserva los discos y los ficheros de cloud-init (el dominio puede
-  seguir definido) y da la orden `--eliminar` para cuando libvirt conteste. Las órdenes
+  `virsh`, conserva los discos y los ficheros de cloud-init de los dominios que
+  pueden seguir definidos y da la orden `--eliminar` (ver abajo). Las órdenes
   que escriben en la terminal (`virt-install`, `cp`, `qemu-img convert`,
   `wget`) no tienen límite: pueden tardar mucho sin que nada vaya mal, y se
   pueden cortar con Ctrl+C.
@@ -656,6 +661,43 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `test_provision_opciones.py` (`TestContrasenaEnLaOrden`) y un test de
   `registro.bats`. La batería del servidor pasa su contraseña de prueba por el
   entorno.
+
+- **La marcha atrás solo elimina sus dominios.** Los nombres de dominio son de
+  todo el servidor: dos alumnos con el mismo `--prefijo` pueden crear a la vez
+  uno igual, y el `virt-install` que llega tarde falla por el nombre. En
+  `ci-provision`, el deshacer lo elimina igual. Aquí, antes de eliminar un
+  dominio anotado, `de_esta_ejecucion` mira con `domblklist --inactive` si
+  alguno de sus discos es de los creados en esta ejecución; si no, no se toca.
+  Si no se puede saber, si `undefine` falla o si libvirt deja de contestar, el
+  dominio puede seguir definido: se conservan sus discos y su carpeta cloud-init
+  (los que `crear_maquina` anota en `o.ficheros_de`; si de alguno no se sabe,
+  todo lo creado en la ejecución) y se da la orden `--eliminar` con esas
+  máquinas. Lo demás se borra como siempre. Con libvirt contestando, el
+  deshacer hace una llamada más por dominio (`domblklist`), que
+  `tools/equivalencia.py` quita al comparar (`DISCOS_EN_EL_DESHACER`). Lo comprueban
+  `simultaneas.bats` (`MOCK_APARECE_EN_DOMINFO` en el deshacer),
+  `marcha-atras.bats` (`MOCK_FALLA=domblklist` y `undefine`, `MOCK_CUELGA`,
+  `MOCK_CUELGA_DE` con un nodo del clúster y `MOCK_ISO_PERSISTENTE`) y
+  `TestMarchaAtrasSinInterrupciones`.
+
+- **La salida cortada es una interrupción.** Si se cierra la orden que recibe la
+  salida (un `| head` que ya ha terminado, un `| tee` cortado), en
+  `ci-provision` 3.0.4 el script muere a la primera escritura sin deshacer nada.
+  Aquí, tanto si falla una escritura de provision (`BrokenPipeError`) como si
+  muere por SIGPIPE una orden que escribe en ella (`virt-install`, código -13),
+  `salida_cerrada` lo trata como Ctrl+C: deshace lo creado (o, con la creación
+  completa, la conserva y avisa del medio si falta quitarlo), avisa con
+  «Interrumpido: se ha cerrado la orden que recibía la salida del script (un
+  head, un tee…).» y termina con el 141. Si no se había creado nada
+  (`--listar`, `--dry-run`), sale con el 141 sin más. Lo comprueba
+  `marcha-atras.bats`, con `MOCK_VIRT_INSTALL_ESCRIBE`.
+
+- **La IP de las máquinas con IP fija.** `--listar` y el asistente dan la IP
+  fija del `cip-net.yaml` de la máquina cuando ni el agente ni el DHCP la dan
+  (ver «Con IP fija, solo el agente da la IP», abajo), y `acceso` aconseja
+  comprobarla con `virsh domifaddr --source agent` o con
+  `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
+  `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -865,27 +907,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   mensaje que toque y deshace lo creado en esta ejecución (los dominios se
   registran antes de lanzar `virt-install`; los discos, antes de crearlos),
   salvo que la creación ya esté completa.
-- **La marcha atrás solo elimina sus dominios.** Los nombres de dominio son de
-  todo el servidor: dos alumnos con el mismo `--prefijo` pueden crear a la vez
-  uno igual, y el `virt-install` que llega tarde falla por el nombre. Antes de
-  eliminar un dominio anotado, `de_esta_ejecucion` mira con `domblklist` si
-  alguno de sus discos es de los creados en esta ejecución. Si no, no se toca.
-  Si no se puede saber, o `undefine` falla, o libvirt deja de contestar, el
-  dominio puede seguir definido: no se borra ninguno de los discos ni de los
-  ficheros de cloud-init de esta ejecución, y se da la orden `--eliminar`. Lo
-  comprueban `simultaneas.bats` (`MOCK_APARECE_EN_DOMINFO` en el deshacer) y
-  `marcha-atras.bats` (`MOCK_FALLA=domblklist` y `undefine`, y `MOCK_CUELGA`).
 - **Orden de recorrido:** bash recorre sus tablas asociativas en el orden de su
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), que es de `ssoo-us`, y el
-  141 si se cierra la orden que recibe la salida: `salida_cerrada` lo trata como
-  un Ctrl+C, tanto si falla una escritura de provision (`BrokenPipeError`) como
-  si muere por SIGPIPE una orden que escribe en ella (`virt-install`, código
-  -13), y avisa con «Interrumpido: se ha cerrado la orden que recibía la salida
-  del script (un head, un tee…).» (lo comprueba `marcha-atras.bats`, con
-  `MOCK_VIRT_INSTALL_ESCRIBE`); los de `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
+  45, 70 y 71), más el 24 (otra ejecución en el silo) y el 141 (la salida
+  cortada: ver las diferencias de la 1.7.2), que son de `ssoo-us`; los de
+  `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2. `diagnosis` y `acceso` se
   lanzan desde `revisar()` (`main.py`), que convierte Ctrl+C en «Interrumpido.» y
