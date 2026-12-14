@@ -81,7 +81,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     run bash "$SCRIPT" --menu </dev/null
     assert_success
     [ "$(grep -c "^confirmar: No tienes clave SSH ($HOME/.ssh/id_rsa)" "$SSOO_US_ASISTENTE_REGISTRO")" -eq 2 ]
-    ! pantalla "Nombre corto de la máquina"
+    ! pantalla "Nombre corto de la máquina" || false
     [ ! -e "$HOME/.ssh/id_rsa" ]
     [ "$(llamadas '^virt-install')" -eq 0 ]
 
@@ -101,7 +101,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion basica "" salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    ! pantalla "confirmar: No tienes clave SSH"
+    ! pantalla "confirmar: No tienes clave SSH" || false
     pantalla "ssh-keygen -y -f $HOME/.ssh/id_rsa > $HOME/.ssh/id_rsa.pub"
 }
 
@@ -139,7 +139,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     run bash "$SCRIPT" --menu --dry-run </dev/null
     assert_success
     pantalla "elegir_uno: Red de la máquina: | *dhcp=DHCP (la red le da una IP) ; fija=IP fija"
-    ! pantalla "texto: IP fija"
+    ! pantalla "texto: IP fija" || false
     assert_output --partial "→ $ORDEN --dry-run server1"$'\n'
 
     # IP fija: propone la primera libre (.2); una del DHCP y otra que ya responde
@@ -214,7 +214,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     assert_success
     assert_output --partial "→ $ORDEN --ssh-pass •••••• web"
     refute_output --partial "--ssh-pass Secreta1"
-    ! pantalla "Secreta1"
+    ! pantalla "Secreta1" || false
     grep -q "password: 'Secreta1'" "$SILO/cloudinit-${USUARIO}-web/cip-user.yaml"
 
     # Sin el módulo (y sin guion), el asistente no puede abrirse

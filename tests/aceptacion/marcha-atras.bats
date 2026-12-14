@@ -21,7 +21,7 @@ setup() {
     assert_output --partial "Deshaciendo lo que se había creado en esta ejecución (espera a que termine):"
     refute_output --partial "Traceback"
     [ "$(llamadas "SIGINT")" -eq 1 ]
-    ! dominio_existe "${USUARIO}-server1"
+    ! dominio_existe "${USUARIO}-server1" || false
     [ ! -e "$SILO/server1.qcow2" ]
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
@@ -38,7 +38,7 @@ setup() {
     bash "$SCRIPT" --extra-disks server1 > "$BATS_TEST_TMPDIR/terminal" 2>&1 || status=$?
     [ "$status" -eq 130 ]
     [ "$(llamadas "SIGHUP")" -eq 1 ]
-    ! dominio_existe "${USUARIO}-server1"
+    ! dominio_existe "${USUARIO}-server1" || false
     [ ! -e "$SILO/server1.qcow2" ]
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
@@ -69,6 +69,19 @@ setup() {
     [ -e "$SILO/cloudinit-${USUARIO}-server1" ]
     assert_output --partial "se conservan sus discos"
     assert_output --partial "provision --eliminar server1"
+}
+
+@test "ssoo-us al deshacer, la máquina es suya aunque lleve además otro medio, como el de cloud-init" {
+    # virt-install define la máquina y falla; su definición lleva también la ISO
+    # de cloud-init, que no es un disco creado por esta ejecución
+    export MOCK_VIRT_INSTALL_FALLA_TARDE=1 MOCK_ISO_PERSISTENTE=1
+    run bash "$SCRIPT" --extra-disks server1
+    assert_failure
+    refute_output --partial "Traceback"
+    assert_output --partial "dominio '${USUARIO}-server1' eliminado"
+    ! dominio_existe "${USUARIO}-server1" || false
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/server1-vdb.qcow2" ]
 }
 
 @test "ssoo-us si al deshacer no se puede comprobar de quién es la máquina, o eliminarla, se conservan sus discos" {
@@ -138,7 +151,7 @@ salida_cortada_en() {
     assert_output --partial "Interrumpido: se ha cerrado la orden que recibía la salida del script (un head, un tee…)."
     refute_output --partial "de forma inesperada"
     refute_output --partial "Traceback"
-    ! dominio_existe "${USUARIO}-server1"
+    ! dominio_existe "${USUARIO}-server1" || false
     [ ! -e "$SILO/server1.qcow2" ]
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
