@@ -645,10 +645,14 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   cualquier usuario del servidor con `ps` mientras se ejecuta, y queda en el
   historial. Con el valor en la orden (no con `-`, ni desde el asistente, que la
   pasa por `CI_PROVISION_SSH_PASS`), `avisar_contrasena_en_la_orden` lo dice por
-  la salida de errores y recomienda `--ssh-pass -`. Sale después de validar las
+  la salida de errores y recomienda `--ssh-pass -`. Basta con que uno de los
+  `--ssh-pass` lleve un valor distinto de `-`. Sale después de validar las
   opciones (si no valen, solo el error) y antes de `validar_entorno`, que puede
   crear el silo, la clave o la red y descargar la imagen base; también con
-  `--dry-run` y aunque el entorno no valga. El código de salida no cambia. Lo comprueban
+  `--dry-run`. Lo que se comprueba en `validar_entorno` (el silo, la red, la IP
+  con la red, la clave) da el aviso y después su error. El código de salida no
+  cambia. `tools/equivalencia.py` guarda el mismo texto para quitarlo, y un test
+  comprueba que coinciden. Lo comprueban
   `test_provision_opciones.py` (`TestContrasenaEnLaOrden`) y un test de
   `registro.bats`. La batería del servidor pasa su contraseña de prueba por el
   entorno.
