@@ -9,9 +9,13 @@ Sin --textos no se comparan los mensajes ni el contenido de los ficheros de
 texto (solo su nombre y sus permisos): ssoo-us trata al alumno de usted y
 ci-provision.sh de tú, así que esos textos no coinciden.
 
-Por defecto, ../ci-provision/ci-provision.sh, con el bash del PATH (tiene que
-ser bash 4 o posterior). Los tests de bats solo miran trozos de la salida;
-esto compara el texto entero.
+La referencia es ci-provision.sh 3.0.4, la del commit REFERENCIA de
+../ci-provision (el mismo del que se importaron los tests de aceptación): por
+defecto se saca de ahí con git, aunque esa copia de trabajo esté en otra
+versión. Con RUTA_DE_CI_PROVISION_SH se usa ese fichero, que también tiene que
+ser la 3.0.4. Se ejecuta con el bash del PATH (tiene que ser bash 4 o
+posterior). Los tests de bats solo miran trozos de la salida; esto compara el
+texto entero.
 
 Cada orden se ejecuta dos veces, en el mismo directorio y partiendo del mismo
 estado: el entorno de los tests de aceptación (preparar_entorno de
@@ -51,6 +55,9 @@ import time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SSOO_US = os.path.join(RAIZ, "ssoo-us")
+# ci-provision 3.0.4: el commit del que se importó tests/aceptacion/ci-provision.bats
+REFERENCIA = "9c4bcda"
+VERSION_DE_REFERENCIA = "3.0.4"
 ACEPTACION = os.path.join(RAIZ, "tests", "aceptacion")
 
 # Preparaciones que se repiten
@@ -605,8 +612,39 @@ AVISO_CONTRASENA = (
     "'--ssh-pass -': se la pide por teclado.\n")
 
 
+# El registro de cada ejecución (~/.cache/ssoo-us/provision.log)
+CARPETA_DEL_REGISTRO = ".cache/ssoo-us"
+
+
+def es_del_registro(fichero):
+    return fichero in (".cache", CARPETA_DEL_REGISTRO) \
+        or fichero.startswith(CARPETA_DEL_REGISTRO + "/")
+
+
+def version_del_script(texto):
+    """El VERSION="X.Y.Z" de ci-provision.sh, o None."""
+    m = re.search(r'^VERSION="([^"]*)"', texto, re.M)
+    return m.group(1) if m else None
+
+
+def sacar_referencia(destino):
+    """Escribe en DESTINO el ci-provision.sh de REFERENCIA, sacado con git de
+    ../ci-provision; devuelve un mensaje de error o None."""
+    repo = os.path.join(RAIZ, "..", "ci-provision")
+    r = subprocess.run(["git", "-C", repo, "show", REFERENCIA + ":ci-provision.sh"],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    if r.returncode != 0:
+        return ("No se ha podido sacar ci-provision.sh del commit %s de %s:\n%s"
+                "Indique la ruta de una copia de la %s."
+                % (REFERENCIA, repo, r.stderr, VERSION_DE_REFERENCIA))
+    with open(destino, "w", encoding="utf-8") as f:
+        f.write(r.stdout)
+    return None
+
+
 def sin_lo_propio(b, ea, eb):
     """(b, eb) de ssoo-us sin lo que añade a propósito."""
+    eb = {k: v for k, v in eb.items() if k in ea or not es_del_registro(k)}
     b = (b[0], b[1].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"),
          b[2].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"))
     eb = {k: v.replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata") for k, v in eb.items()}
@@ -639,11 +677,25 @@ def main():
             textos, argv = True, argv[1:]
         else:
             detalle, argv = True, argv[1:]
-    script = os.path.abspath(argv[0] if argv else
-                             os.path.join(RAIZ, "..", "ci-provision", "ci-provision.sh"))
     distintos = conocidas = 0
     casos = [c for c in CASOS if c[0] <= fase]
     with tempfile.TemporaryDirectory() as tmp:
+        if argv:
+            script = os.path.abspath(argv[0])
+        else:
+            script = os.path.join(tmp, "ci-provision.sh")
+            error = sacar_referencia(script)
+            if error:
+                print(error, file=sys.stderr)
+                return 2
+        with open(script, encoding="utf-8", errors="replace") as f:
+            version = version_del_script(f.read())
+        if version != VERSION_DE_REFERENCIA:
+            print("%s es ci-provision %s, no la %s (commit %s de ci-provision): los casos "
+                  "y las diferencias\nconocidas son las de esa versión."
+                  % (script, version or "(sin VERSION)", VERSION_DE_REFERENCIA, REFERENCIA),
+                  file=sys.stderr)
+            return 2
         directorio = os.path.join(tmp, "caso")
         for caso in casos:
             _, args, extra, preparacion = caso[:4]

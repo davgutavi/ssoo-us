@@ -326,11 +326,16 @@ deliberadas: se muestran (con «≈») pero no cuentan como fallo. Tarda unos 10
 minutos:
 
 ```bash
-python3 tools/equivalencia.py --fase 1        # con ../ci-provision/ci-provision.sh
+python3 tools/equivalencia.py --fase 1        # la 3.0.4, sacada de ../ci-provision
 python3 tools/equivalencia.py RUTA/ci-provision.sh
 ```
 
-Necesita un bash 4 o posterior en el `PATH` (en macOS, el de Homebrew). Cada caso
+Compara siempre con `ci-provision` 3.0.4: sin ruta, la saca con `git` del commit
+`REFERENCIA` de `../ci-provision` (el mismo del que se importaron los tests de
+aceptación), aunque esa copia esté en otra versión; con una ruta, se niega si
+el fichero no es la 3.0.4 (`tests/test_equivalencia.py`). El registro que
+escribe `ssoo-us` en `~/.cache/ssoo-us` no cuenta como diferencia. Necesita un
+bash 4 o posterior en el `PATH` (en macOS, el de Homebrew). Cada caso
 lleva la fase a partir de la cual tiene que coincidir; al portar una fase se
 añaden sus casos. El asistente (fase 6) no se compara: es distinto a propósito
 (ver abajo).
