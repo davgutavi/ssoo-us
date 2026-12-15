@@ -37,8 +37,14 @@ quien la lanza. Necesita:
 |-----|---------|----------|
 | `/usr/bin/python3` (3.8 o posterior) | `python3` | todo |
 | PyYAML | `python3-yaml` | `diagnosis` (estructura de los archivos de cloud-init) |
-| `libvirt` de Python | `python3-libvirt` | `diagnosis` |
+| `libvirt` de Python | `python3-libvirt` | `diagnosis` y `acceso` |
 | `prompt_toolkit` | `python3-prompt-toolkit` | el asistente (`ssoo-us provision --menu`) |
+| `virsh`, `virt-install` | `libvirt-clients`, `virtinst` | `provision` (y `virsh`, `diagnosis` y `acceso`) |
+| `qemu-img` | `qemu-utils` | `provision` y `diagnosis` |
+| `wget` o `curl` | `wget`, `curl` | `provision` (descarga de la imagen cloud) |
+| `ssh`, `ssh-keygen`, `ssh-add` | `openssh-client` | la clave SSH (`provision`), `diagnosis` y `acceso` |
+| `ping`, `ip` | `iputils-ping`, `iproute2` | `provision` y `diagnosis` |
+| `guestfish` | `libguestfs-tools` | `diagnosis` (lee el disco de una máquina apagada) |
 
 Con la cuenta de un profesor, en el servidor, se crea una carpeta solo suya
 (`DIR`, la ruta que imprime la orden):

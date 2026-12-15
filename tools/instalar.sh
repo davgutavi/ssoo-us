@@ -99,11 +99,13 @@ done
 "$PY" -I -c 'import sys; sys.exit(0 if sys.version_info >= (3, 8) else 1)' \
     || { echo "$PY es anterior a Python 3.8." >&2; exit 1; }
 "$PY" -I "$SSOO_US" --version >/dev/null || { echo "$SSOO_US no arranca con $PY." >&2; exit 1; }
-for modulo in yaml libvirt; do
-    if ! "$PY" -I -c "import $modulo" 2>/dev/null; then
-        echo "AVISO: $PY no tiene el módulo $modulo: diagnosis no podrá hacer toda la revisión."
-    fi
-done
+if ! "$PY" -I -c "import yaml" 2>/dev/null; then
+    echo "AVISO: $PY no tiene el módulo yaml: diagnosis no podrá hacer toda la revisión."
+fi
+if ! "$PY" -I -c "import libvirt" 2>/dev/null; then
+    echo "AVISO: $PY no tiene el módulo libvirt: diagnosis no podrá hacer toda la revisión"
+    echo "       y acceso no funcionará."
+fi
 if ! "$PY" -I -c "import prompt_toolkit" 2>/dev/null; then
     echo "AVISO: $PY no tiene prompt_toolkit: el asistente (ssoo-us provision --menu) no se"
     echo "       abrirá. Instálalo con: sudo apt install python3-prompt-toolkit"
