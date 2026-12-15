@@ -16,8 +16,8 @@ Todo sobre `ssoo-us provision`. Para empezar basta con el [README](../README.md)
 
 # 📘 Notas sobre los ejemplos
 
-- **TU_USUARIO** = tu usuario en el servidor  
-- **192.168.XXX.Y** = una IP de tu red virtual privada (`XXX` es el tercer número de tu red)  
+- **SU_USUARIO** = su usuario en el servidor  
+- **192.168.XXX.Y** = una IP de su red virtual privada (`XXX` es el tercer número de su red)  
 - **soserver** = avantasia / warcry / megadeth  
 
 ---
@@ -32,25 +32,25 @@ Debe estar configurado en la ruta:
 $HOME/imagenesMV/
 ```
 
-Si no lo tienes, `ssoo-us provision` te ofrece crearlo antes de empezar, como en
+Si no lo tiene, `ssoo-us provision` le ofrece crearlo antes de empezar, como en
 la sección 5.2 del manual («Silo»): el directorio y, en libvirt, el silo
-`TU_USUARIO-imagenesMV` que apunta a él (activo y con arranque automático).
+`SU_USUARIO-imagenesMV` que apunta a él (activo y con arranque automático).
 
 ## **2. Tener una red virtual creada**
-Con el nombre `TU_USUARIO-red`. Compruébalo con:
+Con el nombre `SU_USUARIO-red`. Compruébelo con:
 
 ```bash
 virsh net-list
 ```
 
-Si no tienes ninguna, `ssoo-us provision` te ofrece crearla antes de empezar,
+Si no tiene ninguna, `ssoo-us provision` le ofrece crearla antes de empezar,
 como en la sección 5.3 del manual, «Red virtual» (NAT, `192.168.XXX.0/24`, con
-DHCP de la `.128` a la `.254`, sin IPv6) salvo en una cosa: `XXX` no sale de tu
-DNI, sino que es la primera red libre del servidor. La pregunta te dice cuál será.
+DHCP de la `.128` a la `.254`, sin IPv6) salvo en una cosa: `XXX` no sale de su
+DNI, sino que es la primera red libre del servidor. La pregunta le dice cuál será.
 
-Si tu red se llama de otra forma, `ssoo-us provision` la encontrará igualmente
-siempre que empiece por tu nombre de usuario. Si tienes varias, o se llama de
-otro modo, indícala con `--red NOMBRE` (ver [opciones avanzadas](#opciones-avanzadas)).
+Si su red se llama de otra forma, `ssoo-us provision` la encontrará igualmente
+siempre que empiece por su nombre de usuario. Si tiene varias, o se llama de
+otro modo, indíquela con `--red NOMBRE` (ver [opciones avanzadas](#opciones-avanzadas)).
 
 ## **3. Imagen cloud de Ubuntu 24.04**
 
@@ -62,16 +62,16 @@ $HOME/imagenesMV/noble-server-cloudimg-amd64.img
 ```
 
 **Si no está, `ssoo-us provision` la descarga** (unos 600 MB) la primera vez
-que lo ejecutes. Solo la guarda con ese nombre si la descarga termina bien y
+que lo ejecute. Solo la guarda con ese nombre si la descarga termina bien y
 es una imagen válida. Además, la compara con la suma que publica Ubuntu; si no
-puede obtener esa suma, te avisa y sigue sin compararla. Si los profesores han
+puede obtener esa suma, le avisa y sigue sin compararla. Si los profesores han
 dejado una copia en `/home/ssoo-shared`, la copia de allí en lugar de
 descargarla.
 
-Si usas `--imagen debian12`, la imagen es
+Si usa `--imagen debian12`, la imagen es
 **debian12.qcow2** (unos 430 MB), y también la descarga si falta.
 
-### Para obtenerlas tú mismo, si lo prefieres:
+### Para obtenerlas usted mismo, si lo prefiere:
 
 ```bash
 wget https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img \
@@ -80,23 +80,23 @@ wget https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd
      -O $HOME/imagenesMV/debian12.qcow2
 ```
 
-(con `curl`, cambia `wget … -O FICHERO` por `curl -L … -o FICHERO`)
+(con `curl`, cambie `wget … -O FICHERO` por `curl -L … -o FICHERO`)
 
-## **4. Tu clave pública SSH**
-En `$HOME/.ssh/id_rsa.pub`. Es la que te permite entrar en tus máquinas por SSH
-sin contraseña. Si no tienes ninguna clave, `ssoo-us provision` te ofrece
-crearla (sin contraseña) antes de empezar; también puedes crearla tú con
-`ssh-keygen`. Si tienes la privada (`~/.ssh/id_rsa`) pero has perdido la
-pública, **no generes otra** (perderías el acceso a las máquinas que ya tienes):
-recupérala con `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub`.
+## **4. Su clave pública SSH**
+En `$HOME/.ssh/id_rsa.pub`. Es la que le permite entrar en sus máquinas por SSH
+sin contraseña. Si no tiene ninguna clave, `ssoo-us provision` le ofrece
+crearla (sin contraseña) antes de empezar; también puede crearla usted con
+`ssh-keygen`. Si tiene la privada (`~/.ssh/id_rsa`) pero ha perdido la
+pública, **no genere otra** (perdería el acceso a las máquinas que ya tiene):
+recupérela con `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub`.
 
 ---
 
 <a id="funcionamiento"></a>
 # 2. ⚙️ Funcionamiento
 
-`ssoo-us provision` trabaja siempre en tu silo, `$HOME/imagenesMV`, estés en el
-directorio que estés: allí crea los discos y los ficheros cloud-init, y allí
+`ssoo-us provision` trabaja siempre en su silo, `$HOME/imagenesMV`, esté en el
+directorio que esté: allí crea los discos y los ficheros cloud-init, y allí
 busca la imagen de partida (también la de `--base`).
 
 ```bash
@@ -110,7 +110,7 @@ ssoo-us provision                       (asistente con menús)
 ```
 
 De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
-(`TU_USUARIO-server1`), el nombre de host (`server1`) y el disco principal
+(`SU_USUARIO-server1`), el nombre de host (`server1`) y el disco principal
 (`server1.qcow2`), que se crea en el silo como copia COW de la imagen cloud
 (*copy-on-write*: el disco solo guarda lo que cambia respecto a la imagen)
 (`noble-server-cloudimg-amd64.img`, o `debian12.qcow2` con `--imagen debian12`).
@@ -120,7 +120,7 @@ De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 | Parámetro | Descripción | Por defecto |
 |-----------|-------------|-------------|
 | `MAQUINA` | Nombre corto de la máquina: `server1`, `server2`, `gluster-base`... Solo letras, números y guiones | obligatorio |
-| `IP` | IP fija dentro de tu red virtual | DHCP |
+| `IP` | IP fija dentro de su red virtual | DHCP |
 
 ### Opciones
 
@@ -131,16 +131,16 @@ De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 | `--glusterfs` | Construye una imagen base GlusterFS y deja solo el disco. Ver [solo la imagen base](#caso-imagen-base) |
 | `--gluster-cluster` | Construye la infraestructura completa del boletín 2, epígrafe 2.4. Ver [infraestructura GlusterFS](#caso-cluster) |
 | `--examen-glusterfs` | La infraestructura de los controles de GlusterFS, de cero. Ver [infraestructura de los controles](#caso-examen) |
-| `--base FICHERO` | Imagen del silo de la que hacer la copia, en lugar de la imagen cloud. Con `--gluster-cluster`, los nodos parten de ella y no se construye la base. Se deduce de qué sistema es; si no se sabe, te avisa y puedes indicarlo con `--imagen`. Ver [si ya tienes tu imagen base](#caso-base-propia) |
-| `--ssh-pass -` | Te pide una contraseña para `administrador` y permite entrar por SSH escribiéndola. Solo caracteres ASCII. También se puede escribir en la orden (`--ssh-pass CONTRASEÑA`), pero entonces la ven los demás usuarios del servidor mientras se ejecuta y queda en tu historial. Si lo haces, `ssoo-us` te avisa |
+| `--base FICHERO` | Imagen del silo de la que hacer la copia, en lugar de la imagen cloud. Con `--gluster-cluster`, los nodos parten de ella y no se construye la base. Se deduce de qué sistema es; si no se sabe, le avisa y puede indicarlo con `--imagen`. Ver [si ya tiene su imagen base](#caso-base-propia) |
+| `--ssh-pass -` | Le pide una contraseña para `administrador` y permite entrar por SSH escribiéndola. Solo caracteres ASCII. También se puede escribir en la orden (`--ssh-pass CONTRASEÑA`), pero entonces la ven los demás usuarios del servidor mientras se ejecuta y queda en su historial. Si lo hace, `ssoo-us` le avisa |
 | `--no-root` | No habilita al usuario `root` |
 | `--no-virt-viewer` | No habilita la consola gráfica. La consola de texto (`virsh console`) sigue funcionando |
 | `--no-ficha` | No guarda la [ficha de la máquina](#-la-ficha-de-la-máquina) (`MAQUINA-ficha.txt` en el silo) |
 | `--limpiar` | Si ya existen los dominios o discos que se van a crear, los elimina antes, previa confirmación. **Solo esos** |
-| `--si` | Da por contestadas que sí las confirmaciones de `--limpiar`, `--examen-glusterfs`, `--eliminar` y `--eliminar-todo`. Solo hace falta si lo lanzas sin terminal (desde otro script): entonces, sin `--si`, no elimina nada. También crea sin preguntar el silo, la clave SSH y la red virtual si te faltan |
-| `--listar` | Muestra tus máquinas (estado, IP, discos) y los discos del silo que no usa ninguna |
+| `--si` | Da por contestadas que sí las confirmaciones de `--limpiar`, `--examen-glusterfs`, `--eliminar` y `--eliminar-todo`. Solo hace falta si lo lanza sin terminal (desde otro script): entonces, sin `--si`, no elimina nada. También crea sin preguntar el silo, la clave SSH y la red virtual si le faltan |
+| `--listar` | Muestra sus máquinas (estado, IP, discos) y los discos del silo que no usa ninguna |
 | `--eliminar MAQUINA...` | Elimina esas máquinas con sus discos, sus ficheros cloud-init y su ficha, previa confirmación |
-| `--eliminar-todo` | Elimina todas tus máquinas con sus discos y ofrece borrar, en otra pregunta, los discos que queden sin máquina (con `--si` los borra sin preguntar) |
+| `--eliminar-todo` | Elimina todas sus máquinas con sus discos y ofrece borrar, en otra pregunta, los discos que queden sin máquina (con `--si` los borra sin preguntar) |
 | `--menu` | Asistente con menús. Es lo que se abre al ejecutar `ssoo-us provision` sin argumentos |
 | `-h`, `--help` | Ayuda |
 | `--version` | Muestra la versión de `ssoo-us` |
@@ -149,15 +149,15 @@ Hay más opciones para casos particulares en [opciones avanzadas](#opciones-avan
 
 ### 🧭 Asistente con menús
 
-Si ejecutas `ssoo-us provision` **sin argumentos** desde el servidor (o con
-`--menu`), se abre un asistente con menús: eliges qué quieres hacer (una
+Si ejecuta `ssoo-us provision` **sin argumentos** desde el servidor (o con
+`--menu`), se abre un asistente con menús: elige qué quiere hacer (una
 máquina, SERVER1 del boletín 2, la infraestructura GlusterFS, solo la imagen
-base, ver o eliminar lo que tienes), rellenas el nombre, la red (DHCP, o una IP
-fija: te propone la primera libre de tu red y te avisa enseguida si la que
-escribes no vale) y las opciones, y antes de ejecutar te muestra **el comando
-equivalente**, que es el que aprenderás a escribir. Todo lo que hace el
+base, ver o eliminar lo que tiene), rellena el nombre, la red (DHCP, o una IP
+fija: le propone la primera libre de su red y le avisa enseguida si la que
+escribe no vale) y las opciones, y antes de ejecutar le muestra **el comando
+equivalente**, que es el que aprenderá a escribir. Todo lo que hace el
 asistente se puede hacer con las opciones de la tabla anterior. Para crear algo
-necesitas tu clave pública (`~/.ssh/id_rsa.pub`): si no tienes ninguna, te
+necesita su clave pública (`~/.ssh/id_rsa.pub`): si no tiene ninguna, le
 ofrece crearla antes de empezar a preguntar.
 
 Se maneja con el teclado o con el **ratón**:
@@ -172,52 +172,52 @@ Se maneja con el teclado o con el **ratón**:
 | `Ctrl+C` | Salir del asistente |
 
 Cada paso tiene los botones **«Atrás»** y **«Siguiente»**. «Atrás» vuelve al
-paso anterior sin perder lo que ya habías escrito y, desde el primero, al menú
+paso anterior sin perder lo que ya había escrito y, desde el primero, al menú
 principal.
 
 ### ⏳ Qué pasa al ejecutarlo
 
 Tras crear la máquina, `ssoo-us provision` **espera a que termine de
 configurarse por dentro** (instalación de paquetes y ajustes iniciales). Suele
-tardar entre uno y tres minutos; mientras tanto verás un contador. Después **la
+tardar entre uno y tres minutos; mientras tanto verá un contador. Después **la
 apaga y la vuelve a arrancar**: así se reinicia con normalidad cuando la
-reinicies desde dentro, y las instantáneas que tomes después conservan ese
+reinicie desde dentro, y las instantáneas que tome después conservan ese
 comportamiento. Al terminar muestra un resumen con los datos de la máquina y su
 IP.
 
 > ⚠️ Con `--no-wait` (o si la espera se agota) no se hace ese apagado y arranque
 > final, y la máquina **se apagaría en su primer reinicio**. Cuando termine de
-> configurarse, apágala y arráncala tú: `virsh shutdown NOMBRE` y, ya apagada,
+> configurarse, apáguela y arránquela usted: `virsh shutdown NOMBRE` y, ya apagada,
 > `virsh start NOMBRE`.
 
-> ⚠️ Si pulsas `Ctrl+C` mientras se crea la máquina, se deshace lo creado, y un
-> segundo `Ctrl+C` no corta esa marcha atrás: espera a que termine. Durante la
+> ⚠️ Si pulsa `Ctrl+C` mientras se crea la máquina, se deshace lo creado, y un
+> segundo `Ctrl+C` no corta esa marcha atrás: espere a que termine. Durante la
 > espera, en cambio, `Ctrl+C` deja de esperar y la máquina se conserva (como con
 > `--no-wait`). Si libvirt deja de contestar, termina con el error 38. Si una
 > máquina no se puede eliminar mientras se deshace lo creado (libvirt deja de
-> contestar, falla al eliminarla o no se puede comprobar que es tuya), puede
-> seguir definida: se conservan sus discos y sus ficheros cloud-init, y te da la
+> contestar, falla al eliminarla o no se puede comprobar que es suya), puede
+> seguir definida: se conservan sus discos y sus ficheros cloud-init, y le da la
 > orden `--eliminar` para eliminarla después. Lo demás se borra. Una máquina con
 > el mismo nombre que no ha creado esa orden (la de otro alumno con el mismo
 > `--prefijo`) no se toca.
 
-> ⚠️ Mientras se crean o se eliminan máquinas, **no lances otra orden que cree
-> o elimine máquinas en tu silo desde otra terminal** (tampoco la misma,
+> ⚠️ Mientras se crean o se eliminan máquinas, **no lance otra orden que cree
+> o elimine máquinas en su silo desde otra terminal** (tampoco la misma,
 > creyendo que se ha colgado). La segunda no toca nada y termina con el error 24
 > o, si choca con lo que la primera ya ha creado, con el 21. `--listar` y
 > `--dry-run` sí se pueden usar. Cuando la máquina ya está creada y solo falta
-> que se configure (el contador), puedes crear otra, salvo mientras se configura
-> la imagen base de GlusterFS. Pero si en ese momento repites la orden con
-> `--limpiar`, eliminas la máquina que se estaba configurando y se crea de
-> nuevo: la primera orden te avisa y deja de ocuparse de ella.
+> que se configure (el contador), puede crear otra, salvo mientras se configura
+> la imagen base de GlusterFS. Pero si en ese momento repite la orden con
+> `--limpiar`, elimina la máquina que se estaba configurando y se crea de
+> nuevo: la primera orden le avisa y deja de ocuparse de ella.
 
-> ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la has
-> apagado o reiniciado tú), `ssoo-us provision` deja de esperarla, te avisa y lo
+> ⚠️ Si la máquina **se apaga durante la espera** (por ejemplo, porque la ha
+> apagado o reiniciado usted), `ssoo-us provision` deja de esperarla, le avisa y lo
 > pone en el resumen. Puede haber quedado a medio configurar: lo más seguro es
 > repetir la orden añadiendo `--limpiar`. En la infraestructura GlusterFS se
 > termina con los demás nodos, pero `--limpiar` los elimina y los vuelve a crear
-> **todos**; con `--base gluster-base.qcow2` aprovechas la imagen base. Con
-> `--examen-glusterfs`, repite la orden tal cual.
+> **todos**; con `--base gluster-base.qcow2` aprovecha la imagen base. Con
+> `--examen-glusterfs`, repita la orden tal cual.
 
 > ⚠️ Si no consta que la máquina haya quedado bien configurada (se apaga o
 > desaparece durante la espera, otra orden la sustituye, cloud-init termina con
@@ -229,50 +229,50 @@ IP.
 > terminada), termina sin error.
 
 Mientras se crea una máquina, con el asistente o con una orden, `Ctrl+C` la
-interrumpe y deshace lo creado (si vuelves a pulsarlo mientras se deshace, no se
-interrumpe: espera a que termine). Cuando ya está creada y solo queda esperar a
-que se configure, `Ctrl+C` deja de esperar, pero **la máquina se conserva** (y te
+interrumpe y deshace lo creado (si vuelve a pulsarlo mientras se deshace, no se
+interrumpe: espere a que termine). Cuando ya está creada y solo queda esperar a
+que se configure, `Ctrl+C` deja de esperar, pero **la máquina se conserva** (y le
 dice qué hacer con ella antes de tomar instantáneas). La imagen base de GlusterFS
 es la excepción: también se deshace durante la espera.
 
 ### 📄 La ficha de la máquina
 
 Ese resumen (IP, sistema, discos, cómo entrar, contraseñas) se guarda también en
-tu silo, en **`MAQUINA-ficha.txt`** (por ejemplo, `server1-ficha.txt`; en la
-infraestructura GlusterFS, una por nodo), para que puedas consultarlo cuando
-quieras:
+su silo, en **`MAQUINA-ficha.txt`** (por ejemplo, `server1-ficha.txt`; en la
+infraestructura GlusterFS, una por nodo), para que pueda consultarlo cuando
+quiera:
 
 ```bash
 cat ~/imagenesMV/server1-ficha.txt
 ```
 
 Lleva también la fecha y la orden con la que se creó la máquina. Como puede
-llevar contraseñas, solo la puedes leer tú. Si la IP es por DHCP, puede cambiar
-con el tiempo: la de ahora te la da `ssoo-us provision --listar`. `--eliminar`
-la borra con la máquina. Si no la quieres, usa `--no-ficha`.
+llevar contraseñas, solo la puede leer usted. Si la IP es por DHCP, puede cambiar
+con el tiempo: la de ahora se la da `ssoo-us provision --listar`. `--eliminar`
+la borra con la máquina. Si no la quiere, use `--no-ficha`.
 
 ### 🧹 Sobre `--limpiar`
 
 `ssoo-us provision` siempre crea máquinas y discos **nuevos**. Si ya existe
-alguno de los que va a crear, se detiene y te dice cuáles son y cómo
+alguno de los que va a crear, se detiene y le dice cuáles son y cómo
 eliminarlos. Con `--limpiar` los elimina él, pero **únicamente esos**: nunca
-toca otro dominio ni otro fichero de tu silo. Antes de hacerlo te enseña la
-lista y te pide confirmación por teclado. Y si uno de esos discos lo está usando
+toca otro dominio ni otro fichero de su silo. Antes de hacerlo le enseña la
+lista y le pide confirmación por teclado. Y si uno de esos discos lo está usando
 cualquier otra máquina del servidor, o es la imagen base de otras copias, no lo
-borra: se detiene y te lo explica. Tampoco toca una máquina que se llame como
-las tuyas pero tenga sus discos fuera de tu silo (puede ser de otro usuario).
+borra: se detiene y se lo explica. Tampoco toca una máquina que se llame como
+las suyas pero tenga sus discos fuera de su silo (puede ser de otro usuario).
 
-Con una IP fija, comprueba también que no la tenga ya otra de tus máquinas y que
+Con una IP fija, comprueba también que no la tenga ya otra de sus máquinas y que
 no responda nada en ella.
 
-### 🗂️ Ver y eliminar lo que ya tienes
+### 🗂️ Ver y eliminar lo que ya tiene
 
 ```bash
 ssoo-us provision --listar
 ```
 
-Muestra tus máquinas (las que empiezan por `TU_USUARIO-` y tienen sus discos en
-tu silo), con su estado, su IP y
+Muestra sus máquinas (las que empiezan por `SU_USUARIO-` y tienen sus discos en
+su silo), con su estado, su IP y
 sus discos, y después los discos del silo que no usa ninguna máquina (por ejemplo
 `gluster-base.qcow2`, que es la imagen de la que son copia los nodos, o las
 imágenes cloud).
@@ -281,28 +281,28 @@ imágenes cloud).
 ssoo-us provision --eliminar server1
 ```
 
-Elimina `TU_USUARIO-server1` con **todos** sus discos (los que tenga conectados,
-según libvirt), sus ficheros cloud-init y su ficha, tras enseñarte la lista y pedir
-confirmación. Si alguno de sus discos está fuera de tu silo, no la elimina: no la
-ha creado `ssoo-us` para ti. Puedes indicar varias máquinas a la vez; para deshacer la
+Elimina `SU_USUARIO-server1` con **todos** sus discos (los que tenga conectados,
+según libvirt), sus ficheros cloud-init y su ficha, tras enseñarle la lista y pedir
+confirmación. Si alguno de sus discos está fuera de su silo, no la elimina: no la
+ha creado `ssoo-us` para usted. Puede indicar varias máquinas a la vez; para deshacer la
 infraestructura GlusterFS entera:
 
 ```bash
 ssoo-us provision --eliminar server1 server2 server3 server4 gluster-base
 ```
 
-Nunca borra un disco que esté usando otra máquina (tuya o no), ni una imagen de la
+Nunca borra un disco que esté usando otra máquina (suya o no), ni una imagen de la
 que dependan otras copias que se conservan, aunque sea a través de otra copia: en
-ese caso lo conserva y te dice por qué. Si no puede comprobar qué máquinas usan
+ese caso lo conserva y le dice por qué. Si no puede comprobar qué máquinas usan
 los discos (libvirt no responde), no elimina nada y termina con el error 38. Si
 no puede leer de qué imagen es copia algún disco del silo que se conserva, no
-elimina nada, termina con el error 22 y te dice qué disco es.
+elimina nada, termina con el error 22 y le dice qué disco es.
 
 ```bash
 ssoo-us provision --eliminar-todo
 ```
 
-Elimina todas tus máquinas con sus discos y, en una segunda pregunta, los discos del
+Elimina todas sus máquinas con sus discos y, en una segunda pregunta, los discos del
 silo que queden sin máquina (con `--si` **los borra también, sin preguntar**). Las
 imágenes cloud (`noble-server-cloudimg-amd64.img` y `debian12.qcow2`) no se tocan nunca. Con `--dry-run`, las tres opciones solo enseñan
 lo que harían.
@@ -347,7 +347,7 @@ ssoo-us provision --imagen debian12 server1 192.168.XXX.2
 ssoo-us provision --ssh-pass - server1
 ```
 
-Te pide la contraseña (no se ve al escribirla).
+Le pide la contraseña (no se ve al escribirla).
 
 ---
 
@@ -360,17 +360,17 @@ Te pide la contraseña (no se ve al escribirla).
 ssoo-us provision --extra-disks server1 192.168.XXX.2
 ```
 
-Crea `TU_USUARIO-server1`, con Ubuntu 24.04, hostname `server1`, la IP `.2` de tu red
+Crea `SU_USUARIO-server1`, con Ubuntu 24.04, hostname `server1`, la IP `.2` de su red
 y seis discos de 40G en el silo, `server1-vdb.qcow2`..`server1-vdg.qcow2`,
 conectados como `vdb`..`vdg`. Queda lista para todo el resto del bloque:
 
-- puedes tomar y revertir **instantáneas** (`virsh snapshot-create-as … --atomic`)
+- puede tomar y revertir **instantáneas** (`virsh snapshot-create-as … --atomic`)
   en cuanto termina, encendida o apagada;
-- `root` tiene la contraseña `s1st3mas` en la consola, que es la que te pedirá la
+- `root` tiene la contraseña `s1st3mas` en la consola, que es la que le pedirá la
   máquina si arranca en **modo de emergencia** (epígrafe 2.3);
 - `apt` funciona, para instalar lo que pidan los ejercicios (por ejemplo, `lvm2`).
 
-### **Si `server1` ya existía y quieres rehacerla desde cero**
+### **Si `server1` ya existía y quiere rehacerla desde cero**
 
 ```bash
 ssoo-us provision --limpiar --extra-disks server1 192.168.XXX.2
@@ -392,10 +392,10 @@ Crea, en dos fases:
 1. **Una imagen base** `gluster-base.qcow2` (Ubuntu 24.04, copia COW de la misma
    imagen cloud que SERVER1), con `glusterfs-server` instalado, `glusterd`
    habilitado, la zona horaria `Europe/Madrid` y el `machine-id` vacío. Se
-   construye en una máquina provisional (`TU_USUARIO-gluster-base`) que, al terminar,
+   construye en una máquina provisional (`SU_USUARIO-gluster-base`) que, al terminar,
    se apaga y se elimina; el disco **se conserva**, porque los nodos son copias
    COW de él.
-2. **Cuatro nodos** `TU_USUARIO-server1`..`TU_USUARIO-server4`, cada uno con:
+2. **Cuatro nodos** `SU_USUARIO-server1`..`SU_USUARIO-server4`, cada uno con:
    - IP fija `192.168.XXX.10`, `.11`, `.12` y `.13`
    - `/etc/hosts` con los cuatro nombres
    - 3 discos extra de 40G (`vdb`, `vdc` y `vdd`), formateados en xfs y montados
@@ -406,7 +406,7 @@ Crea, en dos fases:
 Los cuatro nodos arrancan en paralelo y se espera a que todos terminen. En total
 tarda unos tres minutos.
 
-> ⚠️ **No borres `gluster-base.qcow2`** mientras existan los nodos.
+> ⚠️ **No borre `gluster-base.qcow2`** mientras existan los nodos.
 
 ### **Variantes**
 
@@ -421,23 +421,23 @@ también monta el clúster.
 Con `--imagen ubuntu-base`, la base es una **copia completa** (64G) de
 `/home/ssoo-shared/ubuntu-base.qcow2`, la imagen del boletín 1, y en los nodos
 `administrador` conserva la contraseña de esa imagen (que `sudo` pide); solo se
-le añade tu clave pública. Con `--discos-nodo`, solo los tres primeros discos se
+le añade su clave pública. Con `--discos-nodo`, solo los tres primeros discos se
 formatean y se montan.
 
-### **Si ya tenías máquinas de otros ejercicios**
+### **Si ya tenía máquinas de otros ejercicios**
 
-Si existen `TU_USUARIO-server1`..`4` o sus discos, `ssoo-us provision` se detendrá
-y te lo dirá. Para que los elimine él:
+Si existen `SU_USUARIO-server1`..`4` o sus discos, `ssoo-us provision` se detendrá
+y se lo dirá. Para que los elimine él:
 
 ```bash
 ssoo-us provision --limpiar --gluster-cluster
 ```
 
 <a id="caso-base-propia"></a>
-### **Si ya tienes tu imagen base y solo quieres los nodos**
+### **Si ya tiene su imagen base y solo quiere los nodos**
 
 Con `--base` no se construye la base: los cuatro nodos se crean directamente
-como copias de la imagen que indiques, que **no se toca** (ni siquiera con
+como copias de la imagen que indique, que **no se toca** (ni siquiera con
 `--limpiar`). Tarda alrededor de un minuto.
 
 ```bash
@@ -451,8 +451,8 @@ ssoo-us provision --gluster-cluster --base gluster-base.qcow2
 ssoo-us provision --glusterfs gluster-base
 ```
 
-Deja `gluster-base.qcow2` en el silo, sin máquina. Después puedes crear los
-nodos con el comando anterior, o hacerlo tú siguiendo el epígrafe 2.4 del
+Deja `gluster-base.qcow2` en el silo, sin máquina. Después puede crear los
+nodos con el comando anterior, o hacerlo usted siguiendo el epígrafe 2.4 del
 boletín 2. Para crear una máquina suelta a partir de esa imagen también sirve
 `--base`:
 
@@ -467,19 +467,19 @@ ssoo-us provision --base gluster-base.qcow2 server1 192.168.XXX.10
 ssoo-us provision --examen-glusterfs
 ```
 
-Solo si te lo pide tu profesor. Deja la infraestructura de los controles de
+Solo si se lo pide el profesor. Deja la infraestructura de los controles de
 GlusterFS **recién creada, desde cero**, con una sola orden. No está en el
 asistente.
 
 **Qué hace, en este orden:**
 
-1. **Elimina lo que ya tengas** de esta infraestructura: las máquinas
-   `TU_USUARIO-server1`..`TU_USUARIO-server4`, sus discos (`server1.qcow2`,
+1. **Elimina lo que ya tenga** de esta infraestructura: las máquinas
+   `SU_USUARIO-server1`..`SU_USUARIO-server4`, sus discos (`server1.qcow2`,
    `server1-vdb.qcow2`...), la imagen base `gluster-base.qcow2`, sus ficheros
-   cloud-init y sus fichas. **Se pierde todo lo que hayas hecho en esas
-   máquinas** (por ejemplo, el boletín 2). Antes te enseña la lista exacta de lo
-   que va a eliminar y te pregunta; si contestas que no, no crea ni elimina nada.
-   Nunca toca otras máquinas ni otros ficheros de tu silo.
+   cloud-init y sus fichas. **Se pierde todo lo que haya hecho en esas
+   máquinas** (por ejemplo, el boletín 2). Antes le enseña la lista exacta de lo
+   que va a eliminar y le pregunta; si contesta que no, no crea ni elimina nada.
+   Nunca toca otras máquinas ni otros ficheros de su silo.
 2. **Construye la imagen base** `gluster-base.qcow2`, como en el
    [boletín 2](#caso-cluster): Ubuntu 24.04 con `glusterfs-server` instalado y
    `glusterd` habilitado.
@@ -493,8 +493,8 @@ asistente.
 
 | | Cada nodo (`server1`..`server4`) |
 |---|---|
-| Máquina | `TU_USUARIO-server1`..`TU_USUARIO-server4`, con nombre de host `server1`..`server4` |
-| IP fija | `192.168.XXX.10`, `.11`, `.12` y `.13` de tu red |
+| Máquina | `SU_USUARIO-server1`..`SU_USUARIO-server4`, con nombre de host `server1`..`server4` |
+| IP fija | `192.168.XXX.10`, `.11`, `.12` y `.13` de su red |
 | Sistema | Ubuntu 24.04, copia COW de `gluster-base.qcow2` |
 | RAM y vCPU | 1 GB y 1 vCPU |
 | Discos extra | **Siete** de 40G: `vdb`..`vdh` |
@@ -503,37 +503,37 @@ asistente.
 | GlusterFS | `glusterfs-server` instalado y `glusterd` habilitado (arranca con el nodo) |
 | Podman | Instalado **solo en `server4`** |
 | `/etc/hosts` | Con los cuatro nombres (`server1`..`server4`) y sus IP |
-| Acceso | `ssh administrador@IP` con tu clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
+| Acceso | `ssh administrador@IP` con su clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
 
 Tarda entre cuatro y cinco minutos. Al terminar enseña un resumen con todo esto y con las
 órdenes de abajo, que queda también en la ficha de cada nodo
 (`server1-ficha.txt`..`server4-ficha.txt`).
 
-Para **arrancarlos** (en lugar de `TU_USUARIO`, tu usuario, o tu `--prefijo` si usaste
+Para **arrancarlos** (en lugar de `SU_USUARIO`, su usuario, o su `--prefijo` si usó
 uno):
 
 ```bash
-for n in server1 server2 server3 server4; do virsh start TU_USUARIO-$n; done
+for n in server1 server2 server3 server4; do virsh start SU_USUARIO-$n; done
 ```
 
 Para **volver a dejarlos como recién creados** sin construirlos de nuevo, se
-revierte la instantánea `estado_inicial` de los cuatro. Se pierde todo lo que hayas
+revierte la instantánea `estado_inicial` de los cuatro. Se pierde todo lo que haya
 hecho en ellos. No hace falta apagarlos antes: los que estén encendidos se apagan.
-Quedan apagados; después, arráncalos como arriba:
+Quedan apagados; después, arránquelos como arriba:
 
 ```bash
-for n in server1 server2 server3 server4; do virsh snapshot-revert TU_USUARIO-$n estado_inicial; done
+for n in server1 server2 server3 server4; do virsh snapshot-revert SU_USUARIO-$n estado_inicial; done
 ```
 
-Si algún nodo se quedó sin la instantánea, el resumen ya te da la orden sin él.
+Si algún nodo se quedó sin la instantánea, el resumen ya le da la orden sin él.
 
-> ⚠️ **No borres `gluster-base.qcow2`** mientras existan los nodos: son copias suyas.
+> ⚠️ **No borre `gluster-base.qcow2`** mientras existan los nodos: son copias suyas.
 
 **Opciones:** se combina solo con `--si`, `--prefijo`, `--ip-inicial`, `--red`,
 `--ram`, `--vcpus`, `--no-root`, `--no-virt-viewer`, `--no-ficha` y `--dry-run`
 (`--limpiar` se admite, pero no hace falta). Con cualquier otra opción de crear o
 gestionar máquinas, o con un nombre de máquina, da el error 10 y no toca nada.
-Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
+Con `--dry-run` le enseña lo que eliminaría y crearía, sin hacerlo.
 
 **Crea lo mismo que** `ssoo-us provision --limpiar --gluster-cluster --discos-nodo
 7`, que sigue funcionando igual, salvo dos cosas: esa orden no instala Podman en
@@ -543,23 +543,23 @@ Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
 
 - **Discos que no se pueden eliminar** (error 21): los usa otra máquina o hay
   copias suyas. Pasa, por ejemplo, con nodos hechos a mano cuyos discos se llaman
-  de otra forma: elimínalos antes con `--eliminar`, que borra los discos que tienen
-  conectados. Si los discos de una máquina tuya están fuera del silo, tienes que
-  eliminarla tú con `virsh`.
+  de otra forma: elimínelos antes con `--eliminar`, que borra los discos que tienen
+  conectados. Si los discos de una máquina suya están fuera del silo, tiene que
+  eliminarla usted con `virsh`.
 - **Algo responde ya en una IP** (error 42): suele ser un nodo hecho a mano que
-  está encendido. Elimínalo también con `--eliminar`.
+  está encendido. Elimínelo también con `--eliminar`.
 - **Un nodo se apaga durante la espera**: puede haber quedado a medio configurar.
-  Repite la orden tal cual.
+  Repita la orden tal cual.
 - **Podman sin confirmar en `server4`**: si no consta que cloud-init haya terminado
   bien en ese nodo (por ejemplo, porque no ha podido instalar Podman o no ha
-  terminado a tiempo), el resumen no lo da por instalado. Compruébalo dentro con
-  `podman --version`; si no está, repite la orden.
+  terminado a tiempo), el resumen no lo da por instalado. Compruébelo dentro con
+  `podman --version`; si no está, repita la orden.
 - **Algún nodo se queda sin la instantánea** (se agota la espera, no se apaga, no
   vuelve a responder tras el reinicio, falla la instantánea...): el resumen lo dice
   en su nota, junto con si ha quedado encendido o apagado. La orden para revertir
   solo lleva los nodos que la tienen. Lo más seguro es repetir la orden, que los
-  elimina y los vuelve a crear todos (el resumen te la da). En algunos casos, el
-  aviso te da también la orden para tomarla tú. La orden termina con el error 72.
+  elimina y los vuelve a crear todos (el resumen se la da). En algunos casos, el
+  aviso le da también la orden para tomarla usted. La orden termina con el error 72.
 
 ---
 
@@ -570,9 +570,9 @@ Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
 
 | Acceso | Requisitos | Estado |
 |--------|------------|--------|
-| SSH con tu clave pública | Ninguno | ✔ Siempre |
-| SSH escribiendo contraseña | `--ssh-pass` | ✔ con la contraseña que elijas |
-| Consola (`virsh console` / virt-viewer) | `--ssh-pass` | ✔ con la contraseña que elijas |
+| SSH con su clave pública | Ninguno | ✔ Siempre |
+| SSH escribiendo contraseña | `--ssh-pass` | ✔ con la contraseña que elija |
+| Consola (`virsh console` / virt-viewer) | `--ssh-pass` | ✔ con la contraseña que elija |
 
 ## Usuario `root`
 
@@ -593,21 +593,21 @@ consola, y que `sudo` le pide. Con `--no-virt-viewer`, la máquina no tiene cons
 
 ```bash
 ssh administrador@192.168.XXX.Y
-virsh console TU_USUARIO-server1
-virt-viewer --connect qemu+ssh://TU_USUARIO@soserver.lsi.us.es/system TU_USUARIO-server1
+virsh console SU_USUARIO-server1
+virt-viewer --connect qemu+ssh://SU_USUARIO@soserver.lsi.us.es/system SU_USUARIO-server1
 ```
 
-> 💡 Si al conectar por SSH ves un aviso `REMOTE HOST IDENTIFICATION HAS CHANGED`,
-> es que esa IP la tuvo antes otra máquina tuya. `ssoo-us provision` te avisa al
-> terminar y te da el comando `ssh-keygen -R` para resolverlo.
+> 💡 Si al conectar por SSH ve un aviso `REMOTE HOST IDENTIFICATION HAS CHANGED`,
+> es que esa IP la tuvo antes otra máquina suya. `ssoo-us provision` le avisa al
+> terminar y le da el comando `ssh-keygen -R` para resolverlo.
 
 > 💡 De `virsh console` se sale con `Ctrl+]`. En un teclado de Mac esa tecla es
-> `⌥ Option + Shift + 9` y la combinación no funciona: cambia el carácter de
-> escape al entrar, y sal entonces con `Ctrl+G`:
+> `⌥ Option + Shift + 9` y la combinación no funciona: cambie el carácter de
+> escape al entrar, y salga entonces con `Ctrl+G`:
 > ```bash
-> virsh -e '^G' console TU_USUARIO-server1
+> virsh -e '^G' console SU_USUARIO-server1
 > ```
-> No uses `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
+> No use `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
 > consola en lugar del editor.
 
 ---
@@ -623,7 +623,7 @@ debian12.qcow2                    imagen cloud de Debian 12 (solo con --imagen d
 server1.qcow2                     disco principal (copia COW de la imagen cloud)
 server1-vdb.qcow2 … server1-vdg.qcow2   discos extra, si se pidieron
 server1-ficha.txt                 la ficha de la máquina (salvo con --no-ficha)
-cloudinit-TU_USUARIO-server1/
+cloudinit-SU_USUARIO-server1/
  ├── cip-user.yaml
  ├── cip-meta.yaml
  └── cip-net.yaml                 solo si hay IP estática
@@ -631,21 +631,21 @@ cloudinit-TU_USUARIO-server1/
 
 Además, `ssoo-us provision` deja en el silo un fichero oculto, `.ssoo-us.lock`,
 con el que una orden que crea o elimina máquinas sabe si hay otra en marcha
-(error 24). No lo borres: si lo borras con una orden en marcha, la siguiente no
+(error 24). No lo borre: si lo borra con una orden en marcha, la siguiente no
 la vería.
 
-Fuera del silo, en tu cuenta, `ssoo-us provision` lleva un registro de lo que
-hace cada ejecución: `~/.cache/ssoo-us/provision.log` (solo lo puedes leer tú).
+Fuera del silo, en su cuenta, `ssoo-us provision` lleva un registro de lo que
+hace cada ejecución: `~/.cache/ssoo-us/provision.log` (solo lo puede leer usted).
 Guarda la orden (sin la contraseña de `--ssh-pass`), cada máquina, disco,
 imagen y carpeta de cloud-init que crea o elimina, en el momento de hacerlo,
 cómo terminó (con el mensaje de error, si lo hubo) y, si ha fallado la
-herramienta, el detalle del fallo. Si algo sale mal, envía a tu profesor sus
+herramienta, el detalle del fallo. Si algo sale mal, envíe a su profesor sus
 últimas líneas: `tail -n 40 ~/.cache/ssoo-us/provision.log`. Cuando pasa de 1 MB se guarda como
 `provision.log.1`, que sustituye al anterior, y se empieza otro. El asistente
 no escribe en él: cada orden que lanza deja su parte.
 
 Los discos extra se llaman siempre `MAQUINA-vdX.qcow2`, que es el nombre que
-usan los ejercicios del boletín (por ejemplo, `virsh detach-disk TU_USUARIO-server1
+usan los ejercicios del boletín (por ejemplo, `virsh detach-disk SU_USUARIO-server1
 $PWD/server1-vdb.qcow2`).
 
 Con `--gluster-cluster` se genera un directorio `cloudinit-*` por máquina (la
@@ -653,10 +653,10 @@ base y cada nodo), los discos `server1.qcow2`..`server4.qcow2` con sus
 `serverN-vdb.qcow2`..`serverN-vdd.qcow2` (hasta `vdh` con `--discos-nodo 7` o
 `--examen-glusterfs`), y queda además `gluster-base.qcow2`, la
 imagen de la que son copia los cuatro nodos. Con `--dry-run`, los ficheros van a `cloudinit-*.dry-run/`;
-esos directorios los puedes borrar cuando quieras.
+esos directorios los puede borrar cuando quiera.
 
 > ⚠️ Los ficheros `cloudinit-*` contienen las contraseñas en texto plano, así que
-> el directorio se crea con permisos `700` (solo tú puedes leerlo). Recuerda que
+> el directorio se crea con permisos `700` (solo usted puede leerlo). Recuerde que
 > el servidor de la asignatura es compartido con el resto de la clase.
 
 ---
@@ -666,35 +666,35 @@ esos directorios los puedes borrar cuando quieras.
 
 | Código | Descripción | Solución |
 |--------|-------------|-----------|
-| **1** (u otro que no esté en esta tabla) | La herramienta, o una orden que lanza (`virt-install`, `qemu-img`, `cp`), ha terminado de forma inesperada | Avisa a tu profesor con la orden que has usado y el fichero `~/.cache/ssoo-us/provision.log` |
-| **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulta `ssoo-us -h` |
-| **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revisa la sintaxis: `MAQUINA [IP]` |
-| **11** | Falta el valor de una opción, o está vacío | Escríbelo después de la opción, separado por un espacio |
-| **12** | Opción desconocida, obsoleta o escrita con `=` | Consulta `-h`; las opciones van separadas de su valor por un espacio |
+| **1** (u otro que no esté en esta tabla) | La herramienta, o una orden que lanza (`virt-install`, `qemu-img`, `cp`), ha terminado de forma inesperada | Avise a su profesor con la orden que ha usado y el fichero `~/.cache/ssoo-us/provision.log` |
+| **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulte `ssoo-us -h` |
+| **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revise la sintaxis: `MAQUINA [IP]` |
+| **11** | Falta el valor de una opción, o está vacío | Escríbalo después de la opción, separado por un espacio |
+| **12** | Opción desconocida, obsoleta o escrita con `=` | Consulte `-h`; las opciones van separadas de su valor por un espacio |
 | **13** | RAM, vCPUs, `--discos-nodo` o `--ip-inicial` no válidos | Números; mínimo 512 MB y 1 vCPU; de 3 a 7 discos por nodo; IP inicial de 2 a 250 |
-| **14** | Contraseña con caracteres no ASCII | Sin tildes ni `ñ`: no podrías teclearla en la consola |
+| **14** | Contraseña con caracteres no ASCII | Sin tildes ni `ñ`: no podría teclearla en la consola |
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
-| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido | Solo letras, números y guiones; sin tu usuario delante |
-| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o usa `--limpiar` (con `--examen-glusterfs` ya va incluido) |
-| **22** | No hay nada que eliminar, o no se ha podido eliminar | Comprueba el nombre con `--listar`, o sigue lo que dice el mensaje |
-| **23** | Había que confirmar y no hay terminal para preguntar | Ejecútalo desde una terminal, o añade `--si` si de verdad quieres hacerlo sin preguntas |
-| **24** | Hay otra ejecución tuya de `ssoo-us provision` creando o eliminando máquinas en tu silo | Espera a que termine y vuelve a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
-| **30** | No existe el silo (y no has querido que lo cree, o no hay terminal para preguntarte), o no se puede escribir en él | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
-| **31** | No existe la clave pública (y no has querido que la cree, o no hay terminal para preguntarte), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
+| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido | Solo letras, números y guiones; sin su usuario delante |
+| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o use `--limpiar` (con `--examen-glusterfs` ya va incluido) |
+| **22** | No hay nada que eliminar, o no se ha podido eliminar | Compruebe el nombre con `--listar`, o siga lo que dice el mensaje |
+| **23** | Había que confirmar y no hay terminal para preguntar | Ejecútelo desde una terminal, o añada `--si` si de verdad quiere hacerlo sin preguntas |
+| **24** | Hay otra ejecución suya de `ssoo-us provision` creando o eliminando máquinas en su silo | Espere a que termine y vuelva a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
+| **30** | No existe el silo (y no ha querido que lo cree, o no hay terminal para preguntarle), o no se puede escribir en él | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
+| **31** | No existe la clave pública (y no ha querido que la cree, o no hay terminal para preguntarle), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
 | **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta a tiempo | Si libvirt no contesta, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
-| **39** | La imagen indicada con `--base` no existe, no es un `qcow2`, le falta la imagen de la que es copia o es el disco de una máquina; o no está `/home/ssoo-shared/ubuntu-base.qcow2` (con `--imagen ubuntu-base`) | Revisa el nombre; debe estar en el silo. Sin ubuntu-base, usa la imagen por defecto |
-| **40** | No se encuentra tu red virtual (y no has querido que la cree, o no hay terminal para preguntarte), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créala con el nombre `TU_USUARIO-red`, o usa `--red` |
-| **41** | IP no válida o fuera de tu red | El mensaje indica las IPs libres de tu red |
-| **42** | IP ocupada: por el DHCP, por una reserva, por otra de tus máquinas o por algo que ya responde en ella | El mensaje indica las IPs libres de tu red (y, en el clúster, qué `--ip-inicial` usar) |
-| **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml TU_RED` |
-| **44** | Tienes varias redes virtuales | Indica cuál con `--red` |
-| **45** | Tu red virtual está inactiva | `virsh net-start TU_RED` |
+| **39** | La imagen indicada con `--base` no existe, no es un `qcow2`, le falta la imagen de la que es copia o es el disco de una máquina; o no está `/home/ssoo-shared/ubuntu-base.qcow2` (con `--imagen ubuntu-base`) | Revise el nombre; debe estar en el silo. Sin ubuntu-base, use la imagen por defecto |
+| **40** | No se encuentra su red virtual (y no ha querido que la cree, o no hay terminal para preguntarle), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créela con el nombre `SU_USUARIO-red`, o use `--red` |
+| **41** | IP no válida o fuera de su red | El mensaje indica las IPs libres de su red |
+| **42** | IP ocupada: por el DHCP, por una reserva, por otra de sus máquinas o por algo que ya responde en ella | El mensaje indica las IPs libres de su red (y, en el clúster, qué `--ip-inicial` usar) |
+| **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml SU_RED` |
+| **44** | Tiene varias redes virtuales | Indique cuál con `--red` |
+| **45** | Su red virtual está inactiva | `virsh net-start SU_RED` |
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
-| **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
-| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Sigue los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje te da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
-| **130** | La has interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
+| **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísela con `virsh console`; después repita con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
+| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Siga los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje le da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
+| **130** | La ha interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
 | **141** | Se ha cerrado la orden que recibía su salida (un `\| head` que ya ha terminado, o un `\| tee` al que ha cortado el mismo `Ctrl+C`) | Como con `Ctrl+C`: se deshace lo creado, salvo que la creación ya estuviera completa |
 
 Los de `ssoo-us diagnosis` son otros: ver [su referencia](diagnosis.md#resultado).
@@ -704,18 +704,18 @@ Los de `ssoo-us diagnosis` son otros: ver [su referencia](diagnosis.md#resultado
 <a id="opciones-avanzadas"></a>
 # 7. 🔧 Opciones avanzadas
 
-No las necesitas en los [casos de uso](#casos-de-uso).
+No las necesita en los [casos de uso](#casos-de-uso).
 
 | Opción | Descripción |
 |--------|-------------|
 | `--dry-run` | Comprueba los datos y muestra lo que se haría, **sin crear nada** |
 | `--no-wait` | No espera a que la máquina termine de configurarse (no válida con `--glusterfs`; con `--gluster-cluster` solo afecta a los nodos: la imagen base se espera siempre) |
-| `--red NOMBRE` | Red virtual a usar, si no se llama `TU_USUARIO-red` o tienes varias |
-| `--prefijo PREFIJO` | Sustituye a tu usuario en los nombres de todo lo que se crea (dominios y discos). Ver abajo |
+| `--red NOMBRE` | Red virtual a usar, si no se llama `SU_USUARIO-red` o tiene varias |
+| `--prefijo PREFIJO` | Sustituye a su usuario en los nombres de todo lo que se crea (dominios y discos). Ver abajo |
 | `--disco NOMBRE` | Nombre del disco principal (por defecto `MAQUINA.qcow2`) |
 | `--tam TAMAÑO` | Tamaño del disco principal (por defecto `40G`, o el de la imagen de partida si es mayor) |
 | `--discos-nodo N` | Discos extra por nodo del clúster, de 3 a 7 (por defecto 3; con 7, como `crea-entorno.sh`) |
-| `--ip-inicial N` | IP del primer nodo del clúster: `.N`, `.N+1`… (por defecto 10). Solo si el DHCP de tu red ocupa las `.10`–`.13`; se te dice qué número usar |
+| `--ip-inicial N` | IP del primer nodo del clúster: `.N`, `.N+1`… (por defecto 10). Solo si el DHCP de su red ocupa las `.10`–`.13`; se le dice qué número usar |
 | `--ram MB` | Memoria (por defecto 2048; en el clúster, 1024 por nodo) |
 | `--vcpus N` | vCPUs (por defecto 2; en el clúster, 1 por nodo) |
 
@@ -723,7 +723,7 @@ No las necesitas en los [casos de uso](#casos-de-uso).
 
 Ejecuta todas las comprobaciones, genera los ficheros cloud-init y muestra el
 comando `virt-install` exacto que se lanzaría, pero **no crea la máquina, ni los
-discos, ni la red, ni modifica nada de lo que tienes**: solo escribe los ficheros
+discos, ni la red, ni modifica nada de lo que tiene**: solo escribe los ficheros
 de la simulación. Sirve para comprobar que los datos son correctos
 antes de invertir un par de minutos, y para ver el comando que hay detrás.
 
@@ -738,29 +738,29 @@ que nunca sobrescriben los de una máquina que ya exista. Combinado con
 
 ### `--no-wait`
 
-Devuelve el control en cuanto la máquina está creada. Ten en cuenta que entonces
-la máquina **seguirá configurándose por dentro** durante un rato: si entras
+Devuelve el control en cuanto la máquina está creada. Tenga en cuenta que entonces
+la máquina **seguirá configurándose por dentro** durante un rato: si entra
 enseguida, puede que los paquetes instalados por cloud-init todavía no estén
 disponibles.
 
 ### `--prefijo`
 
-Por defecto las máquinas se llaman `TU_USUARIO-MAQUINA` y los discos `MAQUINA.qcow2`.
-Con `--prefijo PREFIJO`, el prefijo sustituye a tu usuario en **todo lo que se
+Por defecto las máquinas se llaman `SU_USUARIO-MAQUINA` y los discos `MAQUINA.qcow2`.
+Con `--prefijo PREFIJO`, el prefijo sustituye a su usuario en **todo lo que se
 crea**: dominios `PREFIJO-MAQUINA`, discos `PREFIJO-MAQUINA.qcow2` y
 `PREFIJO-MAQUINA-vdb.qcow2`, imagen base `PREFIJO-gluster-base.qcow2` y directorios
-`cloudinit-PREFIJO-*`. Así puedes tener dos juegos de máquinas en el mismo silo sin
+`cloudinit-PREFIJO-*`. Así puede tener dos juegos de máquinas en el mismo silo sin
 que se pisen, y `--limpiar` nunca toca los del otro prefijo. El hostname (`server1`) y
-la red no cambian. Si además usas `--disco`, ese nombre manda tal cual, sin prefijo.
+la red no cambian. Si además usa `--disco`, ese nombre manda tal cual, sin prefijo.
 
 ```bash
 ssoo-us provision --prefijo demo --gluster-cluster
 ```
 
 crea `demo-gluster-base.qcow2` y `demo-server1`..`demo-server4` (con `demo-server1.qcow2`,
-`demo-server1-vdb.qcow2`, etc.) dejando intactos tus `TU_USUARIO-server1`..`4`.
+`demo-server1-vdb.qcow2`, etc.) dejando intactos sus `SU_USUARIO-server1`..`4`.
 Las fichas se llaman `demo-server1-ficha.txt`, etc. Para ver o eliminar esas
-máquinas, repite el prefijo:
+máquinas, repita el prefijo:
 
 ```bash
 ssoo-us provision --prefijo demo --listar

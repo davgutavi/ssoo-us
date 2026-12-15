@@ -302,9 +302,11 @@ las mismas órdenes con `ci-provision.sh` y con `ssoo-us provision`, cada una en
 el entorno de los tests de aceptación (`preparar_entorno` de `helpers.bash`, con
 los mocks) más una preparación propia del caso (que puede llamar a `programa`,
 la implementación que se está probando, para los casos de varios pasos), y
-compara la salida, los errores, el código, los ficheros que quedan en el `HOME`
-(con sus permisos), las máquinas del libvirt simulado y el registro de llamadas
-a los mocks. Algunos casos mandan una señal a mitad (Ctrl+C, SIGTERM). Se
+compara el código, los ficheros que quedan en el `HOME` (con sus permisos), las
+máquinas del libvirt simulado y el registro de llamadas a los mocks. Los textos
+(la salida, los errores y el contenido de los ficheros) solo se comparan con
+`--textos`: `ssoo-us` trata al alumno de usted y `ci-provision.sh` de tú, así que
+no coinciden. Algunos casos mandan una señal a mitad (Ctrl+C, SIGTERM). Se
 normalizan la orden (`$0`), la línea de la versión, la fecha del `instance-id`,
 los segundos de «tras Ns» y el PID del fichero temporal de la descarga; en los
 casos cuya espera se agota, el número de consultas al agente depende del reloj y
@@ -775,7 +777,8 @@ con libvirt, ping, el puerto 22, ssh y
 guestfish simulados como en `test_diagnosis_salida.py`, y compara la salida,
 los errores y el código. Se normalizan el nombre (`./ci-diagnosis` es
 `./ssoo-us diagnosis`), la versión, las referencias a la FAQ
-(`REFERENCIAS_FAQ`), la línea «(Versión en desarrollo.)» y los
+(`REFERENCIAS_FAQ`), la línea «(Versión en desarrollo.)», el marcador del
+usuario cuando no se conoce (`<uvus>` es `SU_USUARIO`) y los
 saltos de línea (el nombre nuevo es más largo y los párrafos se parten en otro
 sitio). Tarda unos segundos; con PyYAML:
 
