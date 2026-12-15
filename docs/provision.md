@@ -216,11 +216,13 @@ IP.
 > `--examen-glusterfs`, repite la orden tal cual.
 
 > ⚠️ Si no consta que la máquina haya quedado bien configurada (se apaga o
-> desaparece durante la espera, cloud-init termina con errores o la espera se
-> agota), la orden muestra igualmente el resumen y guarda la ficha, pero termina
-> con el [error 72](#codigos), que enumera las máquinas afectadas y qué le pasa a
-> cada una. Lo creado se conserva. Con `--no-wait`, o si la máquina responde y
-> no se ha podido consultar cloud-init (se da por terminada), termina sin error.
+> desaparece durante la espera, otra orden la sustituye, cloud-init termina con
+> errores, la espera se agota o, con `--examen-glusterfs`, algún nodo se queda sin
+> la instantánea), la orden termina con el [error 72](#codigos), que enumera las
+> máquinas afectadas y qué le pasa a cada una. Antes muestra el resumen y guarda
+> la ficha de las que siguen existiendo, y lo creado se conserva. Con `--no-wait`,
+> o si la máquina responde y no se ha podido consultar cloud-init (se da por
+> terminada), termina sin error.
 
 ### 📄 La ficha de la máquina
 
@@ -682,7 +684,7 @@ esos directorios los puedes borrar cuando quieras.
 | **45** | Tu red virtual está inactiva | `virsh net-start TU_RED` |
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísala con `virsh console`; después repite con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
-| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva y el resumen se muestra igualmente. Sigue los avisos de la espera; para examinarla por dentro, `ssoo-us diagnosis MAQUINA` |
+| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Sigue los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje te da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
 | **130** | La has interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
 | **141** | Se ha cerrado la orden que recibía su salida (un `\| head` que ya ha terminado, o un `\| tee` al que ha cortado el mismo `Ctrl+C`) | Como con `Ctrl+C`: se deshace lo creado, salvo que la creación ya estuviera completa |
 

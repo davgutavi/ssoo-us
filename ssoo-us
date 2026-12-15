@@ -2079,6 +2079,10 @@ def maquina_lista(o, vm):
         return False
 
     estado = cloudinit_status(vm)
+    # La consulta tarda: si mientras tanto otra orden la ha sustituido, lo que
+    # se ha leído es de la nueva
+    if sustituida(o, vm):
+        return False
     if estado is not None:
         o.fallos_consulta[vm] = 0
         o.asumido_desde.pop(vm, None)
@@ -2194,7 +2198,7 @@ def por_que_incompleta(o, vm):
     if o.estado_ci[vm] == "error":
         return "cloud-init ha terminado con errores"
     if o.examen and vm not in o.con_instantanea:
-        return o.notas_entrega.get(vm, "sin la instantánea %s" % INSTANTANEA_INICIAL)
+        return nota_nodo(o, vm)     # la misma que en el resumen
     return None
 
 
@@ -2212,10 +2216,12 @@ def fallar_si_incompletas(o):
            "La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:")
     msg += "".join("\n  %s: %s" % (vm, m) for vm, m in motivos)
     msg += "\nQué hacer con cada una está en los avisos de arriba."
-    existen = [vm[len(o.prefijo_dominio) + 1:] for vm, _ in motivos if vm not in o.paradas]
-    if existen and not prefijo_en_orden(o):
-        msg += " Para examinarla%s por dentro:" % ("s" if len(existen) > 1 else "")
-        msg += "".join("\n  %s diagnosis %s" % (nombre_programa(), m) for m in existen)
+    # diagnosis, de las que siguen encendidas (no de las paradas ni eliminadas), y
+    # solo sin --prefijo: diagnosis busca la máquina con el usuario delante
+    a_examinar = [vm[len(o.prefijo_dominio) + 1:] for vm, _ in motivos if vm not in o.paradas]
+    if a_examinar and not prefijo_en_orden(o):
+        msg += " Para examinarla%s por dentro:" % ("s" if len(a_examinar) > 1 else "")
+        msg += "".join("\n  %s diagnosis %s" % (nombre_programa(), m) for m in a_examinar)
     fallar(72, msg)
 
 

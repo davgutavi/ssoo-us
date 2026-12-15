@@ -589,7 +589,7 @@ class TestSiNoConstaQueHayanQuedadoBien(unittest.TestCase):
             "  alu0000-server6: otra orden la ha eliminado y vuelto a crear con el mismo nombre\n"
             "Qué hacer con cada una está en los avisos de arriba. Para examinarlas por dentro:\n"),
             m)
-        # Solo las que siguen ahí (ni la apagada ni la eliminada)
+        # Solo las que siguen encendidas (ni la apagada ni la eliminada)
         self.assertTrue(m.endswith(" diagnosis server3\n  %s diagnosis server4"
                                    % su.nombre_programa()), m)
 
@@ -612,6 +612,22 @@ class TestSiNoConstaQueHayanQuedadoBien(unittest.TestCase):
         su.fallar_si_incompletas(self.opciones(esperadas=["alu0000-server1",
                                                           "alu0000-server2"]))
         su.fallar_si_incompletas(self.opciones(esperadas=[]))
+
+    def test_lo_que_pasa_tras_la_espera_no_cuenta(self):
+        # Configuradas, y después una se apaga (reinicio en frío) y otra se elimina
+        o = self.opciones(esperadas=["alu0000-server1", "alu0000-server2"],
+                          paradas={"alu0000-server1": "apagada",
+                                   "alu0000-server2": "eliminada"},
+                          sustituidas={"alu0000-server2"},
+                          paradas_en_espera={}, sustituidas_en_espera=set())
+        su.fallar_si_incompletas(o)
+
+    def test_examen_nodo_eliminado_tras_la_espera(self):
+        o = self.opciones(esperadas=["alu0000-server1"], examen=True, con_instantanea=[],
+                          paradas={"alu0000-server1": "eliminada"}, paradas_en_espera={})
+        with self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(o)
+        self.assertIn("\n  alu0000-server1: eliminada mientras se creaba\n", c.exception.mensaje)
 
     def test_examen_sin_instantanea(self):
         o = self.opciones(esperadas=["alu0000-server1", "alu0000-server2"], examen=True,

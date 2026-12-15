@@ -146,9 +146,9 @@ Ningún test ni ejemplo puede llevar un UVUS real: el alumno de prueba es
 
 ### Tests de aceptación de `provision` (bats)
 
-Son los 156 tests de bats de `ci-provision` 3.0.4, sin tocar ni una línea de lo
-que comprueban: `ssoo-us provision` tiene que pasar los mismos que
-`ci-provision.sh`. Salvo los del asistente: el de `ci-provision` usa `whiptail`
+Son los 156 tests de bats de `ci-provision` 3.0.4, sin tocar lo que comprueban
+salvo en las diferencias deliberadas (ver la lista de sustituciones):
+`ssoo-us provision` tiene que pasar los mismos que `ci-provision.sh`. Salvo los del asistente: el de `ci-provision` usa `whiptail`
 y el de `ssoo-us`, `prompt_toolkit`, así que sus 11 tests se quedan con `skip` y
 los mismos casos están en `tests/aceptacion/asistente.bats` (más abajo).
 
@@ -217,6 +217,9 @@ cuál. Las sustituciones son:
   mismo intérprete de Python, así que los anota un `sitecustomize.py` (en
   `PYTHONPATH`).
 - `--version` escribe `ssoo-us X.Y.Z` en vez de `ci-provision.sh X.Y.Z`.
+- En seis tests, la orden termina con 72 y no con 0: los tres que agotan la
+  espera y los tres en que cloud-init termina con errores (también «degraded
+  done»). Es el error 72 de las diferencias de la 1.7.2.
 - Trece tests se conservan con `skip` (para que la numeración y los nombres
   sigan siendo los de `ci-provision`; lista `OMITIDOS`): el que comprueba que
   `ci-provision.sh` está al día respecto a sus fuentes en bash, el que ejecuta
@@ -728,17 +731,22 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   termina con 0 aunque una máquina se apague o desaparezca durante la espera,
   cloud-init termine con errores, la espera se agote o, en el examen, algún nodo
   se quede sin la instantánea: solo lo avisa en pantalla. Aquí termina con 72, al
-  final y con el resumen y la ficha ya hechos, para que quien lance la orden desde
-  un script lo sepa. `esperar_configuradas` anota en `o.esperadas` las máquinas o
+  final y con el resumen y la ficha ya hechos (de las que siguen existiendo), para
+  que quien lance la orden desde un script lo sepa. `esperar_configuradas` anota en `o.esperadas` las máquinas o
   los nodos que se entregan (no la imagen base, que ya falla con 70 o 71);
   `ejecutar_provision` llama al final a `fallar_si_incompletas`, que pregunta a
   `por_que_incompleta` por cada una. Siguen con 0 `--no-wait`, la máquina que se da
   por terminada sin poder consultar cloud-init («asumido») y el reinicio en frío
-  que no se completa (la configuración ya había terminado): solo cuenta lo que
-  pasa durante la espera (`paradas_en_espera`, `sustituidas_en_espera`). Seis tests
-  importados de `ci-provision.bats` esperan 0 al agotarse la espera o con cloud-init
-  terminado con errores: el importador los cambia a 72 (`SUSTITUCIONES_BATS`). Lo comprueban `espera.bats`, `examen.bats` y
-  `TestSiNoConstaQueHayanQuedadoBien` (`test_provision_crear.py`).
+  que no se completa (la configuración ya había terminado), salvo en el examen,
+  donde el nodo se queda sin instantánea: solo cuenta lo que pasa durante la
+  espera (`paradas_en_espera`, `sustituidas_en_espera`), y `maquina_lista` vuelve a
+  comprobar si otra orden la ha sustituido después de consultar cloud-init. El
+  motivo de un nodo del examen es el de su nota en el resumen (`nota_nodo`). Seis
+  tests importados de `ci-provision.bats` esperan 0 al agotarse la espera o con
+  cloud-init terminado con errores: el importador los cambia a 72
+  (`SUSTITUCIONES_BATS`). Lo comprueban `espera.bats`, `examen.bats`,
+  `simultaneas.bats` (la sustituida) y `TestSiNoConstaQueHayanQuedadoBien`
+  (`test_provision_crear.py`).
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

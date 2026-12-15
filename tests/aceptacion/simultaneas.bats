@@ -77,8 +77,12 @@ soltar_primera() {
     run bash "$SCRIPT" --limpiar --si server1
     assert_success
     soltar_primera
+    # La de la primera ya no está: no consta que haya quedado configurada
+    [ "$PRIMERA_ESTADO" -eq 72 ]
     run cat "$BATS_TEST_TMPDIR/primera"
     assert_output --partial "${USUARIO}-server1 ya no es la máquina que ha creado esta orden"
+    assert_output --partial "  ${USUARIO}-server1: otra orden la ha eliminado y vuelto a crear con el mismo nombre"
+    refute_output --partial "✔ ${USUARIO}-server1 operativa"
     refute_output --partial "Traceback"
     dominio_existe "${USUARIO}-server1"
     # Solo la segunda le quita el medio y la reinicia en frío

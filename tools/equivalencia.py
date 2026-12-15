@@ -83,6 +83,9 @@ CADENA_ROTA = ('(cd "$SILO" && qemu-img create -u -f qcow2 -b no-existe.qcow2 -F
                '>/dev/null)')
 
 SIN_REGISTRO = {"registro": False}
+# Si no consta que la máquina haya quedado bien configurada, ssoo-us termina con
+# 72 tras el resumen (diferencias de la 1.7.2 en DESARROLLO.md); ci-provision, con 0
+ERROR_72 = {"conocida": "ssoo-us termina con 72 (creada, sin confirmar la configuración)"}
 # virt-install lento a partir de la segunda llamada (los nodos, tras la base)
 NODOS_LENTOS = r'''mkdir -p "$BATS_TEST_TMPDIR/lento"
 printf '#!/bin/bash\n[[ -f "$MOCK_STATE/virt_install_n" ]] && sleep 15\nexec "%s" "$@"\n' "$MOCKS_DIR/virt-install" > "$BATS_TEST_TMPDIR/lento/virt-install"
@@ -315,16 +318,18 @@ CASOS = [
     (3, ["--extra-disks", "server1"], {"MOCK_VIRT_INSTALL_FALLA": "1"}, ""),
     (3, ["--no-wait", "--base", "grande.qcow2", "server1"], {},
      'qemu-img create -f qcow2 "$SILO/grande.qcow2" 50G >/dev/null'),
-    (3, ["server1"], {"MOCK_CI_RESULT": "degraded"}, ""),
-    (3, ["server1"], {"MOCK_CI_RESULT": "error"}, ""),
-    (3, ["server1"], {"MOCK_CI_RUNNING": "999", "CI_PROVISION_WAIT_TIMEOUT": "3"}, "", SIN_REGISTRO),
+    (3, ["server1"], {"MOCK_CI_RESULT": "degraded"}, "", ERROR_72),
+    (3, ["server1"], {"MOCK_CI_RESULT": "error"}, "", ERROR_72),
+    (3, ["server1"], {"MOCK_CI_RUNNING": "999", "CI_PROVISION_WAIT_TIMEOUT": "3"}, "",
+     dict(SIN_REGISTRO, **ERROR_72)),
     (3, ["server1", "192.168.7.2"], {"MOCK_CI_RUNNING": "999", "CI_PROVISION_WAIT_TIMEOUT": "3"},
-     "", SIN_REGISTRO),
+     "", dict(SIN_REGISTRO, **ERROR_72)),
     (3, ["server1"], {"MOCK_EXEC_PENDIENTE": "3"}, ""),
     (3, ["server1"], {"MOCK_AGENT_DELAY": "3"}, ""),
     (3, ["server1"], {"MOCK_CI_RUNNING": "3"}, ""),
     (3, ["server1"], {"MOCK_EXEC_UNSUPPORTED": "1"}, "", SIN_REGISTRO),
-    (3, ["server1"], {"MOCK_AGENT_DELAY": "999", "CI_PROVISION_WAIT_TIMEOUT": "3"}, "", SIN_REGISTRO),
+    (3, ["server1"], {"MOCK_AGENT_DELAY": "999", "CI_PROVISION_WAIT_TIMEOUT": "3"}, "",
+     dict(SIN_REGISTRO, **ERROR_72)),
     (3, ["--si", "--limpiar", "server1"], {"MOCK_UNDEFINE_FALLA": "1"}, CREAR_SERVER1),
     (3, ["server1"], {"MOCK_EJECT_NUNCA": "1"}, ""),
     (3, ["server1"], {"MOCK_ISO_PERSISTENTE": "1"}, ""),
