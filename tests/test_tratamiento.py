@@ -56,7 +56,7 @@ PATRON = re.compile(r"(?<!%s)(%s)(?!%s)" % (LETRA, "|".join(FORMAS_DE_TU + CON_P
                                              LETRA),
                     re.IGNORECASE)
 
-DOCUMENTOS = ("README.md", "docs/provision.md", "docs/diagnosis.md")
+DOCUMENTOS = ("README.md", "docs/provision.md", "docs/diagnosis.md", "CHANGELOG.md")
 
 
 # Mensajes de otros programas que se citan tal cual (en inglés)

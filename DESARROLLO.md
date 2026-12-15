@@ -243,7 +243,7 @@ cuál. Las sustituciones son:
 - `--version` escribe `ssoo-us X.Y.Z` en vez de `ci-provision.sh X.Y.Z`.
 - En seis tests, la orden termina con 72 y no con 0: los tres que agotan la
   espera y los tres en que cloud-init termina con errores (también «degraded
-  done»). Es el error 72 de las diferencias de la 1.7.2.
+  done»). Es el error 72 de las diferencias deliberadas.
 - Los textos de tú que comprueban algunos tests pasan a usted («no borre»,
   «Apague la máquina…», «su known_hosts», «No tiene máquinas»…): `ssoo-us`
   trata al alumno de usted y `ci-provision.sh` de tú.
@@ -336,20 +336,19 @@ añaden sus casos. El asistente (fase 6) no se compara: es distinto a propósito
 
 ### Diferencias deliberadas con `ci-provision`
 
-La referencia es `ci-provision` 3.0.4. Los fallos que salieron al portarlo se
-corrigieron allí (el resumen de `--gluster-cluster --base`, en la 3.0.2; Ctrl+C
-y la lista del asistente, en la 3.0.3; la imagen por defecto de «máquina básica»
-y la lista que se salía del cuadro, en la 3.0.4). En la herramienta de
+La referencia es `ci-provision` 3.0.4: `ssoo-us provision` hace lo mismo, con
+las mismas opciones, salvo lo que se enumera aquí. En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
-con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y `--help`).
-La ficha, la lectura de más de la lista de redes, el `domstate` de la espera,
-las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo), el aviso de
-`--ssh-pass CONTRASEÑA`, el `domblklist` del deshacer y las opciones de más de
-`undefine` (estos tres, de la 1.7.2, abajo) se quitan antes de comparar
-(`sin_lo_propio`), solo con esos textos exactos. Las diferencias:
+con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y
+`--help`). Lo que `ssoo-us` hace de más se quita antes de comparar
+(`sin_lo_propio`), solo con esos textos exactos: la ficha, la lectura de más de
+la lista de redes, el `domstate` de la espera, las dos opciones de más de cada
+`--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el `domblklist` del deshacer y
+las opciones de más de `undefine` (cada uno, en su apartado).
 
-- **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`** (decidido por
-  David el 10-nov): botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
+#### El asistente
+
+- **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`**: botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
   con lo que ya se había escrito; desde el primero, al menú), ratón y `Esc`
   para volver. Hace los mismos casos y lanza las mismas órdenes; los textos de
   sus pantallas no son los mismos. Ctrl+C en una pantalla sale del asistente;
@@ -360,34 +359,21 @@ las dos opciones de más de cada `--disk` (las de la 1.7.1, abajo), el aviso de
   pública (las comprobaciones de los errores 30, 40 y 31), y ofrece crear lo
   que falte: si falta o no vale, lo avisa y vuelve al menú, en vez de dejar que
   el alumno lo rellene todo y que la orden falle al final (en `ci-provision`,
-  `--menu` se salta la de la clave). Ver y eliminar no los necesitan; desde la
-  1.3.0, `--menu` sin silo abre el asistente en lugar de dar el error 30.
+  `--menu` se salta la de la clave). Ver y eliminar no los necesitan; `--menu` sin silo abre el
+  asistente en lugar de dar el error 30.
 
-Y dos añadidos de la 1.2.0 (David, 24-nov), que no cambian nada de lo que
-comprueban los tests heredados:
+#### Lo que se ofrece crear y lo que se guarda
 
-- **Crear la clave SSH.** Hay alumnos (de otros grupos) que usan la herramienta
-  sin haber visto qué es una clave. Si no tienen ninguna (ni `~/.ssh/id_rsa` ni
-  `~/.ssh/id_rsa.pub`, con la ruta por defecto), se les ofrece crearla con
+Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
+
+- **Crear la clave SSH.** Si el alumno no tiene ninguna (ni `~/.ssh/id_rsa` ni
+  `~/.ssh/id_rsa.pub`, con la ruta por defecto), se le ofrece crearla con
   `ssh-keygen -t rsa -N ""` (sin contraseña: quien no sabe de claves no sabría
   qué hacer cuando `ssh` se la pidiera): una pregunta `[s/N]` desde una
   terminal, sin preguntar con `--si`, y una pantalla en el asistente. Sin
   terminal o con `--dry-run`, el error 31 de siempre (`claves.py`). Si existe la
   privada sin la pública, nunca se genera otra (perdería el acceso a sus
   máquinas): el error 31 le da `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub`.
-- **La ficha** (`--no-ficha` para no crearla). El resumen final se guarda en el
-  silo, en `MAQUINA-ficha.txt` (con `--prefijo`, `PREFIJO-MAQUINA-ficha.txt`; en
-  el clúster, una por nodo con el resumen entero), con modo 600 porque lleva
-  contraseñas, y con la fecha y la orden (sin la contraseña de `--ssh-pass`). La
-  primera línea lleva la marca `(la escribe ssoo-us provision)`: solo se
-  sobrescribe o se borra un fichero con esa marca, nunca uno del alumno que se
-  llame igual ni un enlace. `--eliminar` la borra con la máquina (aunque ya no
-  exista la máquina); `--eliminar-todo`, las de sus dominios; con `--no-ficha`
-  se quita la que hubiera quedado de una máquina anterior con ese nombre. La
-  base GlusterFS suelta (`--glusterfs`) no tiene ficha: no es una máquina.
-
-Y otro de la 1.3.0 (David, 26-nov), por el mismo motivo que la clave:
-
 - **Crear el silo y la red** (`entorno.py`). Si no tiene silo o red, se le
   ofrece crearlos, cada uno con su pregunta, como en las secciones 5.2 y 5.3 del
   manual: el directorio `~/imagenesMV` y el silo de libvirt
@@ -419,126 +405,27 @@ Y otro de la 1.3.0 (David, 26-nov), por el mismo motivo que la clave:
     `pool-*` y la creación de redes y pasa el resto al de `ci-provision`) y un
     `ip` simulado.
 
-- **La imagen cloud descargada, en 0644** (1.3.0, visto en la prueba de
-  avantasia). Antes quedaba con la umask del alumno: con la 002 de las cuentas
-  con grupo propio, 0664, y con la máquina encendida libvirt le pone el grupo
-  `kvm`, el de todos los alumnos, que podían escribir en la imagen de la que
-  dependen sus máquinas (`diagnosis` ya lo avisaba). `descargar_imagen_base`
-  la deja en 0644, tanto descargada como copiada del directorio compartido. Lo
+- **La ficha** (`--no-ficha` para no crearla). El resumen final se guarda en el
+  silo, en `MAQUINA-ficha.txt` (con `--prefijo`, `PREFIJO-MAQUINA-ficha.txt`; en
+  el clúster, una por nodo con el resumen entero), con modo 600 porque lleva
+  contraseñas, y con la fecha y la orden (sin la contraseña de `--ssh-pass`). La
+  primera línea lleva la marca `(la escribe ssoo-us provision)`: solo se
+  sobrescribe o se borra un fichero con esa marca, nunca uno del alumno que se
+  llame igual ni un enlace. `--eliminar` la borra con la máquina (aunque ya no
+  exista la máquina); `--eliminar-todo`, las de sus dominios; con `--no-ficha`
+  se quita la que hubiera quedado de una máquina anterior con ese nombre. La
+  base GlusterFS suelta (`--glusterfs`) no tiene ficha: no es una máquina.
+
+- **La imagen cloud descargada, en 0644**, sea cual sea la umask del alumno.
+  Con la máquina encendida libvirt le pone el grupo `kvm`, el de todos los
+  alumnos; con la umask 002 de las cuentas con grupo propio quedaría en 0664 y
+  cualquiera podría escribir en la imagen de la que dependen sus máquinas
+  (`diagnosis` lo avisa). `descargar_imagen_base` la deja en 0644, tanto
+  descargada como copiada del directorio compartido. Lo
   mismo con el disco copiado de `ubuntu-base` (`crear_disco_copia`): `cp`
   conserva el modo del original, que en los servidores es 664. Los discos que
   crea `qemu-img` (copias COW, discos extra) no lo necesitan: `qemu-img` los
   crea siempre con 0644, sea cual sea la umask.
-
-Y uno de la 1.4.0 (David, 27 y 30-nov), en `diagnosis`:
-
-- **Desde cualquier directorio** (`directorio_a_revisar`, en `diagnosis.py`).
-  `ci-diagnosis` revisa siempre el directorio actual. `ssoo-us diagnosis`
-  revisa el actual si tiene archivos de cloud-init (también con el nombre mal
-  escrito, como los reconoce `comprobar_nombres`, pero no las copias `.sw?` de
-  vim) o es un silo que no sea el home (muchos alumnos tienen en el home el
-  silo automático de virt-install): así se siguen viendo los fallos B2 de quien
-  los creó fuera del silo. Si no, revisa el silo del alumno (`silo_del_alumno`:
-  el silo de su home que contiene el directorio actual, `<uvus>-imagenesMV`,
-  `~/imagenesMV` o el único de su home; nunca uno de otro
-  usuario ni sobre `/`) y lo dice en la cabecera, con el `cd` que hay que hacer
-  antes de copiar las soluciones (son relativas a él). Sin silo, revisa el
-  actual con un AVISO. Vale con nombre de máquina y sin él (la máquina sale del
-  `meta-data` del directorio revisado). Los silos se leen una vez; si libvirt
-  no deja listarlos, se elige sin ellos. Con el directorio actual borrado, se
-  toma el home. Tests en `test_diagnosis_salida.py`.
-
-Y uno de la 1.4.1 (2-dic), por la auditoría del manual 5.0.0:
-
-- **Las referencias a la FAQ no llevan número**, sino el título o el código del
-  fallo (N3, P4...), que sirven en la web y en el PDF: la 4.4.0 renumeró la FAQ
-  y «FAQ B.3» acabó siendo la de las instantáneas. `diagnosis` (máquina hecha a
-  mano que no ha llegado a funcionar) manda a N3 (`faq-user-data`) y `acceso`
-  (máquina en la que ya se entraba), a P4 (`faq-publickey`). Como el manual ya no
-  inyecta la clave con `virt-customize`, `acceso` da siempre los pasos de la
-  consola; si `root` no tiene contraseña (o no se sabe), con el procedimiento R
-  antes. Lo deduce del user-data, que no cambia al dar la contraseña con R: por
-  eso dice «si no se la ha dado ya» (1.4.2, visto en avantasia).
-
-Y uno de la 1.5.0 (2-dic), en `provision`:
-
-- **Si la máquina se apaga o se elimina durante la espera, se deja de esperarla**
-  (`se_ha_parado`, `o.paradas`). `ci-provision` sigue hasta agotar `WAIT_TIMEOUT`
-  y dice «Puede que siga(n) instalando paquetes» (visto el 24-nov en una máquina
-  de pruebas local). Vale para las dos esperas: a cloud-init (`esperar_maquinas`)
-  y a que responda tras el arranque final (`reiniciar_en_frio`).
-  - Solo se pregunta por `virsh domstate` cuando el agente no da la IP. Cuentan
-    `shut off` y `crashed`. Si `domstate` falla, solo se da por eliminada si
-    libvirt contesta con la lista de máquinas y ella no está: un fallo puntual no
-    basta.
-  - En el clúster se sigue con los demás nodos. A las apagadas no se les da el
-    aviso de `on_reboot` (al arrancarlas ya usan la definición definitiva), sino el
-    de repetir con `--limpiar`: el medio de cloud-init ya no está en la definición
-    persistente y arrancarlas puede no completar la configuración (visto en
-    avantasia el 3-dic, apagándola a los 25 s con `virsh destroy`: al arrancarla no
-    se entraba por ssh en 90 s y cloud-init seguía sin terminar). En el clúster se
-    avisa de que `--limpiar` rehace todos los nodos.
-  - El resumen y la ficha lo dicen («Estado» o «OJO»); de una eliminada no hay
-    ninguno de los dos.
-  - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
-    El código de salida de la máquina suelta y del clúster sigue siendo 0, también
-    como entonces.
-  - Tests en `tests/aceptacion/espera.bats`.
-
-Y uno de la 1.6.0 (David, 3-dic), en `provision`:
-
-- **`--examen-glusterfs`** (`aplicar_examen`): la infraestructura de los controles de
-  GlusterFS con una orden. Activa `--limpiar --gluster-cluster --discos-nodo 7` y usa
-  el código del clúster, con tres diferencias: los mensajes que no valdrían (los que
-  sugieren `--limpiar`, `--base` u otro nombre de máquina, y el aviso de lo que se
-  pierde al eliminar), la entrega, apagados y con instantánea, y, desde la 1.7.0,
-  Podman en `server4` (abajo).
-  - **Siete discos en todos los nodos**, para que la orden larga dé lo mismo. Un disco
-    vacío ocupa unos 200 KB.
-  - **No admite lo que cambia el estado de partida** (`--base`, `--imagen`, `--tam`,
-    `--ssh-pass`, `--no-wait`...): con `ubuntu-base`, `sudo` pide contraseña; con
-    `--no-wait`, los nodos se apagan en su primer reinicio. Error 10, el de siempre
-    para las opciones incompatibles.
-  - **Lo que sugieren los errores tiene en cuenta que elimina sin escribir
-    `--limpiar`**: la orden con `--ip-inicial` lleva el `--prefijo` y la `--red`, y si
-    algo responde en la IP de un nodo (suelen ser los del boletín hechos a mano y
-    encendidos) se dice cómo eliminarlo en lugar de proponer otras IP. Nunca se
-    aconseja `rm`: `--listar` enseña como sueltos los discos de otro prefijo.
-  - **Entrega los nodos apagados, con la instantánea `estado_inicial`** (David, 4-dic;
-    `apagar_con_instantanea` en `espera.py`): tras el reinicio en frío, los que han
-    vuelto a responder se apagan y se toma de cada uno una instantánea interna con la
-    máquina apagada (`--atomic`; guarda los discos qcow2 y la definición
-    persistente). Si la definición persistente aún tiene la ISO de cloud-init, se
-    intenta expulsar otra vez y, si sigue, no se toma (al revertirla fallaría: S1 de
-    la FAQ). Un nodo que no se apaga o se queda sin instantánea es un AVISO, no un
-    error: el resumen dice en su nota por qué y si está encendido o apagado
-    (`anotar_sin_instantanea` mira `domstate`), la orden de revertir solo lleva los
-    que la tienen y, si falta en alguno, propone repetir la orden. La orden larga
-    sigue igual (encendidos, sin instantánea).
-    Apagar todas las máquinas de `provision` queda para una versión posterior, y las instantáneas
-    del boletín, para cuando se vea si chocan con sus enunciados.
-  - No está en el asistente, donde se llega a la misma infraestructura con «Eliminar
-    antes…» y «7 discos por nodo» (sin el apagado, la instantánea ni Podman).
-  - Tests en `tests/aceptacion/examen.bats`, `test_provision_opciones.py` y
-    `test_provision_podman.py`. En
-    `equivalencia.py` no hay casos: `ci-provision` no tiene esta opción.
-  - **1.7.0: Podman en `server4`** (David, 9-dic; solo con esta opción y solo en ese
-    nodo; la orden larga y el boletín, igual). Va en el cloud-init del nodo
-    (`yaml_paquetes_y_ficheros`, `NODO_PODMAN`): `package_update: true` y el paquete,
-    en lugar del `package_update: false` de los demás nodos. No va en la base para que
-    los otros tres sigan como los del boletín. Si apt falla, cloud-init informa de
-    errores (el aviso de siempre) y el nodo sigue su camino (reinicio en frío e
-    instantánea). A `server4` no se le da por terminado si no se puede consultar
-    cloud-init (`exigir_estado_ci_de`, como a la base): el reinicio en frío podría
-    cortar apt a medias; si no consta, se agota la espera y queda encendido y sin
-    instantánea. El resumen solo dice «instalado» si consta que cloud-init terminó
-    bien en él, y no dice nada de Podman si `server4` se ha eliminado
-    (`linea_podman`). Con la orden larga, el único cambio en los ficheros cloud-init
-    son esas líneas (lo comprueba `examen.bats`). `MOCK_CI_RESULT_DE` y
-    `MOCK_EXEC_UNSUPPORTED_DE` (simulado de `mocks-ssoo-us`) hacen fallar cloud-init,
-    o su consulta, en un solo dominio.
-
-Y uno de la 1.7.1, en `provision`:
 
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
@@ -554,7 +441,102 @@ Y uno de la 1.7.1, en `provision`:
   `test_provision_entorno.py` (la orden) y `examen.bats` (los ocho discos de
   cada nodo).
 
-Y once de la 1.7.2: diez en `provision` y una en `acceso`.
+#### La espera y el código de salida
+
+- **Si la máquina se apaga o se elimina durante la espera, se deja de esperarla**
+  (`se_ha_parado`, `o.paradas`). `ci-provision` sigue hasta agotar `WAIT_TIMEOUT`
+  y dice «Puede que siga(n) instalando paquetes». Vale para las dos esperas: a cloud-init (`esperar_maquinas`)
+  y a que responda tras el arranque final (`reiniciar_en_frio`).
+  - Solo se pregunta por `virsh domstate` cuando el agente no da la IP. Cuentan
+    `shut off` y `crashed`. Si `domstate` falla, solo se da por eliminada si
+    libvirt contesta con la lista de máquinas y ella no está: un fallo puntual no
+    basta.
+  - En el clúster se sigue con los demás nodos. A las apagadas no se les da el
+    aviso de `on_reboot` (al arrancarlas ya usan la definición definitiva), sino el
+    de repetir con `--limpiar`: el medio de cloud-init ya no está en la definición
+    persistente y arrancarlas puede no completar la configuración (una máquina
+    apagada con `virsh destroy` en mitad de cloud-init no llega a terminarlo al
+    arrancarla). En el clúster se
+    avisa de que `--limpiar` rehace todos los nodos.
+  - El resumen y la ficha lo dicen («Estado» o «OJO»); de una eliminada no hay
+    ninguno de los dos.
+  - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
+    La máquina suelta y el clúster terminan con el error 72 (abajo).
+  - Tests en `tests/aceptacion/espera.bats`.
+
+- **Error 72: creada, pero sin confirmar la configuración.** `ci-provision`
+  termina con 0 aunque una máquina se apague o desaparezca durante la espera,
+  cloud-init termine con errores, la espera se agote o, en el examen, algún nodo
+  se quede sin la instantánea: solo lo avisa en pantalla. Aquí termina con 72, al
+  final y con el resumen y la ficha ya hechos (de las que siguen existiendo), para
+  que quien lance la orden desde un script lo sepa. `esperar_configuradas` anota
+  en `o.esperadas` las máquinas o los nodos que se entregan (no la imagen base, que ya falla con 70 o 71);
+  `ejecutar_provision` llama al final a `fallar_si_incompletas`, que pregunta a
+  `por_que_incompleta` por cada una. Siguen con 0 `--no-wait`, la máquina que se da
+  por terminada sin poder consultar cloud-init («asumido») y el reinicio en frío
+  que no se completa (la configuración ya había terminado), salvo en el examen,
+  donde el nodo se queda sin instantánea: solo cuenta lo que pasa durante la
+  espera (`paradas_en_espera`, `sustituidas_en_espera`), y `maquina_lista` vuelve a
+  comprobar si otra orden la ha sustituido después de consultar cloud-init. El
+  motivo de un nodo del examen es el de su nota en el resumen (`nota_nodo`). Seis
+  tests importados de `ci-provision.bats` esperan 0 al agotarse la espera o con
+  cloud-init terminado con errores: el importador los cambia a 72
+  (`SUSTITUCIONES_BATS`). Lo comprueban `espera.bats`, `examen.bats`,
+  `simultaneas.bats` (la sustituida) y `TestSiNoConstaQueHayanQuedadoBien`
+  (`test_provision_crear.py`).
+
+#### La infraestructura de los controles
+
+- **`--examen-glusterfs`** (`aplicar_examen`): la infraestructura de los controles de
+  GlusterFS con una orden. Activa `--limpiar --gluster-cluster --discos-nodo 7` y usa
+  el código del clúster, con tres diferencias: los mensajes que no valdrían (los que
+  sugieren `--limpiar`, `--base` u otro nombre de máquina, y el aviso de lo que se
+  pierde al eliminar), la entrega, apagados y con instantánea, y Podman en
+  `server4` (abajo).
+  - **Siete discos en todos los nodos**, para que la orden larga dé lo mismo. Un disco
+    vacío ocupa unos 200 KB.
+  - **No admite lo que cambia el estado de partida** (`--base`, `--imagen`, `--tam`,
+    `--ssh-pass`, `--no-wait`...): con `ubuntu-base`, `sudo` pide contraseña; con
+    `--no-wait`, los nodos se apagan en su primer reinicio. Error 10, el de siempre
+    para las opciones incompatibles.
+  - **Lo que sugieren los errores tiene en cuenta que elimina sin escribir
+    `--limpiar`**: la orden con `--ip-inicial` lleva el `--prefijo` y la `--red`, y si
+    algo responde en la IP de un nodo (suelen ser los del boletín hechos a mano y
+    encendidos) se dice cómo eliminarlo en lugar de proponer otras IP. Nunca se
+    aconseja `rm`: `--listar` enseña como sueltos los discos de otro prefijo.
+  - **Entrega los nodos apagados, con la instantánea `estado_inicial`**
+    (`apagar_con_instantanea` en `espera.py`): tras el reinicio en frío, los que han
+    vuelto a responder se apagan y se toma de cada uno una instantánea interna con la
+    máquina apagada (`--atomic`; guarda los discos qcow2 y la definición
+    persistente). Si la definición persistente aún tiene la ISO de cloud-init, se
+    intenta expulsar otra vez y, si sigue, no se toma (al revertirla fallaría: S1 de
+    la FAQ). Un nodo que no se apaga o se queda sin instantánea es un AVISO, no un
+    error: el resumen dice en su nota por qué y si está encendido o apagado
+    (`anotar_sin_instantanea` mira `domstate`), la orden de revertir solo lleva los
+    que la tienen y, si falta en alguno, propone repetir la orden. La orden larga
+    sigue igual (encendidos, sin instantánea).
+  - No está en el asistente, donde se llega a la misma infraestructura con «Eliminar
+    antes…» y «7 discos por nodo» (sin el apagado, la instantánea ni Podman).
+  - Tests en `tests/aceptacion/examen.bats`, `test_provision_opciones.py` y
+    `test_provision_podman.py`. En
+    `equivalencia.py` no hay casos: `ci-provision` no tiene esta opción.
+  - **Podman en `server4`** (solo con esta opción y solo en ese nodo; la orden
+    larga y el boletín, igual). Va en el cloud-init del nodo
+    (`yaml_paquetes_y_ficheros`, `NODO_PODMAN`): `package_update: true` y el paquete,
+    en lugar del `package_update: false` de los demás nodos. No va en la base para que
+    los otros tres sigan como los del boletín. Si apt falla, cloud-init informa de
+    errores (el aviso de siempre) y el nodo sigue su camino (reinicio en frío e
+    instantánea). A `server4` no se le da por terminado si no se puede consultar
+    cloud-init (`exigir_estado_ci_de`, como a la base): el reinicio en frío podría
+    cortar apt a medias; si no consta, se agota la espera y queda encendido y sin
+    instantánea. El resumen solo dice «instalado» si consta que cloud-init terminó
+    bien en él, y no dice nada de Podman si `server4` se ha eliminado
+    (`linea_podman`). Con la orden larga, el único cambio en los ficheros cloud-init
+    son esas líneas (lo comprueba `examen.bats`). `MOCK_CI_RESULT_DE` y
+    `MOCK_EXEC_UNSUPPORTED_DE` (simulado de `mocks-ssoo-us`) hacen fallar cloud-init,
+    o su consulta, en un solo dominio.
+
+#### Eliminar, deshacer y las interrupciones
 
 - **Si no se puede comprobar qué discos están en uso, no se elimina nada.** Lo
   que decide qué se puede borrar (`--eliminar`, `--eliminar-todo`, `--limpiar`)
@@ -577,6 +559,31 @@ Y once de la 1.7.2: diez en `provision` y una en `acceso`.
   mismas y en el mismo orden. Lo comprueban `test_provision_gestion.py`
   (`TestSiLibvirtOQemuImgFallan`) y dos tests de `silo-red.bats` (con
   `MOCK_FALLA=domblklist` y con un disco en 0000).
+
+- **Eliminar una máquina con estado guardado.** `ci-provision` elimina las
+  máquinas con `virsh undefine --snapshots-metadata`, que libvirt rechaza si la
+  máquina tiene estado guardado (`virsh managedsave`, el «Guardar» de
+  virt-manager), puntos de control o NVRAM. Aquí, todos los `undefine` y las
+  órdenes que se aconseja escribir a mano llevan `OPCIONES_UNDEFINE` (`virsh.py`):
+  `--snapshots-metadata --managed-save --checkpoints-metadata --nvram`
+  (`orden_undefine`); libvirt 8.0 las admite todas y, sin estado guardado ni
+  NVRAM, no fallan. Además, si una máquina no se puede eliminar, `--eliminar` y
+  `--eliminar-todo` siguen con las demás (`ejecutar_eliminacion` anota las que
+  fallan en `plan.fallidas`) y conservan lo suyo, que el plan anota en
+  `de_maquina` (sus discos, su carpeta cloud-init y su ficha), y toda la cadena de
+  imágenes base de sus discos (`lo_que_se_conserva`): `filtrar_borrables` había
+  decidido qué se borraba contando con que la máquina desaparecía, así que sin
+  esto se borraría, por ejemplo, la imagen base del clúster. Vale también para los
+  discos sin máquina de `--eliminar-todo`. Al final, `fallar_si_no_se_eliminaron`
+  da el error 22: el motivo (la última línea del error de libvirt), que la máquina
+  ha quedado apagada, lo que se conserva, la orden que hay que repetir (en
+  `--eliminar`, los nombres que aún tienen algo) y, si vuelve a fallar, el
+  `undefine` a mano y el `rm` de los discos que no llevan su nombre
+  (`sin_su_nombre`), que la orden no encontraría. `--limpiar` y el examen se paran
+  en el primer fallo (error 21): no deben crear nada si no han podido eliminar algo. `tools/equivalencia.py`
+  quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
+  (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y
+  `TestSiUnaMaquinaNoSePuedeEliminar` (`test_provision_gestion.py`).
 
 - **La marcha atrás termina siempre.** En `ci-provision`, el `trap` de INT, TERM
   y HUP sigue activo mientras deshace, y un fallo al escribir en una terminal
@@ -607,6 +614,36 @@ Lo comprueban `test_provision_crear.py` (`TestMarchaAtrasSinInterrupciones`),
 `test_provision_gestion.py` (`TestLimiteDeTiempo`) y `marcha-atras.bats` (un
 segundo Ctrl+C, la terminal que se cierra y `virsh` que no contesta al listar,
 durante la espera y al deshacer, con `MOCK_SENAL` y `MOCK_CUELGA`).
+
+- **La marcha atrás solo elimina sus dominios.** Los nombres de dominio son de
+  todo el servidor: dos alumnos con el mismo `--prefijo` pueden crear a la vez
+  uno igual, y el `virt-install` que llega tarde falla por el nombre. En
+  `ci-provision`, el deshacer lo elimina igual. Aquí, antes de eliminar un
+  dominio anotado, `de_esta_ejecucion` mira con `domblklist --inactive` si
+  alguno de sus discos es de los creados en esta ejecución; si no, no se toca.
+  Si no se puede saber, si `undefine` falla o si libvirt deja de contestar, el
+  dominio puede seguir definido: se conservan sus discos y su carpeta cloud-init
+  (los que `crear_maquina` anota en `o.ficheros_de`; si de alguno no se sabe,
+  todo lo creado en la ejecución) y se da la orden `--eliminar` con esas
+  máquinas. Lo demás se borra como siempre. Con libvirt contestando, el
+  deshacer hace una llamada más por dominio (`domblklist`), que
+  `tools/equivalencia.py` quita al comparar (`DISCOS_EN_EL_DESHACER`). Lo comprueban
+  `simultaneas.bats` (`MOCK_APARECE_EN_DOMINFO` en el deshacer),
+  `marcha-atras.bats` (`MOCK_FALLA=domblklist` y `undefine`, `MOCK_CUELGA`,
+  `MOCK_CUELGA_DE` con un nodo del clúster y `MOCK_ISO_PERSISTENTE`) y
+  `TestMarchaAtrasSinInterrupciones`.
+
+- **La salida cortada es una interrupción.** Si se cierra la orden que recibe la
+  salida (un `| head` que ya ha terminado, un `| tee` cortado), en
+  `ci-provision` el script muere a la primera escritura sin deshacer nada.
+  Aquí, tanto si falla una escritura de provision (`BrokenPipeError`) como si
+  muere por SIGPIPE una orden que escribe en ella (`virt-install`, código -13),
+  `salida_cerrada` lo trata como Ctrl+C: deshace lo creado (o, con la creación
+  completa, la conserva y avisa del medio si falta quitarlo), avisa con
+  «Interrumpido: se ha cerrado la orden que recibía la salida del script (un
+  head, un tee…).» y termina con el 141. Si no se había creado nada
+  (`--listar`, `--dry-run`), sale con el 141 sin más. Lo comprueba
+  `marcha-atras.bats`, con `MOCK_VIRT_INSTALL_ESCRIBE`.
 
 - **Una sola ejecución a la vez por silo.** En `ci-provision`, dos ejecuciones
   del mismo alumno a la vez pueden eliminarse lo creado la una a la otra (con
@@ -646,6 +683,8 @@ y de los nodos del clúster; relanzar con `--limpiar` durante la espera; y un
 dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
 `MOCK_ESPERA_DE` y `MOCK_APARECE_EN_DOMINFO`.
 
+#### El registro, la contraseña y la IP
+
 - **Un registro de cada ejecución** (`registro.py`), que `ci-provision` no
   tiene: `~/.cache/ssoo-us/provision.log`, fuera del silo (libvirt lo recorre
   como almacén de discos), con 700 en la carpeta y 600 en el fichero, y sin
@@ -664,8 +703,8 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
   de abrirlo y no dejan nada. La carpeta se deja en 700 también si ya existía.
   Una simulación (`--dry-run`) no anota nada como creado, pero sí el borrado de
-  la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del proceso (`_REGISTRO`), no
-  de `Opciones`, porque lo usan funciones que no las reciben. Al pasar de 1 MiB
+  la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del
+  proceso (`_REGISTRO`), no de `Opciones`, porque lo usan funciones que no las reciben. Al pasar de 1 MiB
   se renombra a `provision.log.1`, que sustituye al anterior: como mucho ocupa
   unos 2 MiB, y no se borra de otra forma (está en la cuenta del alumno). Si no
   se puede escribir, no hay registro y la orden sigue igual. En un fallo
@@ -695,36 +734,6 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `registro.bats`. La batería del servidor pasa su contraseña de prueba por el
   entorno.
 
-- **La marcha atrás solo elimina sus dominios.** Los nombres de dominio son de
-  todo el servidor: dos alumnos con el mismo `--prefijo` pueden crear a la vez
-  uno igual, y el `virt-install` que llega tarde falla por el nombre. En
-  `ci-provision`, el deshacer lo elimina igual. Aquí, antes de eliminar un
-  dominio anotado, `de_esta_ejecucion` mira con `domblklist --inactive` si
-  alguno de sus discos es de los creados en esta ejecución; si no, no se toca.
-  Si no se puede saber, si `undefine` falla o si libvirt deja de contestar, el
-  dominio puede seguir definido: se conservan sus discos y su carpeta cloud-init
-  (los que `crear_maquina` anota en `o.ficheros_de`; si de alguno no se sabe,
-  todo lo creado en la ejecución) y se da la orden `--eliminar` con esas
-  máquinas. Lo demás se borra como siempre. Con libvirt contestando, el
-  deshacer hace una llamada más por dominio (`domblklist`), que
-  `tools/equivalencia.py` quita al comparar (`DISCOS_EN_EL_DESHACER`). Lo comprueban
-  `simultaneas.bats` (`MOCK_APARECE_EN_DOMINFO` en el deshacer),
-  `marcha-atras.bats` (`MOCK_FALLA=domblklist` y `undefine`, `MOCK_CUELGA`,
-  `MOCK_CUELGA_DE` con un nodo del clúster y `MOCK_ISO_PERSISTENTE`) y
-  `TestMarchaAtrasSinInterrupciones`.
-
-- **La salida cortada es una interrupción.** Si se cierra la orden que recibe la
-  salida (un `| head` que ya ha terminado, un `| tee` cortado), en
-  `ci-provision` 3.0.4 el script muere a la primera escritura sin deshacer nada.
-  Aquí, tanto si falla una escritura de provision (`BrokenPipeError`) como si
-  muere por SIGPIPE una orden que escribe en ella (`virt-install`, código -13),
-  `salida_cerrada` lo trata como Ctrl+C: deshace lo creado (o, con la creación
-  completa, la conserva y avisa del medio si falta quitarlo), avisa con
-  «Interrumpido: se ha cerrado la orden que recibía la salida del script (un
-  head, un tee…).» y termina con el 141. Si no se había creado nada
-  (`--listar`, `--dry-run`), sale con el 141 sin más. Lo comprueba
-  `marcha-atras.bats`, con `MOCK_VIRT_INSTALL_ESCRIBE`.
-
 - **La IP de las máquinas con IP fija.** `--listar` y el asistente dan la IP
   fija del `cip-net.yaml` de la máquina cuando ni el agente ni el DHCP la dan
   (ver «Con IP fija, solo el agente da la IP», abajo), y `acceso` aconseja
@@ -732,50 +741,35 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
   `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
 
-- **Eliminar una máquina con estado guardado.** `ci-provision` elimina las
-  máquinas con `virsh undefine --snapshots-metadata`, que libvirt rechaza si la
-  máquina tiene estado guardado (`virsh managedsave`, el «Guardar» de
-  virt-manager), puntos de control o NVRAM. Aquí, todos los `undefine` y las
-  órdenes que se aconseja escribir a mano llevan `OPCIONES_UNDEFINE` (`virsh.py`):
-  `--snapshots-metadata --managed-save --checkpoints-metadata --nvram`
-  (`orden_undefine`); libvirt 8.0 las admite todas y, sin estado guardado ni
-  NVRAM, no fallan. Además, si una máquina no se puede eliminar, `--eliminar` y
-  `--eliminar-todo` siguen con las demás (`ejecutar_eliminacion` anota las que
-  fallan en `plan.fallidas`) y conservan lo suyo, que el plan anota en
-  `de_maquina` (sus discos, su carpeta cloud-init y su ficha), y toda la cadena de
-  imágenes base de sus discos (`lo_que_se_conserva`): `filtrar_borrables` había
-  decidido qué se borraba contando con que la máquina desaparecía, así que sin
-  esto se borraría, por ejemplo, la imagen base del clúster. Vale también para los
-  discos sin máquina de `--eliminar-todo`. Al final, `fallar_si_no_se_eliminaron`
-  da el error 22: el motivo (la última línea del error de libvirt), que la máquina
-  ha quedado apagada, lo que se conserva, la orden que hay que repetir (en
-  `--eliminar`, los nombres que aún tienen algo) y, si vuelve a fallar, el
-  `undefine` a mano y el `rm` de los discos que no llevan su nombre
-  (`sin_su_nombre`), que la orden ya no encontraría. `--limpiar` y el examen se siguen parando en el primer fallo (error 21):
-  no deben crear nada si no han podido eliminar algo. `tools/equivalencia.py`
-  quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
-  (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y
-  `TestSiUnaMaquinaNoSePuedeEliminar` (`test_provision_gestion.py`).
-- **Error 72: creada, pero sin confirmar la configuración.** `ci-provision`
-  termina con 0 aunque una máquina se apague o desaparezca durante la espera,
-  cloud-init termine con errores, la espera se agote o, en el examen, algún nodo
-  se quede sin la instantánea: solo lo avisa en pantalla. Aquí termina con 72, al
-  final y con el resumen y la ficha ya hechos (de las que siguen existiendo), para
-  que quien lance la orden desde un script lo sepa. `esperar_configuradas` anota en `o.esperadas` las máquinas o
-  los nodos que se entregan (no la imagen base, que ya falla con 70 o 71);
-  `ejecutar_provision` llama al final a `fallar_si_incompletas`, que pregunta a
-  `por_que_incompleta` por cada una. Siguen con 0 `--no-wait`, la máquina que se da
-  por terminada sin poder consultar cloud-init («asumido») y el reinicio en frío
-  que no se completa (la configuración ya había terminado), salvo en el examen,
-  donde el nodo se queda sin instantánea: solo cuenta lo que pasa durante la
-  espera (`paradas_en_espera`, `sustituidas_en_espera`), y `maquina_lista` vuelve a
-  comprobar si otra orden la ha sustituido después de consultar cloud-init. El
-  motivo de un nodo del examen es el de su nota en el resumen (`nota_nodo`). Seis
-  tests importados de `ci-provision.bats` esperan 0 al agotarse la espera o con
-  cloud-init terminado con errores: el importador los cambia a 72
-  (`SUSTITUCIONES_BATS`). Lo comprueban `espera.bats`, `examen.bats`,
-  `simultaneas.bats` (la sustituida) y `TestSiNoConstaQueHayanQuedadoBien`
-  (`test_provision_crear.py`).
+#### `diagnosis` y `acceso`
+
+Respecto a `ci-diagnosis` 1.x:
+
+- **Desde cualquier directorio** (`directorio_a_revisar`, en `diagnosis.py`).
+  `ci-diagnosis` revisa siempre el directorio actual. `ssoo-us diagnosis`
+  revisa el actual si tiene archivos de cloud-init (también con el nombre mal
+  escrito, como los reconoce `comprobar_nombres`, pero no las copias `.sw?` de
+  vim) o es un silo que no sea el home (muchos alumnos tienen en el home el
+  silo automático de virt-install): así se siguen viendo los fallos B2 de quien
+  los creó fuera del silo. Si no, revisa el silo del alumno (`silo_del_alumno`:
+  el silo de su home que contiene el directorio actual, `<uvus>-imagenesMV`,
+  `~/imagenesMV` o el único de su home; nunca uno de otro
+  usuario ni sobre `/`) y lo dice en la cabecera, con el `cd` que hay que hacer
+  antes de copiar las soluciones (son relativas a él). Sin silo, revisa el
+  actual con un AVISO. Vale con nombre de máquina y sin él (la máquina sale del
+  `meta-data` del directorio revisado). Los silos se leen una vez; si libvirt
+  no deja listarlos, se elige sin ellos. Con el directorio actual borrado, se
+  toma el home. Tests en `test_diagnosis_salida.py`.
+
+- **Las referencias a la FAQ no llevan número**, sino el título o el código del
+  fallo (N3, P4...), que sirven en la web y en el PDF y no cambian cuando la FAQ
+  se renumera. `diagnosis` (máquina hecha a
+  mano que no ha llegado a funcionar) manda a N3 (`faq-user-data`) y `acceso`
+  (máquina en la que ya se entraba), a P4 (`faq-publickey`). Como el manual no
+  inyecta la clave con `virt-customize`, `acceso` da siempre los pasos de la
+  consola; si `root` no tiene contraseña (o no se sabe), con el procedimiento R
+  antes. Lo deduce del user-data, que no cambia al dar la contraseña con R: por
+  eso dice «si no se la ha dado ya».
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -797,7 +791,7 @@ sitio). Tarda unos segundos; con PyYAML:
 ```
 
 Hoy son iguales 50 de las 53, frente a `ci-diagnosis` 1.1.0; las otras tres
-(`--ayuda`, `-h` y «desde el home») son la diferencia deliberada de la 1.4.0
+(`--ayuda`, `-h` y «desde el home») son una diferencia deliberada
 (desde cualquier directorio): un caso con la opción `conocida` se muestra con
 «≈» y no cuenta como fallo. Los fuentes de
 `diagnosis` son de `ssoo-us`. Si cambia algo en `ci-diagnosis` mientras los
@@ -838,7 +832,7 @@ si ya existen sus máquinas. Las demás variables, en la cabecera del script.
   Crea `pruebas1`, `pruebasgluster` y `pruebasnoble`.
 - **C**: el clúster, comprobado nodo a nodo, con MySQL en Podman sobre el
   volumen disperso (`SIN_MYSQL=1` lo omite; se le dan hasta 5 minutos para
-  aceptar conexiones: en megadeth tardó unos 130 s), y los nodos rehechos con
+  aceptar conexiones, que en un servidor cargado tarda más de 2), y los nodos rehechos con
   `--base`. Con `PREFIJO=xxx` el clúster es `xxx-server1`..`4`, para no tocar
   los `server1`..`4` de la cuenta.
 
@@ -889,8 +883,8 @@ Cómo se instala (`tools/instalar.sh`): en [PROFESORADO.md](PROFESORADO.md).
 Para el desarrollo:
 
 - **Cada instalación lleva su versión** (`VERSION`, en `src/base.py`): antes de
-  instalar algo nuevo, se sube y se regenera el programa. Desde la `1.0.0`
-  (16-nov-2026), `X.Y.Z`: `Z` para correcciones, `Y` para novedades y `X` si
+  instalar algo nuevo, se sube y se regenera el programa, y se añade su entrada
+  a [CHANGELOG.md](CHANGELOG.md). `X.Y.Z`: `Z` para correcciones, `Y` para novedades y `X` si
   cambia la forma de usarlo. Una versión con `-dev` hace que `diagnosis` diga
   «(Versión en desarrollo.)». El instalador no instala un `ssoo-us` distinto
   con la misma versión que el que ya está.
@@ -934,15 +928,15 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   preguntar a libvirt, `virsh_lectura()` (devuelve `None` si falla), no
   `virsh_salida()` (devuelve `""`); para las imágenes base, `leer_respaldo()`
   distingue `""` (no tiene) de `None` (no se ha podido leer). Ver las
-  diferencias de la 1.7.2.
+  diferencias deliberadas («Si no se puede comprobar qué discos están en uso…»).
 
 - **`virsh()` puede lanzar `LibvirtNoContesta`** (error 38) en vez de devolver
   un código. Fuera de la marcha atrás no hace falta capturarla: termina como
-  cualquier error. Dentro (`revertir_cambios`), sí: ver las diferencias de la
-  1.7.2.
+  cualquier error. Dentro (`revertir_cambios`), sí: ver las diferencias deliberadas
+  («La marcha atrás termina siempre»).
 
-- **Con IP fija, solo el agente da la IP** (visto en los servidores de la
-  asignatura, libvirt 8.0, dic-2026): `virsh domifaddr --source lease` y
+- **Con IP fija, solo el agente da la IP** (en los servidores de la
+  asignatura, con libvirt 8.0): `virsh domifaddr --source lease` y
   `--source arp` vuelven vacíos, porque la IP no sale del DHCP de la red. Por
   eso `ip_dominio` (`--listar` y el asistente), si el agente aún no contesta y
   el DHCP no la conoce, da la IP fija del `cip-net.yaml` de la máquina en el
@@ -973,8 +967,8 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   escribía siempre `./ci-diagnosis`, que se descargaba en el silo). Para volver
   a lanzarse (el asistente), `ruta_del_programa()`.
 - **Órdenes externas de `provision`, solo con `ejecutar()`** (`base.py`): sin teclado (la
-  entrada es `/dev/null` salvo que se le pase texto), con `LC_ALL=C` (warcry y
-  megadeth responden en español) y con `LIBVIRT_DEFAULT_URI=qemu:///system`
+  entrada es `/dev/null` salvo que se le pase texto), con `LC_ALL=C` (algunos
+  servidores responden en español) y con `LIBVIRT_DEFAULT_URI=qemu:///system`
   (sin sesión de login, o con la variable heredada, `virsh` se conectaría a
   `qemu:///session` y no vería ninguna máquina).
 - **Errores de `provision`:** `fallar(código, mensaje)` lanza `ErrorProvision`,
@@ -1003,7 +997,7 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
   45, 70 y 71), más el 24 (otra ejecución en el silo), el 72 (creada, pero sin
   confirmar la configuración) y el 141 (la salida cortada), que son de
-  `ssoo-us` (ver las diferencias de la 1.7.2); los de
+  `ssoo-us` (ver las diferencias deliberadas); los de
   `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`
   sin subcomando, o con uno que no existe, sale con 2. `diagnosis` y `acceso` se

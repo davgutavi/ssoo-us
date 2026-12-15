@@ -88,7 +88,7 @@ CADENA_ROTA = ('(cd "$SILO" && qemu-img create -u -f qcow2 -b no-existe.qcow2 -F
 
 SIN_REGISTRO = {"registro": False}
 # Si no consta que la máquina haya quedado bien configurada, ssoo-us termina con
-# 72 tras el resumen (diferencias de la 1.7.2 en DESARROLLO.md); ci-provision, con 0
+# 72 tras el resumen («Error 72» en DESARROLLO.md); ci-provision, con 0
 ERROR_72 = {"conocida": "ssoo-us termina con 72 (creada, sin confirmar la configuración)"}
 # virt-install lento a partir de la segunda llamada (los nodos, tras la base)
 NODOS_LENTOS = r'''mkdir -p "$BATS_TEST_TMPDIR/lento"
