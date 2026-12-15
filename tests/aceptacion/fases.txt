@@ -258,6 +258,7 @@
 5	ssoo-us si no se puede eliminar una máquina, el registro no la da por eliminada
 1	ssoo-us la ayuda, --version y una opción mal escrita no dejan registro
 5	ssoo-us --limpiar y --eliminar eliminan una máquina con estado guardado
+2	ssoo-us con la imagen cloud del silo ya usada como disco: error 36, sin crear nada ni tocarla
 5	ssoo-us --eliminar si no puede eliminar una máquina: elimina las demás, conserva lo de esa y da la orden
 3	ssoo-us al deshacer, elimina la máquina aunque tenga estado guardado
 4	ssoo-us --gluster-cluster elimina la definición de la imagen base aunque tenga estado guardado

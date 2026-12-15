@@ -504,8 +504,9 @@ def ejecutar_caso(directorio, programa, args, extra, preparacion, senal=None):
              'while [[ "$1" != "--" ]]; do ORDEN_PRUEBA+=("$1"); shift; done; shift; '
              'programa() { "${ORDEN_PRUEBA[@]}" "$@"; }; eval "$prep" || exit 98; '
              + exportar + 'programa "$@"')
+    # La imagen noble de mentira de helpers.bash mide 3 GiB (ver ssoo-us-provision)
     entorno = dict(os.environ, BATS_TEST_FILENAME=os.path.join(ACEPTACION, "ci-provision.bats"),
-                   BATS_TEST_TMPDIR=directorio)
+                   BATS_TEST_TMPDIR=directorio, SSOO_US_TAM_IMAGEN_NOBLE=str(3 * 1024 ** 3))
     orden = (["bash", "-c", guion, "_", os.path.join(ACEPTACION, "helpers.bash"), preparacion]
              + programa + ["--"] + args)
     # Con señal: en su propio grupo de procesos, que la recibe entero a los N

@@ -53,6 +53,7 @@ PROGRAMA = "ssoo-us"
 # provision lo genera y diagnosis lo comprueba: si cambia, cambia en los dos.
 
 IMAGEN_NOBLE = "noble-server-cloudimg-amd64.img"     # Ubuntu 24.04 (manual, 5.4.1)
+TAM_IMAGEN_BASE = 3758096384          # 3.5 GiB, la publicada (manual, 5.4.1)
 INTERFAZ_VM = "enp1s0"
 DNS_DE_LA_US = ("150.214.186.69", "150.214.130.15")
 # Contraseña de consola de 'root' en las máquinas de provision (la misma que usa

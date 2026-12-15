@@ -35,6 +35,11 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
 - Aviso cuando la contraseña de `--ssh-pass` va escrita en la orden: la ven los
   demás usuarios del servidor (`--ssh-pass -` la pide por teclado).
 - `virsh` y `qemu-img info` tienen límite de tiempo.
+- **Error 36** si la imagen cloud del silo ya se ha usado como disco de una
+  máquina (tiene instantáneas, depende de otra imagen, no mide lo que la
+  publicada o es el disco de una máquina): sobre ella cloud-init no llegaría a
+  terminar. Para antes de crear nada, no toca la imagen y dice cómo apartarla
+  para que se descargue una limpia.
 
 `diagnosis` y `acceso`:
 

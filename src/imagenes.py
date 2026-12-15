@@ -317,6 +317,61 @@ def comprobar_imagen_base(o):
         fallar(37, "La imagen base '%s' no es un qcow2 válido (formato: %s).\n"
                    "Probablemente la descarga falló. Bórrela y vuelva a ejecutar el script, que "
                    "la descargará:\n  rm %s" % (o.base_img, formato or "desconocido", o.base_img))
+    if not recien_descargada:
+        comprobar_imagen_sin_usar(o)
+
+
+def tam_publicado(imagen):
+    """Tamaño virtual de la imagen cloud tal como se descarga, o None si no se
+    comprueba (solo el de noble está en el manual). En los tests de aceptación,
+    que crean imágenes de mentira de otro tamaño, SSOO_US_TAM_IMAGEN_NOBLE."""
+    if imagen != "noble":
+        return None
+    valor = os.environ.get("SSOO_US_TAM_IMAGEN_NOBLE", "")
+    return int(valor) if valor.isdigit() else TAM_IMAGEN_BASE
+
+
+def gib(n):
+    """Bytes → «3,5» o «40» (GiB), para los mensajes."""
+    return ("%.1f" % (n / 1024 ** 3)).rstrip("0").rstrip(".").replace(".", ",")
+
+
+def por_que_esta_usada(o, info):
+    """Lo que indica que la imagen cloud del silo ya no es la descargada: una
+    lista de motivos, vacía si parece la original."""
+    motivos = []
+    instantaneas = [s.get("name", "?") for s in (info.get("snapshots") or [])
+                    if isinstance(s, dict)]
+    if instantaneas:
+        motivos.append("tiene instantáneas (%s)" % ", ".join(instantaneas))
+    if info.get("backing-filename"):
+        motivos.append("depende de otra imagen (%s)" % info["backing-filename"])
+    esperado, virtual = tam_publicado(o.imagen), info.get("virtual-size")
+    if esperado and isinstance(virtual, int) and virtual != esperado:
+        motivos.append("mide %s GiB, y la que se descarga, %s GiB" % (gib(virtual), gib(esperado)))
+    return motivos
+
+
+def comprobar_imagen_sin_usar(o):
+    """Error 36 si la imagen cloud del silo ya se ha usado como disco de una
+    máquina: cloud-init no llegaría a terminar sobre un sistema ya configurado,
+    y la espera se agotaría una y otra vez. No se toca la imagen: es del alumno."""
+    nombre = os.path.basename(o.base_img)
+    cargar_dominios_vecinos(o)
+    maquina = o.disco_usado_por.get(o.base_img)
+    if maquina:
+        fallar(36, "La imagen %s es el disco de la máquina '%s' (aunque esté apagada), así que\n"
+                   "ya no es la que se descargó: sobre ella, cloud-init no llegaría a terminar en las\n"
+                   "máquinas nuevas. Si la renombra, '%s' no arrancará. Elimine antes esa máquina\n"
+                   "o avise a su profesor." % (nombre, maquina, maquina))
+    info = qemu_info(o.base_img)
+    motivos = por_que_esta_usada(o, info) if isinstance(info, dict) else []
+    if motivos:
+        apartada = "%s-usada.img" % os.path.splitext(o.base_img)[0]
+        fallar(36, "La imagen %s del silo ya se ha usado como disco de una máquina: %s.\n"
+                   "Sobre ella, cloud-init no llegaría a terminar en las máquinas nuevas. Apártela con\n"
+                   "otro nombre, sin borrarla, y vuelva a ejecutar la orden: se descargará una limpia.\n"
+                   "  mv %s %s" % (nombre, "; ".join(motivos), o.base_img, apartada))
 
 
 # --- Descarga de la imagen de partida -------------------------------------------------

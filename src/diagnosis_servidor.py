@@ -5,7 +5,6 @@
 # por los nombres de los silos, que no identifican al dueño (catálogo, sección 0).
 
 URI = "qemu:///system"
-TAM_IMAGEN_BASE = 3758096384          # 3.5 GiB (manual, 5.4.1)
 TAM_DISCO = 40 * 1024 ** 3            # 40 GiB (manual, 5.4.2)
 USUARIO_QEMU = "libvirt-qemu"
 

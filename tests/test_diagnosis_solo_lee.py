@@ -32,7 +32,7 @@ PROHIBIDAS_OS = {"remove", "unlink", "rename", "replace", "rmdir", "mkdir", "mak
 
 # Lo único de fuera de los fuentes de diagnosis que pueden usar: los módulos
 # importados en base.py y lo que base.py comparte a propósito
-COMPARTIDO = {"VERSION", "PROGRAMA", "leer_bytes", "IMAGEN_NOBLE", "INTERFAZ_VM",
+COMPARTIDO = {"VERSION", "PROGRAMA", "leer_bytes", "IMAGEN_NOBLE", "TAM_IMAGEN_BASE", "INTERFAZ_VM",
               "DNS_DE_LA_US", "PASS_CONSOLA", "yaml"}
 
 

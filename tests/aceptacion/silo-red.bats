@@ -165,3 +165,16 @@ setup() {
     [ ! -e "$SILO/cloudinit-${USUARIO}-server2" ]
     [ ! -e "$SILO/server2-ficha.txt" ]
 }
+
+@test "ssoo-us con la imagen cloud del silo ya usada como disco: error 36, sin crear nada ni tocarla" {
+    imagen="$SILO/noble-server-cloudimg-amd64.img"
+    qemu-img snapshot -c inicio "$imagen"
+    run bash "$SCRIPT" --si --no-wait server1 </dev/null
+    assert_failure 36
+    assert_output --partial "tiene instantáneas (inicio)"
+    assert_output --partial "mv $imagen $SILO/noble-server-cloudimg-amd64-usada.img"
+    ! dominio_existe "${USUARIO}-server1" || false
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+    qemu-img snapshot -l "$imagen" | grep -q inicio
+}

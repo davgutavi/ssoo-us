@@ -438,6 +438,23 @@ tests heredados.
   crea `qemu-img` (copias COW, discos extra) no lo necesitan: `qemu-img` los
   crea siempre con 0644, sea cual sea la umask.
 
+- **La imagen cloud del silo, sin usar (error 36).** Si el alumno ha arrancado
+  una máquina directamente sobre la imagen descargada, esta lleva dentro un
+  sistema ya configurado: cloud-init no llega a terminar en lo que se construye
+  sobre ella, y la espera se agota (en la base GlusterFS, el error 70) una y otra
+  vez. `comprobar_imagen_sin_usar` (en `imagenes.py`), con la imagen que ya
+  estaba en el silo (no con la recién descargada), para antes de crear nada si
+  es el disco de una máquina del servidor, si tiene instantáneas o respaldo, o
+  si su tamaño virtual no es el publicado (solo en noble: 3,5 GiB,
+  `TAM_IMAGEN_BASE`, el mismo que comprueba `diagnosis`). No la toca: el mensaje
+  da el `mv` para apartarla con el sufijo `-usada.img` (que `--eliminar-todo` no
+  considera, porque no es un `.qcow2`), salvo si es el disco de una máquina, que
+  dejaría de arrancar. Los tests de aceptación crean la imagen noble de mentira
+  con 3 GiB: el envoltorio `ssoo-us-provision` y `tools/equivalencia.py` lo dicen
+  con `SSOO_US_TAM_IMAGEN_NOBLE`. Lo comprueban
+  `tests/test_provision_imagen_usada.py` y un test de `silo-red.bats`; en
+  `ci-provision` no hay nada equivalente.
+
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
   Sin `detect_zeroes`, QEMU guarda en el qcow2 como datos los bloques de ceros
