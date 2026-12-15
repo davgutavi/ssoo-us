@@ -2374,6 +2374,10 @@ INSTANTANEA_INICIAL = "estado_inicial"
 
 
 def apagar_con_instantanea(o, vms):
+    """--examen-glusterfs: apaga los nodos y toma de cada uno la instantánea
+    inicial, con el medio de cloud-init ya expulsado (si no, revertirla
+    fallaría). Lo que no se consigue en un nodo no para a los demás: queda en
+    o.notas_entrega, con la orden para hacerlo a mano."""
     vms = [vm for vm in vms if not sustituida(o, vm)]
     if not vms:
         return
@@ -2582,6 +2586,9 @@ def crear_maquina(o, vm, host, ip, modo, disco, base, extras=()):
 
 
 def ejecutar_maquina(o):
+    """Una máquina suelta (o, con --glusterfs, solo la imagen base): la crea,
+    espera a que cloud-init termine (salvo con --no-wait), expulsa su medio, la
+    reinicia en frío y da el resumen. Con --dry-run solo muestra el plan."""
     # Conflictos con lo que ya exista (y --limpiar, si se pidió)
     comprobar_conflictos(o)
     if o.dry_run:
@@ -3139,6 +3146,11 @@ def print_summary_cluster(o):
 
 
 def ejecutar_cluster(o):
+    """--gluster-cluster: la base GlusterFS (salvo con --base) y los nodos con
+    sus discos; después (salvo con --no-wait) espera a que cloud-init termine,
+    expulsa el medio de los que terminaron, los reinicia en frío y da el
+    resumen. Con --examen-glusterfs, además, los apaga y les toma la
+    instantánea inicial. Con --dry-run solo muestra el plan."""
     base_vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)
     base_disco = disco_base_cluster(o)
 
@@ -3326,6 +3338,8 @@ def descripcion_disco_suelto(o, ruta):
 # --- --listar --------------------------------------------------------------------
 
 def listar_maquinas(o):
+    """--listar: las máquinas del alumno (estado, IP y discos) y los discos del
+    silo que no usa ninguna."""
     cargar_respaldos(o)
     dominios = dominios_propios(o)
     if not dominios:
@@ -3536,6 +3550,10 @@ def cancelar_eliminacion():
 
 
 def eliminar_maquinas(o, nombres):
+    """--eliminar NOMBRE...: muestra el plan, pide confirmación y elimina esas
+    máquinas con sus discos, sus ficheros cloud-init y su ficha. Nunca un
+    disco que use otra máquina. Si alguna no se elimina, falla con la orden
+    para repetirlo solo con las que quedan."""
     plan = planificar_eliminacion(o, nombres)
 
     if not plan.hay_algo():
@@ -3564,6 +3582,9 @@ def eliminar_maquinas(o, nombres):
 
 
 def eliminar_todo(o):
+    """--eliminar-todo: todas las máquinas del alumno, los directorios
+    cloud-init y las fichas que queden de otras, y, en una segunda pregunta,
+    los discos del silo sin máquina (salvo las imágenes cloud)."""
     nombres = [d[len(o.prefijo_dominio) + 1:] for d in dominios_propios(o)]
     plan = planificar_eliminacion(o, nombres) if nombres else PlanEliminacion()
 
@@ -4012,6 +4033,7 @@ class Asistente:
         self.pass_asistente = ""   # la contraseña elegida, para el proceso hijo
 
     def ejecutar(self):
+        """El menú principal, hasta que el alumno elige Salir."""
         ultima = None
         while True:
             sel = self.p.menu(
@@ -4088,6 +4110,7 @@ class Asistente:
     # --- Pasos comunes ---
 
     def paso_nombre(self, s, pregunta):
+        """El paso que pide el nombre (de la máquina o de la imagen base)."""
         def paso():
             r = self.p.texto(pregunta, s["nombre"])
             if r == ATRAS:
@@ -4102,6 +4125,7 @@ class Asistente:
         return paso
 
     def paso_imagen(self, s, imagenes, texto):
+        """El paso que pide la imagen; se omite si se parte de una base ya hecha."""
         def paso():
             if s.get("usar_base"):
                 return OMITIR
@@ -4113,6 +4137,7 @@ class Asistente:
         return paso
 
     def paso_opciones(self, s, opciones):
+        """El paso de las opciones que se marcan."""
         def paso():
             r = self.p.elegir_varios("Opciones (márquelas con Espacio o con el ratón):",
                                      list(opciones), s["opciones"])
@@ -4234,6 +4259,8 @@ class Asistente:
         ])
 
     def cluster(self):
+        """«Crear la infraestructura GlusterFS»: si ya hay base, si se usa; la
+        imagen, las opciones y, si hace falta, la contraseña."""
         o = self.o
         base = disco_base_cluster(o)
         hay_base = os.path.isfile(base)
@@ -4268,6 +4295,7 @@ class Asistente:
         ])
 
     def base(self):
+        """«Crear solo la imagen base GlusterFS»."""
         s = {"nombre": CLUSTER_BASE, "imagen": IMAGEN_DEFECTO_GLUSTER, "opciones": []}
 
         def paso_lanzar():
@@ -4297,7 +4325,7 @@ class Asistente:
                 rellenar(ip, 15), n)))
         for f in discos_sin_maquina(o):
             if imagen_protegida(o, f):
-                # La explicación entera («no la borres»), en su ficha
+                # La explicación entera («no la borre»), en su ficha
                 sistema = "Debian 12" if f.endswith("/" + IMAGEN_DEBIAN) else "Ubuntu 24.04"
                 fila = "%s  [imagen cloud] %s" % (os.path.basename(f), sistema)
             else:
@@ -4332,6 +4360,8 @@ class Asistente:
                 self.ficha_disco(sel[2:])
 
     def ficha_maquina(self, d):
+        """La ficha de una máquina de la lista: estado, IP, discos, acceso y la
+        orden para eliminarla."""
         o = self.o
         corto = d[len(o.prefijo_dominio) + 1:] if d.startswith(o.prefijo_dominio + "-") else d
         estado = estado_dominio(d)
@@ -4353,6 +4383,7 @@ class Asistente:
         self.p.aviso(texto, boton="Volver")
 
     def ficha_disco(self, f):
+        """La ficha de un disco sin máquina: tamaño y qué es."""
         vs = tam_virtual(f)
         texto = "Disco   : %s\nRuta    : %s" % (os.path.basename(f), f)
         if re.fullmatch(r"[0-9]+", vs):
@@ -4361,6 +4392,7 @@ class Asistente:
         self.p.aviso(texto, boton="Volver")
 
     def eliminar(self):
+        """«Eliminar máquinas virtuales»: se marcan y se lanza --eliminar."""
         o = self.o
         maquinas = [(d[len(o.prefijo_dominio) + 1:], estado_dominio(d))
                     for d in dominios_propios(o)]
@@ -5105,6 +5137,8 @@ def validar_nombre_corto(o, m):
 
 
 def validar_cluster(o):
+    """Lo que no casa con --gluster-cluster (MAQUINA, IP, --disco, --glusterfs,
+    --extra-disks) y el valor de --ip-inicial."""
     if o.args:
         fallar(10, "Con --gluster-cluster no se indica MAQUINA ni IP: los nombres (%s, %s) son "
                    "fijos\ny las IPs van de la .%d en adelante (cámbielo con --ip-inicial N)."
@@ -5124,6 +5158,8 @@ def validar_cluster(o):
 
 
 def validar_maquina(o):
+    """MAQUINA e IP de una máquina suelta (o de la base con --glusterfs) y las
+    opciones que no casan con ellas."""
     orden = orden_provision()
     if not o.args:
         fallar(10, "Falta el nombre de la máquina.\n"

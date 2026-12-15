@@ -312,6 +312,11 @@ def print_summary_cluster(o):
 
 
 def ejecutar_cluster(o):
+    """--gluster-cluster: la base GlusterFS (salvo con --base) y los nodos con
+    sus discos; después (salvo con --no-wait) espera a que cloud-init termine,
+    expulsa el medio de los que terminaron, los reinicia en frío y da el
+    resumen. Con --examen-glusterfs, además, los apaga y les toma la
+    instantánea inicial. Con --dry-run solo muestra el plan."""
     base_vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)
     base_disco = disco_base_cluster(o)
 

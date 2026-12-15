@@ -157,6 +157,9 @@ def crear_maquina(o, vm, host, ip, modo, disco, base, extras=()):
 
 
 def ejecutar_maquina(o):
+    """Una máquina suelta (o, con --glusterfs, solo la imagen base): la crea,
+    espera a que cloud-init termine (salvo con --no-wait), expulsa su medio, la
+    reinicia en frío y da el resumen. Con --dry-run solo muestra el plan."""
     # Conflictos con lo que ya exista (y --limpiar, si se pidió)
     comprobar_conflictos(o)
     if o.dry_run:

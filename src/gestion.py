@@ -120,6 +120,8 @@ def descripcion_disco_suelto(o, ruta):
 # --- --listar --------------------------------------------------------------------
 
 def listar_maquinas(o):
+    """--listar: las máquinas del alumno (estado, IP y discos) y los discos del
+    silo que no usa ninguna."""
     cargar_respaldos(o)
     dominios = dominios_propios(o)
     if not dominios:
@@ -330,6 +332,10 @@ def cancelar_eliminacion():
 
 
 def eliminar_maquinas(o, nombres):
+    """--eliminar NOMBRE...: muestra el plan, pide confirmación y elimina esas
+    máquinas con sus discos, sus ficheros cloud-init y su ficha. Nunca un
+    disco que use otra máquina. Si alguna no se elimina, falla con la orden
+    para repetirlo solo con las que quedan."""
     plan = planificar_eliminacion(o, nombres)
 
     if not plan.hay_algo():
@@ -358,6 +364,9 @@ def eliminar_maquinas(o, nombres):
 
 
 def eliminar_todo(o):
+    """--eliminar-todo: todas las máquinas del alumno, los directorios
+    cloud-init y las fichas que queden de otras, y, en una segunda pregunta,
+    los discos del silo sin máquina (salvo las imágenes cloud)."""
     nombres = [d[len(o.prefijo_dominio) + 1:] for d in dominios_propios(o)]
     plan = planificar_eliminacion(o, nombres) if nombres else PlanEliminacion()
 

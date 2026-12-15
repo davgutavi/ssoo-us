@@ -440,6 +440,10 @@ INSTANTANEA_INICIAL = "estado_inicial"
 
 
 def apagar_con_instantanea(o, vms):
+    """--examen-glusterfs: apaga los nodos y toma de cada uno la instantánea
+    inicial, con el medio de cloud-init ya expulsado (si no, revertirla
+    fallaría). Lo que no se consigue en un nodo no para a los demás: queda en
+    o.notas_entrega, con la orden para hacerlo a mano."""
     vms = [vm for vm in vms if not sustituida(o, vm)]
     if not vms:
         return

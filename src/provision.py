@@ -641,6 +641,8 @@ def validar_nombre_corto(o, m):
 
 
 def validar_cluster(o):
+    """Lo que no casa con --gluster-cluster (MAQUINA, IP, --disco, --glusterfs,
+    --extra-disks) y el valor de --ip-inicial."""
     if o.args:
         fallar(10, "Con --gluster-cluster no se indica MAQUINA ni IP: los nombres (%s, %s) son "
                    "fijos\ny las IPs van de la .%d en adelante (cámbielo con --ip-inicial N)."
@@ -660,6 +662,8 @@ def validar_cluster(o):
 
 
 def validar_maquina(o):
+    """MAQUINA e IP de una máquina suelta (o de la base con --glusterfs) y las
+    opciones que no casan con ellas."""
     orden = orden_provision()
     if not o.args:
         fallar(10, "Falta el nombre de la máquina.\n"

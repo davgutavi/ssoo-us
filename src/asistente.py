@@ -114,6 +114,7 @@ class Asistente:
         self.pass_asistente = ""   # la contraseña elegida, para el proceso hijo
 
     def ejecutar(self):
+        """El menú principal, hasta que el alumno elige Salir."""
         ultima = None
         while True:
             sel = self.p.menu(
@@ -190,6 +191,7 @@ class Asistente:
     # --- Pasos comunes ---
 
     def paso_nombre(self, s, pregunta):
+        """El paso que pide el nombre (de la máquina o de la imagen base)."""
         def paso():
             r = self.p.texto(pregunta, s["nombre"])
             if r == ATRAS:
@@ -204,6 +206,7 @@ class Asistente:
         return paso
 
     def paso_imagen(self, s, imagenes, texto):
+        """El paso que pide la imagen; se omite si se parte de una base ya hecha."""
         def paso():
             if s.get("usar_base"):
                 return OMITIR
@@ -215,6 +218,7 @@ class Asistente:
         return paso
 
     def paso_opciones(self, s, opciones):
+        """El paso de las opciones que se marcan."""
         def paso():
             r = self.p.elegir_varios("Opciones (márquelas con Espacio o con el ratón):",
                                      list(opciones), s["opciones"])
@@ -336,6 +340,8 @@ class Asistente:
         ])
 
     def cluster(self):
+        """«Crear la infraestructura GlusterFS»: si ya hay base, si se usa; la
+        imagen, las opciones y, si hace falta, la contraseña."""
         o = self.o
         base = disco_base_cluster(o)
         hay_base = os.path.isfile(base)
@@ -370,6 +376,7 @@ class Asistente:
         ])
 
     def base(self):
+        """«Crear solo la imagen base GlusterFS»."""
         s = {"nombre": CLUSTER_BASE, "imagen": IMAGEN_DEFECTO_GLUSTER, "opciones": []}
 
         def paso_lanzar():
@@ -399,7 +406,7 @@ class Asistente:
                 rellenar(ip, 15), n)))
         for f in discos_sin_maquina(o):
             if imagen_protegida(o, f):
-                # La explicación entera («no la borres»), en su ficha
+                # La explicación entera («no la borre»), en su ficha
                 sistema = "Debian 12" if f.endswith("/" + IMAGEN_DEBIAN) else "Ubuntu 24.04"
                 fila = "%s  [imagen cloud] %s" % (os.path.basename(f), sistema)
             else:
@@ -434,6 +441,8 @@ class Asistente:
                 self.ficha_disco(sel[2:])
 
     def ficha_maquina(self, d):
+        """La ficha de una máquina de la lista: estado, IP, discos, acceso y la
+        orden para eliminarla."""
         o = self.o
         corto = d[len(o.prefijo_dominio) + 1:] if d.startswith(o.prefijo_dominio + "-") else d
         estado = estado_dominio(d)
@@ -455,6 +464,7 @@ class Asistente:
         self.p.aviso(texto, boton="Volver")
 
     def ficha_disco(self, f):
+        """La ficha de un disco sin máquina: tamaño y qué es."""
         vs = tam_virtual(f)
         texto = "Disco   : %s\nRuta    : %s" % (os.path.basename(f), f)
         if re.fullmatch(r"[0-9]+", vs):
@@ -463,6 +473,7 @@ class Asistente:
         self.p.aviso(texto, boton="Volver")
 
     def eliminar(self):
+        """«Eliminar máquinas virtuales»: se marcan y se lanza --eliminar."""
         o = self.o
         maquinas = [(d[len(o.prefijo_dominio) + 1:], estado_dominio(d))
                     for d in dominios_propios(o)]
