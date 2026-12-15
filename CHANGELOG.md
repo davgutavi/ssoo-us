@@ -8,8 +8,8 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
 
 `provision`:
 
-- Trata al alumno de usted, como `diagnosis`, `acceso` y el manual; en la ayuda
-  y en la documentación, el usuario de los ejemplos es `SU_USUARIO`.
+- Trata al alumno de usted, como `diagnosis`, `acceso` y el manual. En la
+  documentación, el usuario de los ejemplos es `SU_USUARIO`.
 - **Error 72** si la máquina se ha creado pero no consta que haya quedado bien
   configurada: se apagó o desapareció durante la espera, otra orden la
   sustituyó, cloud-init terminó con errores, la espera se agotó o, con
@@ -20,9 +20,12 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   una sola a la vez por silo.
 - Un **registro** de cada ejecución en `~/.cache/ssoo-us/provision.log`: lo
   que ha creado o eliminado, cómo terminó y, si falla la herramienta, la traza.
-- Si interrumpe la orden (Ctrl+C, o se cierra la orden que recibe su salida),
-  la marcha atrás termina siempre y solo elimina las máquinas que creó esa
-  ejecución.
+- Si se interrumpe la orden (Ctrl+C, o se cierra la orden que recibe su
+  salida), la marcha atrás termina siempre y solo elimina las máquinas que creó
+  esa ejecución. Si se interrumpe con la creación ya completa, o libvirt deja
+  de contestar durante la espera, las máquinas se conservan y se avisa si a
+  alguna le falta quitar el medio de cloud-init. `--listar` con la salida
+  cortada sale sin más.
 - No elimina nada si no puede comprobar qué discos están en uso (libvirt no
   contesta, un disco del silo no se puede leer). Si una máquina no se puede
   eliminar, conserva también la imagen base de sus discos.
@@ -35,17 +38,24 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
 
 `diagnosis` y `acceso`:
 
-- Terminan siempre con un mensaje: 2 si falla la herramienta, 130 con Ctrl+C y
-  141 con la salida cortada. Con `--depurar`, la traza.
+- Si falla la herramienta, terminan con un mensaje y el código 2 (con
+  `--depurar`, también la traza); con Ctrl+C, con el 130; con la salida
+  cortada, con el 141 y sin mensaje.
+- En la ayuda, el usuario de los ejemplos es `SU_USUARIO`.
+- `diagnosis`, al recorrer las máquinas del servidor, solo se salta las que su
+  dueño acaba de eliminar; cualquier otro problema con libvirt termina con el
+  código 2.
 - `acceso` aconseja también `ssoo-us provision --listar` para ver la IP.
 
-Instalación (`tools/instalar.sh`): ejecuta Python aislado y solo instala
-copias que nadie más puede cambiar.
+Instalación (`tools/instalar.sh`): ejecuta Python con `-I`, sin leer variables
+ni módulos del entorno de quien instala, y solo instala copias que nadie más
+puede cambiar.
 
 ## 1.7.1 (2026-12-10)
 
 - `provision` conecta los discos con `discard=unmap` y `detect_zeroes=unmap`:
-  lo que se borra dentro de la máquina deja de ocupar sitio en el silo.
+  los bloques de ceros que escribe la máquina y lo que descarta (`fstrim`,
+  `lvremove`) no ocupan sitio en el silo.
 - `diagnosis` termina las órdenes que ha lanzado si se interrumpe.
 
 ## 1.7.0 (2026-12-09)
@@ -68,16 +78,18 @@ copias que nadie más puede cambiar.
 
 - `provision` deja de esperar a una máquina que se apaga o se elimina durante
   la espera, avisa y lo pone en el resumen y en la ficha; en el clúster sigue
-  con los demás nodos.
+  con los demás nodos y dice que `--limpiar` los rehace todos.
 
 ## 1.4.2 (2026-12-02)
+
+No tiene etiqueta en el repositorio: la fecha es la de su commit.
 
 - `acceso`, al mandar al procedimiento R, dice «si no se la ha dado ya».
 
 ## 1.4.1 (2026-12-02)
 
 - Las referencias a la FAQ del manual van sin número: con su título o el
-  código del fallo.
+  código de la FAQ (N3, P4…).
 - `acceso` da siempre los pasos de la consola y, si `root` no tiene
   contraseña, antes el procedimiento R.
 - La ayuda de `provision` dice que `--eliminar-todo` pregunta aparte por los
@@ -97,6 +109,8 @@ copias que nadie más puede cambiar.
   libre del servidor.
 - La imagen cloud descargada o copiada, y las copias de `ubuntu-base`, quedan
   en 0644 sea cual sea la umask.
+- `--menu` sin silo abre el asistente, que ofrece crearlo al elegir una opción
+  de crear.
 
 ## 1.2.0 (2026-11-24)
 
@@ -112,7 +126,9 @@ copias que nadie más puede cambiar.
 ## 1.1.0 (2026-11-23)
 
 - `ssoo-us acceso`: por qué no se puede entrar por SSH en una máquina, con la
-  sección del manual de cada error.
+  sección del manual de cada error. Si la huella de la máquina en
+  `known_hosts` ha cambiado y el reintento entra, no sigue revisando la
+  clave.
 
 ## 1.0.0 (2026-11-16)
 
