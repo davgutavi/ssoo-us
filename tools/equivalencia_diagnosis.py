@@ -144,11 +144,12 @@ ENCENDIDA = {"activo": True}
 RECHAZA = (255, "", "Permission denied (publickey).\n")
 DISCO_MALO = ({}, None, None)
 
-# La diferencia deliberada de la 1.4.0 (ver DESARROLLO.md)
-DESDE_CUALQUIER_DIRECTORIO = "1.4.0: diagnosis desde cualquier directorio"
+# «Desde cualquier directorio», en las diferencias deliberadas con ci-diagnosis
+# de DESARROLLO.md
+DESDE_CUALQUIER_DIRECTORIO = "diagnosis desde cualquier directorio"
 
-# Y la de la 1.4.1: las referencias a la FAQ, sin números (la de ci-diagnosis y
-# la clave de SECCIONES de ssoo-us)
+# Y «Las referencias a la FAQ no llevan número»: la referencia de ci-diagnosis y
+# la clave de SECCIONES de ssoo-us
 REFERENCIAS_FAQ = {
     "FAQ B.2 (remote host identification has changed)": "faq-warning",
     "FAQ B.3 (Permission denied (publickey))": "faq-user-data",

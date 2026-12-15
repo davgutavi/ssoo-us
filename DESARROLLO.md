@@ -12,7 +12,8 @@ asignatura, no necesita nada de esto: lea el [README](README.md).
   salida, salvo las [diferencias deliberadas](#diferencias-deliberadas-con-ci-provision).
 - `diagnosis` revisa una máquina creada a mano y sus archivos de cloud-init
   (`--antes` y `--acceso`). Parte de `ci-diagnosis` 1.1.0, con sus mismos
-  mensajes y códigos de salida.
+  mensajes y códigos de salida, salvo las
+  [diferencias deliberadas](#diferencias-deliberadas-con-ci-diagnosis).
 - `acceso` dice por qué no se puede entrar por `ssh` en una máquina y cómo
   arreglarlo. Es propio de `ssoo-us`; sus tests están en
   `tests/test_acceso_maquina.py` (ver «Tests unitarios»).
@@ -339,16 +340,18 @@ añaden sus casos. El asistente (fase 6) no se compara: es distinto a propósito
 La referencia es `ci-provision` 3.0.4: `ssoo-us provision` hace lo mismo, con
 las mismas opciones, salvo lo que se enumera aquí. En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
-con el motivo: se muestra con «≈» y no cuenta como fallo (hoy, `-h` y
-`--help`). Lo que `ssoo-us` hace de más se quita antes de comparar
-(`sin_lo_propio`), solo con esos textos exactos: la ficha, la lectura de más de
-la lista de redes, el `domstate` de la espera, las dos opciones de más de cada
-`--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el `domblklist` del deshacer y
-las opciones de más de `undefine` (cada uno, en su apartado).
+con el motivo: se muestra con «≈» y no cuenta como fallo (`-h`, `--help` y los
+casos que terminan con el error 72). Lo que `ssoo-us` hace de más se quita
+antes de comparar (`sin_lo_propio`), solo con esos textos exactos: la ficha, la
+lectura de más de la lista de redes, el `domstate` de la espera, las dos
+opciones de más de cada `--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el
+`domblklist` del deshacer, las opciones de más de `undefine` y el «(espere a
+que termine)» del aviso de la marcha atrás (cada uno, en su apartado).
 
 #### El asistente
 
-- **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`**: botones «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
+- **El asistente (`--menu`) usa `prompt_toolkit`, no `whiptail`**: botones
+  «Atrás» y «Siguiente» (Atrás vuelve al paso anterior
   con lo que ya se había escrito; desde el primero, al menú), ratón y `Esc`
   para volver. Hace los mismos casos y lanza las mismas órdenes; los textos de
   sus pantallas no son los mismos. Ctrl+C en una pantalla sale del asistente;
@@ -359,12 +362,15 @@ las opciones de más de `undefine` (cada uno, en su apartado).
   pública (las comprobaciones de los errores 30, 40 y 31), y ofrece crear lo
   que falte: si falta o no vale, lo avisa y vuelve al menú, en vez de dejar que
   el alumno lo rellene todo y que la orden falle al final (en `ci-provision`,
-  `--menu` se salta la de la clave). Ver y eliminar no los necesitan; `--menu` sin silo abre el
-  asistente en lugar de dar el error 30.
+  `--menu` se salta la de la clave). Ver y eliminar no los necesitan; `--menu`
+  sin silo abre el asistente en lugar de dar el error 30.
 
-#### Lo que se ofrece crear y lo que se guarda
+#### Lo que se ofrece crear, la ficha, la imagen y los discos
 
-Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
+Hay alumnos que usan la herramienta sin haber visto qué es una clave, un silo o
+una red virtual: por eso `provision` ofrece crear lo que falta en lugar de
+terminar con un error. Ninguno de estos añadidos cambia lo que comprueban los
+tests heredados.
 
 - **Crear la clave SSH.** Si el alumno no tiene ninguna (ni `~/.ssh/id_rsa` ni
   `~/.ssh/id_rsa.pub`, con la ruta por defecto), se le ofrece crearla con
@@ -445,8 +451,9 @@ Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
 
 - **Si la máquina se apaga o se elimina durante la espera, se deja de esperarla**
   (`se_ha_parado`, `o.paradas`). `ci-provision` sigue hasta agotar `WAIT_TIMEOUT`
-  y dice «Puede que siga(n) instalando paquetes». Vale para las dos esperas: a cloud-init (`esperar_maquinas`)
-  y a que responda tras el arranque final (`reiniciar_en_frio`).
+  y dice «Puede que siga(n) instalando paquetes». Vale para las dos esperas: a
+  cloud-init (`esperar_maquinas`) y a que responda tras el arranque final
+  (`reiniciar_en_frio`).
   - Solo se pregunta por `virsh domstate` cuando el agente no da la IP. Cuentan
     `shut off` y `crashed`. Si `domstate` falla, solo se da por eliminada si
     libvirt contesta con la lista de máquinas y ella no está: un fallo puntual no
@@ -455,9 +462,9 @@ Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
     aviso de `on_reboot` (al arrancarlas ya usan la definición definitiva), sino el
     de repetir con `--limpiar`: el medio de cloud-init ya no está en la definición
     persistente y arrancarlas puede no completar la configuración (una máquina
-    apagada con `virsh destroy` en mitad de cloud-init no llega a terminarlo al
-    arrancarla). En el clúster se
-    avisa de que `--limpiar` rehace todos los nodos.
+    apagada con `virsh destroy` en mitad de cloud-init puede no llegar a
+    terminarlo al arrancarla). En el clúster se avisa de que `--limpiar` rehace
+    todos los nodos.
   - El resumen y la ficha lo dicen («Estado» o «OJO»); de una eliminada no hay
     ninguno de los dos.
   - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
@@ -470,7 +477,8 @@ Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
   se quede sin la instantánea: solo lo avisa en pantalla. Aquí termina con 72, al
   final y con el resumen y la ficha ya hechos (de las que siguen existiendo), para
   que quien lance la orden desde un script lo sepa. `esperar_configuradas` anota
-  en `o.esperadas` las máquinas o los nodos que se entregan (no la imagen base, que ya falla con 70 o 71);
+  en `o.esperadas` las máquinas o los nodos que se entregan (no la imagen base,
+  que ya falla con 70 o 71);
   `ejecutar_provision` llama al final a `fallar_si_incompletas`, que pregunta a
   `por_que_incompleta` por cada una. Siguen con 0 `--no-wait`, la máquina que se da
   por terminada sin poder consultar cloud-init («asumido») y el reinicio en frío
@@ -580,8 +588,9 @@ Ninguno de estos añadidos cambia lo que comprueban los tests heredados.
   `--eliminar`, los nombres que aún tienen algo) y, si vuelve a fallar, el
   `undefine` a mano y el `rm` de los discos que no llevan su nombre
   (`sin_su_nombre`), que la orden no encontraría. `--limpiar` y el examen se paran
-  en el primer fallo (error 21): no deben crear nada si no han podido eliminar algo. `tools/equivalencia.py`
-  quita las tres opciones nuevas al comparar. Lo comprueban `silo-red.bats`
+  en el primer fallo (error 21): no deben crear nada si no han podido eliminar
+  algo. `tools/equivalencia.py` quita al comparar `--managed-save`,
+  `--checkpoints-metadata` y `--nvram`. Lo comprueban `silo-red.bats`
   (`MOCK_ESTADO_GUARDADO` y `MOCK_FALLA_DE`), `marcha-atras.bats`, `examen.bats` y
   `TestSiUnaMaquinaNoSePuedeEliminar` (`test_provision_gestion.py`).
 
@@ -704,7 +713,8 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   de abrirlo y no dejan nada. La carpeta se deja en 700 también si ya existía.
   Una simulación (`--dry-run`) no anota nada como creado, pero sí el borrado de
   la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del
-  proceso (`_REGISTRO`), no de `Opciones`, porque lo usan funciones que no las reciben. Al pasar de 1 MiB
+  proceso (`_REGISTRO`), no de `Opciones`, porque lo usan funciones que no las
+  reciben. Al pasar de 1 MiB
   se renombra a `provision.log.1`, que sustituye al anterior: como mucho ocupa
   unos 2 MiB, y no se borra de otra forma (está en la cuenta del alumno). Si no
   se puede escribir, no hay registro y la orden sigue igual. En un fallo
@@ -741,9 +751,11 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
   `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
 
-#### `diagnosis` y `acceso`
+### Diferencias deliberadas con `ci-diagnosis`
 
-Respecto a `ci-diagnosis` 1.x:
+La referencia es `ci-diagnosis` 1.1.0: `ssoo-us diagnosis` y `ssoo-us acceso`
+hacen lo mismo salvo lo que se enumera aquí (la herramienta de equivalencia,
+en el apartado siguiente).
 
 - **Desde cualquier directorio** (`directorio_a_revisar`, en `diagnosis.py`).
   `ci-diagnosis` revisa siempre el directorio actual. `ssoo-us diagnosis`
@@ -832,7 +844,7 @@ si ya existen sus máquinas. Las demás variables, en la cabecera del script.
   Crea `pruebas1`, `pruebasgluster` y `pruebasnoble`.
 - **C**: el clúster, comprobado nodo a nodo, con MySQL en Podman sobre el
   volumen disperso (`SIN_MYSQL=1` lo omite; se le dan hasta 5 minutos para
-  aceptar conexiones, que en un servidor cargado tarda más de 2), y los nodos rehechos con
+  aceptar conexiones, que puede tardar más de 2 minutos), y los nodos rehechos con
   `--base`. Con `PREFIJO=xxx` el clúster es `xxx-server1`..`4`, para no tocar
   los `server1`..`4` de la cuenta.
 
