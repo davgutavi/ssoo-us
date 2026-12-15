@@ -54,10 +54,11 @@ $HOME/imagenesMV/noble-server-cloudimg-amd64.img
 ```
 
 **Si no está, `ssoo-us provision` la descarga** (unos 600 MB) la primera vez
-que lo ejecutes. Solo la guarda con ese nombre si la descarga termina bien,
-coincide con la suma que publica Ubuntu y es una imagen válida. Si los
-profesores han dejado una copia en `/home/ssoo-shared`, la copia de allí en
-lugar de descargarla.
+que lo ejecutes. Solo la guarda con ese nombre si la descarga termina bien y
+es una imagen válida. Además, la compara con la suma que publica Ubuntu; si no
+puede obtener esa suma, te avisa y sigue sin compararla. Si los profesores han
+dejado una copia en `/home/ssoo-shared`, la copia de allí en lugar de
+descargarla.
 
 Si usas `--imagen debian12`, la imagen es
 **debian12.qcow2** (unos 430 MB), y también la descarga si falta.
@@ -103,6 +104,7 @@ ssoo-us provision                       (asistente con menús)
 De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 (`TU_USUARIO-server1`), el nombre de host (`server1`) y el disco principal
 (`server1.qcow2`), que se crea en el silo como copia COW de la imagen cloud
+(*copy-on-write*: el disco solo guarda lo que cambia respecto a la imagen)
 (`noble-server-cloudimg-amd64.img`, o `debian12.qcow2` con `--imagen debian12`).
 
 ### Parámetros
@@ -132,7 +134,8 @@ De `MAQUINA` (por ejemplo `server1`) salen el nombre del dominio en libvirt
 | `--eliminar MAQUINA...` | Elimina esas máquinas con sus discos, sus ficheros cloud-init y su ficha, previa confirmación |
 | `--eliminar-todo` | Elimina todas tus máquinas con sus discos y ofrece borrar, en otra pregunta, los discos que queden sin máquina (con `--si` los borra sin preguntar) |
 | `--menu` | Asistente con menús. Es lo que se abre al ejecutar `ssoo-us provision` sin argumentos |
-| `-h` | Ayuda |
+| `-h`, `--help` | Ayuda |
+| `--version` | Muestra la versión de `ssoo-us` |
 
 Hay más opciones para casos particulares en [opciones avanzadas](#opciones-avanzadas).
 
@@ -260,7 +263,8 @@ no responda nada en ella.
 ssoo-us provision --listar
 ```
 
-Muestra tus máquinas (las que empiezan por `TU_USUARIO-`), con su estado, su IP y
+Muestra tus máquinas (las que empiezan por `TU_USUARIO-` y tienen sus discos en
+tu silo), con su estado, su IP y
 sus discos, y después los discos del silo que no usa ninguna máquina (por ejemplo
 `gluster-base.qcow2`, que es la imagen de la que son copia los nodos, o las
 imágenes cloud).
@@ -271,7 +275,8 @@ ssoo-us provision --eliminar server1
 
 Elimina `TU_USUARIO-server1` con **todos** sus discos (los que tenga conectados,
 según libvirt), sus ficheros cloud-init y su ficha, tras enseñarte la lista y pedir
-confirmación. Puedes indicar varias máquinas a la vez; para deshacer la
+confirmación. Si alguno de sus discos está fuera de tu silo, no la elimina: no la
+ha creado `ssoo-us` para ti. Puedes indicar varias máquinas a la vez; para deshacer la
 infraestructura GlusterFS entera:
 
 ```bash
@@ -406,9 +411,12 @@ tarda unos tres minutos.
 ### **Variantes**
 
 ```bash
-ssoo-us provision --gluster-cluster --discos-nodo 7          # 7 discos por nodo (vdb..vdh), como crea-entorno.sh
+ssoo-us provision --gluster-cluster --discos-nodo 7          # 7 discos por nodo (vdb..vdh), como crea-entorno.sh (*)
 ssoo-us provision --gluster-cluster --imagen ubuntu-base     # base hecha como en la construcción manual del boletín
 ```
+
+(*) `crea-entorno.sh` es el script de los profesores, en `/home/ssoo-shared`, que
+también monta el clúster.
 
 Con `--imagen ubuntu-base`, la base es una **copia completa** (64G) de
 `/home/ssoo-shared/ubuntu-base.qcow2`, la imagen del boletín 1, y en los nodos
@@ -614,6 +622,7 @@ noble-server-cloudimg-amd64.img   imagen cloud de Ubuntu 24.04 (la descarga ssoo
 debian12.qcow2                    imagen cloud de Debian 12 (solo con --imagen debian12)
 server1.qcow2                     disco principal (copia COW de la imagen cloud)
 server1-vdb.qcow2 … server1-vdg.qcow2   discos extra, si se pidieron
+server1-ficha.txt                 la ficha de la máquina (salvo con --no-ficha)
 cloudinit-usuario-server1/
  ├── cip-user.yaml
  ├── cip-meta.yaml
@@ -658,7 +667,7 @@ esos directorios los puedes borrar cuando quieras.
 | Código | Descripción | Solución |
 |--------|-------------|-----------|
 | **1** (u otro que no esté en esta tabla) | La herramienta, o una orden que lanza (`virt-install`, `qemu-img`, `cp`), ha terminado de forma inesperada | Avisa a tu profesor con la orden que has usado y el fichero `~/.cache/ssoo-us/provision.log` |
-| **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …` o `ssoo-us diagnosis …`; consulta `ssoo-us -h` |
+| **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulta `ssoo-us -h` |
 | **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revisa la sintaxis: `MAQUINA [IP]` |
 | **11** | Falta el valor de una opción, o está vacío | Escríbelo después de la opción, separado por un espacio |
 | **12** | Opción desconocida, obsoleta o escrita con `=` | Consulta `-h`; las opciones van separadas de su valor por un espacio |
@@ -714,7 +723,8 @@ No las necesitas en los [casos de uso](#casos-de-uso).
 
 Ejecuta todas las comprobaciones, genera los ficheros cloud-init y muestra el
 comando `virt-install` exacto que se lanzaría, pero **no crea la máquina, ni los
-discos, ni modifica nada**. Sirve para comprobar que los datos son correctos
+discos, ni la red, ni modifica nada de lo que tienes**: solo escribe los ficheros
+de la simulación. Sirve para comprobar que los datos son correctos
 antes de invertir un par de minutos, y para ver el comando que hay detrás.
 
 ```bash
@@ -749,3 +759,10 @@ ssoo-us provision --prefijo demo --gluster-cluster
 
 crea `demo-gluster-base.qcow2` y `demo-server1`..`demo-server4` (con `demo-server1.qcow2`,
 `demo-server1-vdb.qcow2`, etc.) dejando intactos tus `TU_USUARIO-server1`..`4`.
+Las fichas se llaman `demo-server1-ficha.txt`, etc. Para ver o eliminar esas
+máquinas, repite el prefijo:
+
+```bash
+ssoo-us provision --prefijo demo --listar
+ssoo-us provision --prefijo demo --eliminar server1 server2 server3 server4 gluster-base
+```
