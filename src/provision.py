@@ -276,7 +276,8 @@ Crea una máquina virtual con cloud-init en su silo ({silo}).
 De MAQUINA salen el nombre del dominio ({usuario}-MAQUINA), el nombre de
 host (MAQUINA) y el disco (MAQUINA.qcow2), que el script crea como copia COW
 de la imagen cloud de Ubuntu 24.04 ({imagen_noble}; si no está en
-el silo, la descarga). La red virtual se busca por su nombre de usuario.
+el silo, la descarga). La red virtual se busca por el nombre de usuario de
+su cuenta.
 
 Parámetros:
   MAQUINA              Nombre corto de la máquina (server1, server2, gluster-base, ...)
@@ -372,11 +373,12 @@ Ver y eliminar lo que ya tiene:
                        terminal.
 
 En todas las máquinas:
-  - Usuario 'administrador' con su clave pública ({pubkey}; si no
-    tiene ninguna, le ofrece crearla) y sudo sin contraseña. Sin contraseña propia salvo que use --ssh-pass.
+  - Usuario 'administrador' con la clave pública de su cuenta
+    ({pubkey}; si no tiene ninguna, le ofrece crearla) y sudo
+    sin contraseña. Sin contraseña propia salvo que use --ssh-pass.
     En las que salen de ubuntu-base (la base GlusterFS y sus nodos) se queda
     como en esa imagen: con la contraseña del boletín 1, que sudo pide; el
-    script solo le añade su clave pública.
+    script solo le añade la clave pública de su cuenta.
   - Usuario 'root' con contraseña '{pass_consola}', solo para la consola
     (virsh console o virt-viewer); por SSH no puede entrar. Con --no-root,
     sin contraseña.
@@ -1134,7 +1136,7 @@ def revertir_cambios(o):
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
     if o.examen and o.eliminado_antes:
-        avisar("  (lo que existía antes se eliminó al empezar, como se le avisó: repita la orden)")
+        avisar("  (lo que existía antes se eliminó al empezar, como se avisó: repita la orden)")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 
@@ -1170,8 +1172,9 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False, salida_cerrada=Fal
         if sin_expulsar and (interrumpido or salida_cerrada or codigo == 38):
             avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
                    "primer")
-            avisar("     reinicio. Cuando termine de configurarse, apáguela y arránquela desde fuera")
-            avisar("     (virsh shutdown NOMBRE; virsh start NOMBRE) antes de tomar instantáneas.")
+            avisar("     reinicio. Cuando termine de configurarse, apáguela y arránquela desde")
+            avisar("     fuera (virsh shutdown NOMBRE; virsh start NOMBRE) antes de tomar")
+            avisar("     instantáneas.")
     else:
         revertir_cambios(o)
     soltar_terminal()

@@ -45,7 +45,7 @@ Crea máquinas virtuales completas con `virt-install` y `cloud-init`, a partir
 de la imagen cloud de **Ubuntu 24.04** (o de **Debian 12**, si la pide). Todas
 tienen:
 
-- usuario `administrador` con su clave pública SSH y `sudo` sin contraseña;
+- usuario `administrador` con la clave pública SSH de su cuenta y `sudo` sin contraseña;
 - usuario `root` con contraseña `s1st3mas`, **solo para la consola**;
 - consola gráfica, `qemu-guest-agent` y zona horaria `Europe/Madrid`.
 
@@ -60,8 +60,8 @@ ofrece crearla (le pregunta antes por cada una):
 - su **red virtual** `SU_USUARIO-red` (compruébelo con `virsh net-list`);
 - su **clave pública** en `$HOME/.ssh/id_rsa.pub`.
 
-La imagen cloud de Ubuntu 24.04 la descarga sola la primera vez. Trabaja
-siempre en su silo, esté en el directorio que esté.
+La imagen cloud de Ubuntu 24.04 la descarga sola la primera vez. `provision`
+trabaja siempre en su silo, esté usted en el directorio que esté.
 
 <a id="uso"></a>
 ## ⚙️ Uso
@@ -180,7 +180,7 @@ Detalles, opciones y qué hacer si falla, en la
 ssoo-us provision
 ```
 
-Sin argumentos se abre un asistente que le guía por los casos del boletín: elige qué
+Sin argumentos se abre un asistente que le guía por los casos del boletín: usted elige qué
 hacer, el nombre, la red (DHCP o una IP fija, de la que le propone la primera
 libre) y las opciones, y antes de ejecutar le enseña **el comando equivalente**.
 Se maneja con el teclado o con el **ratón**:

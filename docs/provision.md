@@ -150,7 +150,7 @@ Hay más opciones para casos particulares en [opciones avanzadas](#opciones-avan
 ### 🧭 Asistente con menús
 
 Si ejecuta `ssoo-us provision` **sin argumentos** desde el servidor (o con
-`--menu`), se abre un asistente con menús: elige qué quiere hacer (una
+`--menu`), se abre un asistente con menús: usted elige qué quiere hacer (una
 máquina, SERVER1 del boletín 2, la infraestructura GlusterFS, solo la imagen
 base, ver o eliminar lo que tiene), rellena el nombre, la red (DHCP, o una IP
 fija: le propone la primera libre de su red y le avisa enseguida si la que
@@ -421,7 +421,7 @@ también monta el clúster.
 Con `--imagen ubuntu-base`, la base es una **copia completa** (64G) de
 `/home/ssoo-shared/ubuntu-base.qcow2`, la imagen del boletín 1, y en los nodos
 `administrador` conserva la contraseña de esa imagen (que `sudo` pide); solo se
-le añade su clave pública. Con `--discos-nodo`, solo los tres primeros discos se
+le añade la clave pública de su cuenta. Con `--discos-nodo`, solo los tres primeros discos se
 formatean y se montan.
 
 ### **Si ya tenía máquinas de otros ejercicios**
@@ -503,7 +503,7 @@ asistente.
 | GlusterFS | `glusterfs-server` instalado y `glusterd` habilitado (arranca con el nodo) |
 | Podman | Instalado **solo en `server4`** |
 | `/etc/hosts` | Con los cuatro nombres (`server1`..`server4`) y sus IP |
-| Acceso | `ssh administrador@IP` con su clave pública (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
+| Acceso | `ssh administrador@IP` con la clave pública de su cuenta (`sudo` sin contraseña); por consola, `root` con contraseña `s1st3mas`. Ver [accesos](#accesos) |
 
 Tarda entre cuatro y cinco minutos. Al terminar enseña un resumen con todo esto y con las
 órdenes de abajo, que queda también en la ficha de cada nodo
@@ -570,7 +570,7 @@ Con `--dry-run` le enseña lo que eliminaría y crearía, sin hacerlo.
 
 | Acceso | Requisitos | Estado |
 |--------|------------|--------|
-| SSH con su clave pública | Ninguno | ✔ Siempre |
+| SSH con la clave pública de su cuenta | Ninguno | ✔ Siempre |
 | SSH escribiendo contraseña | `--ssh-pass` | ✔ con la contraseña que elija |
 | Consola (`virsh console` / virt-viewer) | `--ssh-pass` | ✔ con la contraseña que elija |
 
@@ -688,9 +688,9 @@ esos directorios los puede borrar cuando quiera.
 | **40** | No se encuentra su red virtual (y no ha querido que la cree, o no hay terminal para preguntarle), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créela con el nombre `SU_USUARIO-red`, o use `--red` |
 | **41** | IP no válida o fuera de su red | El mensaje indica las IPs libres de su red |
 | **42** | IP ocupada: por el DHCP, por una reserva, por otra de sus máquinas o por algo que ya responde en ella | El mensaje indica las IPs libres de su red (y, en el clúster, qué `--ip-inicial` usar) |
-| **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml SU_RED` |
+| **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml SU_USUARIO-red` |
 | **44** | Tiene varias redes virtuales | Indique cuál con `--red` |
-| **45** | Su red virtual está inactiva | `virsh net-start SU_RED` |
+| **45** | Su red virtual está inactiva | `virsh net-start SU_USUARIO-red` |
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísela con `virsh console`; después repita con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
 | **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Siga los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje le da la orden `ssoo-us diagnosis` (sin `--prefijo`) |

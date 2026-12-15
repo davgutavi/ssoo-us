@@ -661,12 +661,12 @@ def main():
             ea = {k: normalizar(v, script) for k, v in ea.items()}
             eb = {k: normalizar(v, orden_b) for k, v in eb.items()}
             b, eb = sin_lo_propio(b, ea, eb)
-            if not textos:
-                a, b = (a[0], "", ""), (b[0], "", "")
             if a[0] in (98, 99):
                 print("? %r: la preparación ha fallado (%d)\n%s" % (args, a[0], a[2]))
                 distintos += 1
                 continue
+            if not textos:
+                a, b = (a[0], "", ""), (b[0], "", "")
             if a == b and ea == eb:
                 if detalle or conocida:
                     print("✔ [%d] %s%s" % (a[0], " ".join(args),

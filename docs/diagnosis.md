@@ -60,7 +60,7 @@ Elige sola: si la máquina existe, la segunda; si no, la primera. Puede forzarla
 con `--antes` o con `--acceso`.
 
 Si la máquina está encendida y no puede entrar, le pedirá que la apague
-(`virsh shutdown`) y que la vuelvas a ejecutar: así puede revisar su disco.
+(`virsh shutdown`) y que vuelva a ejecutar la orden: así puede revisar su disco.
 Nunca la apaga ella.
 
 ```bash

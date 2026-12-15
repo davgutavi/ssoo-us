@@ -1,7 +1,7 @@
 # Desarrollo de ssoo-us
 
-Esta guía es para quien modifique la herramienta. Si eres alumno de la
-asignatura, no necesitas nada de esto: lee el [README](README.md).
+Esta guía es para quien modifique la herramienta. Si es alumno de la
+asignatura, no necesita nada de esto: lea el [README](README.md).
 
 `ssoo-us` tiene tres subcomandos:
 
@@ -237,6 +237,9 @@ cuál. Las sustituciones son:
 - En seis tests, la orden termina con 72 y no con 0: los tres que agotan la
   espera y los tres en que cloud-init termina con errores (también «degraded
   done»). Es el error 72 de las diferencias de la 1.7.2.
+- Los textos de tú que comprueban algunos tests pasan a usted («no borre»,
+  «Apague la máquina…», «su known_hosts», «No tiene máquinas»…): `ssoo-us`
+  trata al alumno de usted y `ci-provision.sh` de tú.
 - Trece tests se conservan con `skip` (para que la numeración y los nombres
   sigan siendo los de `ci-provision`; lista `OMITIDOS`): el que comprueba que
   `ci-provision.sh` está al día respecto a sus fuentes en bash, el que ejecuta
@@ -577,7 +580,7 @@ Y once de la 1.7.2: diez en `provision` y una en `acceso`.
     está, y al final se descarta lo que quede por escribir (`soltar_terminal`),
     para que el código de salida sea el de provision (130, o 141 con la salida
     cortada) y no el de Python;
-  - el aviso dice «Deshaciendo lo que se había creado en esta ejecución (espera
+  - el aviso dice «Deshaciendo lo que se había creado en esta ejecución (espere
     a que termine):» (`tools/equivalencia.py` quita el paréntesis al comparar).
 - **`virsh` y `qemu-img info` tienen límite de tiempo:** 60 s (300 s para
   `snapshot-create-as`; en los tests, `CI_PROVISION_VIRSH_TIMEOUT`). Si se agota,
@@ -912,6 +915,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
 `ejecutar_lectura()` termina la orden con todo lo que haya lanzado.
 
 ## Lo que conviene saber antes de tocar el código
+
+- **Al alumno se le trata de usted**, como en el manual: en los mensajes, la
+  ayuda, el asistente, la ficha, el README y `docs/`. Su usuario, en los
+  ejemplos, es `SU_USUARIO`. `tests/test_tratamiento.py` falla si aparece una
+  forma de tú (pronombres, verbos en segunda persona e imperativos con pronombre
+  pegado); los imperativos sueltos («revisa», «usa») no los distingue de la
+  tercera persona, así que hay que repasarlos a mano.
 
 - **En lo que decide qué se borra, un fallo no es una respuesta vacía.** Para
   preguntar a libvirt, `virsh_lectura()` (devuelve `None` si falla), no

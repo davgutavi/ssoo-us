@@ -1,7 +1,7 @@
 # 👨‍🏫 ssoo-us — Para el profesorado
 
-Esta página es para el profesorado de la asignatura. Si eres alumno, lo que
-necesitas está en el [README](README.md).
+Esta página es para el profesorado de la asignatura. Si es alumno, lo que
+necesita está en el [README](README.md).
 
 Para revisar la cuenta de un alumno como si la revisara él (`ssoo-us-admin`),
 consulta la documentación del profesorado de los servidores.

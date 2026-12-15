@@ -142,7 +142,7 @@ def comprobar_conflictos(o, solo_detectar=False):
                 fallar(21, "Ya existe una máquina llamada '%s', pero sus discos no están en su "
                            "silo:\nno la ha creado este script para usted (puede ser de otro usuario "
                            "del servidor), así que no se toca.\n%s"
-                       % (d, "Si la hizo usted a mano y no la necesita, elimínela usted (virsh "
+                       % (d, "Si la hizo usted a mano y no la necesita, elimínela (virsh "
                              "destroy y virsh undefine) y repita\nla orden. Si no es suya o no "
                              "está seguro, avise a su profesor." if o.examen else
                           "Elija otro nombre de máquina, u otro --prefijo."))

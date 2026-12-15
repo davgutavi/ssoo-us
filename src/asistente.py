@@ -542,7 +542,7 @@ class Asistente:
 
 
 def pausa():
-    """«Pulsa Enter…»: el texto por la salida de errores, solo si la entrada es
+    """«Pulse Enter…»: el texto por la salida de errores, solo si la entrada es
     una terminal; se lee byte a byte, para no quitarle al siguiente proceso lo
     que venga después en la entrada."""
     if sys.stdin.isatty():
