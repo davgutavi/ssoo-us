@@ -805,6 +805,22 @@ en el apartado siguiente).
   antes. Lo deduce del user-data, que no cambia al dar la contraseña con R: por
   eso dice «si no se la ha dado ya».
 
+- **Las máquinas de `provision`, como tales** (`marcar_de_provision`, en
+  `diagnosis_textos.py`). Una máquina es de `provision` si el silo tiene
+  `cloudinit-DOMINIO/` con algún `cip-*.yaml`, un nombre que el manual no usa;
+  es un nodo del clúster si su ficha (`MAQUINA-ficha.txt`) lo dice o, sin
+  ficha, si están las carpetas de los cuatro nodos. En ellas no se comparan con
+  el manual el disco (B3: vale cualquier qcow2, sea cual sea su respaldo y su
+  tamaño, porque `provision` parte de la imagen noble, de `gluster-base.qcow2` o
+  de la de `--base`), la RAM ni las vCPU, ni la orden de `virt-install`; los
+  archivos de cloud-init se buscan en su carpeta, y de ahí salen también la IP
+  y el instance-id. Lo demás (estado, red, IP, puerto 22, SSH, el disco por
+  dentro) se revisa igual. `pasos_rehacer` no da en ellas los pasos del manual
+  (`virsh undefine --remove-all-storage` y crearla desde la imagen noble
+  romperían un nodo), sino la orden de su ficha con `--limpiar`, y en un nodo
+  avisa de que rehace los cuatro; con `--antes`, tampoco se aconseja borrar su
+  disco ni eliminarla a mano. Tests en `test_diagnosis_provision.py`.
+
 ### Pruebas de equivalencia con `ci-diagnosis`
 
 `tools/equivalencia_diagnosis.py` carga `ci-diagnosis` (el archivo generado de

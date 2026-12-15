@@ -51,6 +51,11 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   dueño acaba de eliminar; cualquier otro problema con libvirt termina con el
   código 2.
 - `acceso` aconseja también `ssoo-us provision --listar` para ver la IP.
+- `diagnosis` reconoce las máquinas creadas con `ssoo-us provision`, también
+  los nodos del clúster GlusterFS, y lo dice en la cabecera. Su disco, sus
+  archivos de cloud-init, su RAM y su orden de `virt-install` no se comparan
+  con el manual, y para rehacer una da la orden de `provision` con `--limpiar`
+  (en un nodo, avisando de que rehace los cuatro).
 
 Instalación (`tools/instalar.sh`): ejecuta Python con `-I`, sin leer variables
 ni módulos del entorno de quien instala, y solo instala copias que nadie más

@@ -59,6 +59,111 @@ def orden_virt_install(uvus=None, maquina=None):
             "network=%s-red --noautoconsole" % (uvus, maquina, maquina, uvus))
 
 
+# --- Máquinas creadas por ssoo-us provision -----------------------------------
+#
+# provision deja los archivos de cloud-init de cada máquina en el silo, en
+# cloudinit-DOMINIO/ (cip-user.yaml, cip-meta.yaml y, con IP fija, cip-net.yaml),
+# un nombre que el manual no usa, y su ficha en MAQUINA-ficha.txt, con la orden
+# con que se creó. Esas máquinas se revisan contra lo que crea provision (su
+# disco, sus archivos, su RAM), y para rehacerlas se da la orden de provision:
+# los pasos a mano del manual (virsh undefine --remove-all-storage y crearla
+# desde la imagen noble) romperían un nodo del clúster.
+
+NODOS_CLUSTER = ("server1", "server2", "server3", "server4")
+ARCHIVOS_PROVISION = (("user-data", "cip-user.yaml"), ("meta-data", "cip-meta.yaml"),
+                      ("network-config", "cip-net.yaml"))
+MARCA_FICHA_PROVISION = "(la escribe ssoo-us provision)"
+
+
+def carpeta_de_provision(directorio, nombre):
+    """cloudinit-NOMBRE/ del silo, si la máquina NOMBRE la creó ssoo-us provision
+    (un directorio, no un enlace, con algún cip-*.yaml); si no, None."""
+    if not directorio:
+        return None
+    carpeta = os.path.join(directorio, "cloudinit-%s" % nombre)
+    if os.path.islink(carpeta) or not os.path.isdir(carpeta):
+        return None
+    try:
+        nombres = os.listdir(carpeta)
+    except OSError:
+        return None
+    return carpeta if any(n.startswith("cip-") and n.endswith(".yaml")
+                          for n in nombres) else None
+
+
+def ficha_de_provision(directorio, maquina):
+    """(primera línea, orden con que se creó) de la ficha MAQUINA-ficha.txt que
+    deja provision en el silo, o (None, None) si no hay una suya."""
+    ruta = os.path.join(directorio, "%s-ficha.txt" % maquina)
+    if os.path.islink(ruta) or not os.path.isfile(ruta):
+        return None, None
+    datos = leer_bytes(ruta)
+    if datos is None:
+        return None, None
+    lineas = datos.decode("utf-8", "replace").splitlines()
+    if not lineas or not (lineas[0].startswith("Ficha ")
+                          and lineas[0].endswith(MARCA_FICHA_PROVISION)):
+        return None, None
+    for i, linea in enumerate(lineas[1:-1], 1):
+        if linea.startswith("Creada el ") and linea.endswith(" con:"):
+            return lineas[0], lineas[i + 1].strip() or None
+    return lineas[0], None
+
+
+def marcar_de_provision(directorio, uvus, maquina):
+    """Anota en CONTEXTO si la máquina la creó provision («cluster», si es un nodo
+    del clúster GlusterFS, o «suelta») y la orden de su ficha. Devuelve la
+    carpeta de sus archivos de cloud-init, o None."""
+    for clave in ("de_provision", "orden_provision"):
+        CONTEXTO.pop(clave, None)
+    if not maquina:
+        return None
+    carpeta = carpeta_de_provision(directorio, "%s-%s" % (uvus, maquina))
+    if carpeta is None:
+        return None
+    primera, orden = ficha_de_provision(directorio, maquina)
+    if primera is not None:
+        nodo = primera.startswith("Ficha del nodo ")
+    else:   # Sin ficha (--no-ficha): un nodo, si están las carpetas de los cuatro
+        nodo = maquina in NODOS_CLUSTER and all(
+            carpeta_de_provision(directorio, "%s-%s" % (uvus, n)) for n in NODOS_CLUSTER)
+    CONTEXTO.update(de_provision="cluster" if nodo else "suelta", orden_provision=orden)
+    return carpeta
+
+
+def _orden_con_limpiar(orden):
+    if "--limpiar" in orden.split():
+        return orden
+    if " provision " in orden + " ":
+        return orden.replace(" provision", " provision --limpiar", 1)
+    return orden + " --limpiar"
+
+
+def pasos_rehacer_provision(maquina):
+    """Rehacer una máquina de provision: con su orden y --limpiar. En un nodo,
+    --limpiar rehace los cuatro."""
+    orden = CONTEXTO.get("orden_provision")
+    if CONTEXTO.get("de_provision") == "cluster":
+        pasos = ["Es un nodo del clúster GlusterFS que creó ssoo-us provision: no se "
+                 "rehace solo. Con --limpiar, provision elimina y vuelve a crear los "
+                 "cuatro nodos (server1 a server4): se pierde lo que haya en sus discos.",
+                 "$ " + _orden_con_limpiar(orden or "ssoo-us provision --gluster-cluster")]
+    else:
+        pasos = ["La creó ssoo-us provision: vuélvala a crear con la misma orden y "
+                 "--limpiar, que la elimina con sus discos y la crea de nuevo (la imagen "
+                 "base no se toca)."]
+        if orden:
+            pasos.append("$ " + _orden_con_limpiar(orden))
+        else:
+            pasos += ["$ ssoo-us provision --limpiar %s" % maquina,
+                      "con las mismas opciones con que la creó."]
+    if orden and "••••••" in orden:
+        pasos.append("(Con su contraseña en lugar de ••••••.)")
+    pasos.append("Al terminar, provision le dice cómo entrar en %s."
+                 % ("los nodos" if CONTEXTO.get("de_provision") == "cluster" else "ella"))
+    return PasosRehacer(pasos)
+
+
 class PasosRehacer(list):
     """Los pasos para volver a crear la máquina (una lista de pasos), con lo que
     hay que corregir antes. En un informe solo se muestran enteros una vez."""
@@ -72,6 +177,10 @@ def pasos_rehacer(corregir=None, uvus=None, maquina=None):
     maquina: si no se indican, los de CONTEXTO."""
     uvus = uvus or _ctx("uvus", "SU_USUARIO")
     maquina = maquina or _ctx("maquina", "serverX")
+    if CONTEXTO.get("de_provision"):
+        # Lo que habría que corregir es de los archivos y la orden del manual:
+        # provision los genera de nuevo
+        return pasos_rehacer_provision(maquina)
     nombre = "%s-%s" % (uvus, maquina)
     ip = _ctx("ip", "192.168.XXX.YYY")
     pasos = ["Vuelva a crear la máquina con un disco nuevo, desde ~/imagenesMV "

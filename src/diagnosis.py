@@ -216,6 +216,7 @@ def diagnosticar_antes(uvus, home, directorio, maquina, conn=None, silos=None, a
         informe.bloque("Red", res_red)
     res_archivos, maquina, ip = diagnosticar_archivos(uvus, directorio, maquina, clave, red)
     CONTEXTO.update(maquina=maquina, ip=ip)
+    marcar_de_provision(directorio, uvus, maquina)
     if conn is not None:
         informe.bloque("Imagen y disco", comprobar_imagen_y_disco(directorio, maquina))
     informe.bloque("Archivos de cloud-init", res_archivos)
@@ -235,9 +236,9 @@ def diagnosticar_antes(uvus, home, directorio, maquina, conn=None, silos=None, a
     return informe, maquina, existe
 
 
-def _meta_del_silo(directorio):
+def _meta_del_silo(directorio, archivo="meta-data"):
     """(local-hostname, instance-id) de meta-data, o (None, None)."""
-    datos = leer_bytes(os.path.join(directorio, "meta-data"))
+    datos = leer_bytes(os.path.join(directorio, archivo))
     if datos is None or yaml is None:
         return None, None
     try:
@@ -250,10 +251,10 @@ def _meta_del_silo(directorio):
     return (str(host) if host else None), (str(iid) if iid else None)
 
 
-def _ip_de_network_config(directorio):
+def _ip_de_network_config(directorio, archivo="network-config"):
     """La IP fija de network-config: la de enp1s0 o, si no la tiene, la de la
     primera interfaz (con eth0 la máquina no la tendrá, pero es la que se espera)."""
-    datos = leer_bytes(os.path.join(directorio, "network-config"))
+    datos = leer_bytes(os.path.join(directorio, archivo))
     if datos is None or yaml is None:
         return None
     try:
@@ -289,10 +290,18 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
     m = Maquina(dominio)
     res_claves, clave = comprobar_claves(home)
     res_red, red = comprobar_red(conn, uvus)
+    carpeta = marcar_de_provision(directorio, uvus, maquina)
 
-    # La IP: la indicada, la de network-config si es de esta máquina, o la de ARP
-    _, iid = _meta_del_silo(directorio)
+    # La IP: la indicada, la de network-config si es de esta máquina, o la de ARP.
+    # En una máquina de provision, la de sus archivos, que son solo suyos.
     ip, origen = ip_forzada, "--ip"
+    if carpeta:
+        _, iid = _meta_del_silo(carpeta, "cip-meta.yaml")
+        if ip is None:
+            ip = _ip_de_network_config(carpeta, "cip-net.yaml")
+            origen = "%s/cip-net.yaml" % os.path.basename(carpeta)
+    else:
+        _, iid = _meta_del_silo(directorio)
     if ip is None and iid == nombre:
         ip, origen = _ip_de_network_config(directorio), "network-config"
     if ip is None and m.encendida:
@@ -329,18 +338,37 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
     informe.bloque("1. Máquina y red", maquina_y_red)
 
     # 2. Su disco: por fuera siempre; por dentro, solo apagada
-    informe.bloque("2. Disco", revisar_disco(conn, m, clave, directorio, iid, red, entra))
+    informe.bloque("2. Disco", revisar_disco(conn, m, clave, directorio, iid, red, entra,
+                                             carpeta))
 
     # 3, 4 y 5
     informe.bloque("3. Claves SSH y acceso", res_claves + acceso)
     informe.bloque("4. Orden de virt-install", comprobar_orden(home, uvus, nombre))
-    res_archivos, _, _ = diagnosticar_archivos(uvus, directorio, maquina, clave, red)
+    if carpeta:
+        res_archivos = archivos_de_provision(carpeta)
+    else:
+        res_archivos, _, _ = diagnosticar_archivos(uvus, directorio, maquina, clave, red)
     informe.bloque("5. Archivos de cloud-init (en el silo)", res_archivos)
     compactar_rehacer(informe.todos())
     return informe
 
 
-def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False):
+def archivos_de_provision(carpeta):
+    """Los archivos de cloud-init de una máquina de provision: los genera él, así
+    que solo se dice dónde están (sin network-config, la IP es por DHCP)."""
+    rs = []
+    for archivo, cip in ARCHIVOS_PROVISION:
+        ruta = os.path.join(os.path.basename(carpeta), cip)
+        if os.path.isfile(os.path.join(carpeta, cip)):
+            rs.append(ok("%s: %s (lo genera ssoo-us provision)" % (archivo, ruta)))
+        elif archivo == "network-config":
+            rs.append(ok("Sin network-config: la IP es por DHCP"))
+        else:
+            rs.append(omitida("%s: no está %s, no se revisa" % (archivo, ruta)))
+    return rs
+
+
+def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpeta=None):
     if not maquina.discos:
         return [error("La máquina no tiene ningún disco", fallo="C1",
                       efecto="no puede arrancar.", arreglo=pasos_rehacer(),
@@ -390,7 +418,8 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False):
     archivos, instancias, problema = leer_disco(disco)
     if problema is not None:
         return rs + [problema]
-    actual = leer_bytes(os.path.join(directorio, "user-data"))
+    actual = leer_bytes(os.path.join(carpeta, "cip-user.yaml") if carpeta
+                        else os.path.join(directorio, "user-data"))
     actual = actual.decode("utf-8", "replace") if actual is not None else None
     rs += [ok("Por dentro: disco leído (con la máquina apagada)")] + ([previo] if previo
                                                                      else [])
@@ -463,6 +492,8 @@ def diagnosis(argv=None):
         VERSION, servidor, uvus, "%s-%s" % (uvus, maquina) if maquina else "sin determinar"))
     if modo == "acceso":
         print("Modo: revisión de la máquina ya creada (--acceso)")
+        if CONTEXTO.get("de_provision"):
+            print("Máquina creada con ssoo-us provision: se revisa como tal")
         if opciones["modo"] is None:
             print("(La máquina ya existe. Para revisarla como antes de crearla: --antes)")
     else:

@@ -86,7 +86,8 @@ def comprobar_maquina(maquina, uvus):
                     "virsh shutdown %s y arránquela con virsh start %s."
                     % (maquina.nombre, maquina.nombre),
             seccion="acceso"))
-    if maquina.memoria_mib is not None and maquina.memoria_mib != 2048:
+    de_provision = CONTEXTO.get("de_provision")   # la RAM y las vCPU las fija provision
+    if not de_provision and maquina.memoria_mib is not None and maquina.memoria_mib != 2048:
         rs.append(aviso("La máquina tiene %d MiB de RAM; el manual pide 2048"
                         % maquina.memoria_mib,
                         efecto="con menos memoria puede ir lenta o no arrancar bien.",
@@ -95,7 +96,7 @@ def comprobar_maquina(maquina, uvus):
                                  "$ virsh setmem %s 2048M --config" % maquina.nombre,
                                  "y arránquela: virsh start %s" % maquina.nombre],
                         seccion="instanciar"))
-    if maquina.vcpus is not None and maquina.vcpus != 2:
+    if not de_provision and maquina.vcpus is not None and maquina.vcpus != 2:
         rs.append(aviso("La máquina tiene %d vCPU; el manual pide 2" % maquina.vcpus,
                         efecto="ninguno grave: solo se aparta del manual.",
                         arreglo=["No hace falta volver a crearla. Con la máquina apagada:",
@@ -436,6 +437,8 @@ def comprobar_orden(home, uvus, nombre, intento=None, existe=True):
         rs.append(error("virt-install terminó con un error", fallo=fallo,
                         detalle=["virt-install dijo: %s" % e[:300]],
                         efecto="no creó la máquina.", arreglo=arreglo, seccion=sec))
+    if existe and CONTEXTO.get("de_provision"):
+        return rs + [omitida("No se compara con la del manual: la lanzó ssoo-us provision")]
 
     un_guion = [p for p in palabras[1:] if re.match(r"^-[a-z]{2,}", p)]
     if un_guion:

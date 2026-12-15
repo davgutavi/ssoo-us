@@ -500,25 +500,38 @@ def comprobar_disco_cow(disco, maquina, existe_maquina):
     malos = []
     if info.get("format") != "qcow2":
         malos.append("formato %s, no qcow2" % info.get("format"))
-    if info.get("virtual-size") != TAM_DISCO:
-        malos.append("tamaño virtual de %s bytes, no 40 GiB" % info.get("virtual-size"))
     respaldo = info.get("backing-filename")
-    if respaldo is None:
-        malos.append("no hace copia COW de ninguna imagen")
-    elif os.path.basename(respaldo) != IMAGEN_NOBLE:
-        malos.append("su respaldo es %s, no %s" % (respaldo, IMAGEN_NOBLE))
-    if respaldo is not None and info.get("backing-filename-format") != "qcow2":
-        malos.append("el formato del respaldo no es qcow2 (falta -F qcow2)")
-    if malos:
-        rs.append(error("El disco %s no es como el del manual" % nombre, fallo="B3",
-                        detalle=[m[0].upper() + m[1:] + "." for m in malos],
-                        efecto="la máquina puede no arrancar o quedarse sin espacio.",
-                        arreglo=pasos_rehacer() if existe_maquina else
-                        ["Bórrelo y créelo de nuevo, desde ~/imagenesMV:",
-                         "$ rm %s" % nombre, "$ " + crear],
-                        seccion="instanciar"))
+    if CONTEXTO.get("de_provision"):
+        # provision elige la imagen de partida (la noble, gluster-base.qcow2 en
+        # los nodos, la de --base) y el tamaño: no se comparan con el manual. Y
+        # el disco es de esa máquina: no se aconseja borrarlo (tampoco con --antes)
+        if malos:
+            rs.append(error("El disco %s no es qcow2" % nombre, fallo="B3",
+                            detalle=[m[0].upper() + m[1:] + "." for m in malos],
+                            efecto="la máquina puede no arrancar.",
+                            arreglo=pasos_rehacer(), seccion="instanciar"))
+        else:
+            rs.append(ok("%s: qcow2%s (lo creó ssoo-us provision)" % (
+                nombre, ", copia COW de %s" % respaldo if respaldo else "")))
     else:
-        rs.append(ok("%s: qcow2 de 40 GiB, copia COW de %s" % (nombre, IMAGEN_NOBLE)))
+        if info.get("virtual-size") != TAM_DISCO:
+            malos.append("tamaño virtual de %s bytes, no 40 GiB" % info.get("virtual-size"))
+        if respaldo is None:
+            malos.append("no hace copia COW de ninguna imagen")
+        elif os.path.basename(respaldo) != IMAGEN_NOBLE:
+            malos.append("su respaldo es %s, no %s" % (respaldo, IMAGEN_NOBLE))
+        if respaldo is not None and info.get("backing-filename-format") != "qcow2":
+            malos.append("el formato del respaldo no es qcow2 (falta -F qcow2)")
+        if malos:
+            rs.append(error("El disco %s no es como el del manual" % nombre, fallo="B3",
+                            detalle=[m[0].upper() + m[1:] + "." for m in malos],
+                            efecto="la máquina puede no arrancar o quedarse sin espacio.",
+                            arreglo=pasos_rehacer() if existe_maquina else
+                            ["Bórrelo y créelo de nuevo, desde ~/imagenesMV:",
+                             "$ rm %s" % nombre, "$ " + crear],
+                            seccion="instanciar"))
+        else:
+            rs.append(ok("%s: qcow2 de 40 GiB, copia COW de %s" % (nombre, IMAGEN_NOBLE)))
     falta = False
     if respaldo is not None:
         completo = info.get("full-backing-filename") or os.path.join(
@@ -578,7 +591,11 @@ def comprobar_nombres_libres(conn, uvus, home, directorio, maquina, ip=None, red
             rs.append(error("Ya existe la máquina %s" % nombre, fallo="C2",
                             efecto="virt-install dirá «Guest name '%s' is already in use.»"
                                % nombre,
-                            arreglo="si quiere volver a crearla, apáguela y elimínela "
+                            arreglo=(["Si lo que pasa es que no puede entrar en ella, use "
+                                      "ssoo-us diagnosis --acceso. Si quiere volver a "
+                                      "crearla:"] + pasos_rehacer_provision(maquina))
+                            if CONTEXTO.get("de_provision") else
+                                    "si quiere volver a crearla, apáguela y elimínela "
                                     "con su disco (virsh destroy y virsh undefine "
                                     "--remove-all-storage). Si lo que pasa es que no puede "
                                     "entrar en ella, use ssoo-us diagnosis --acceso.",

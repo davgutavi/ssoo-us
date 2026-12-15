@@ -1,0 +1,159 @@
+"""diagnosis revisa las máquinas que ha creado ssoo-us provision (las sueltas y
+los nodos del clúster) contra lo que crea provision, no contra el manual, y
+nunca aconseja eliminarlas con su disco."""
+
+import os
+import subprocess
+import tempfile
+import unittest
+
+import falso_libvirt as fl
+from comun_diagnosis import META_DATA, NETWORK_CONFIG, USER_DATA, Claves, cd, escribir, necesita_yaml
+import test_diagnosis_salida as salida
+from test_diagnosis_acceso import LINEA
+
+RECHAZA = (255, "", "Permission denied (publickey).\n")
+FICHA = ("Ficha del nodo alu0000-server2 de la infraestructura GlusterFS (la escribe ssoo-us "
+         "provision)\nCreada el 15-12-2026 a las 10:00 con:\n  ssoo-us provision "
+         "--gluster-cluster --discos-nodo 3\nSi su IP es por DHCP...\n")
+
+
+def qemu_img(*args):
+    subprocess.run(["qemu-img", "create", "-q"] + list(args), check=True)
+
+
+class TestMaquinaDeProvision(unittest.TestCase):
+
+    preparar_alumno = salida.TestOpciones.preparar_alumno
+    ejecutar_en = salida.TestOpciones.ejecutar_en
+    ejecutar_main = salida.TestOpciones.ejecutar_main
+
+    def nodo(self, home, nombre="server2", activo=True, ficheros=True,
+             respaldo="gluster-base.qcow2", ficha=None):
+        """Un nodo del clúster como lo deja provision: su disco es copia de
+        gluster-base.qcow2 (copia, a su vez, de la imagen noble), con 1024 MiB
+        y 1 vCPU, sus ficheros en cloudinit-alu0000-NODO/ y ninguno suelto en
+        el silo."""
+        silo, conn = self.preparar_alumno(home)
+        for f in ("user-data", "meta-data", "network-config"):
+            os.remove(os.path.join(silo, f))
+        base = os.path.join(silo, "gluster-base.qcow2")
+        qemu_img(base, "-f", "qcow2", "-b", cd.IMAGEN_NOBLE, "-F", "qcow2", "40G")
+        disco = os.path.join(silo, "%s.qcow2" % nombre)
+        if respaldo:
+            qemu_img(disco, "-u", "-f", "qcow2", "-b", respaldo, "-F", "qcow2", "40G")
+        else:   # Un disco que no es qcow2: hay que rehacer la máquina
+            qemu_img(disco, "-f", "raw", "1G")
+        os.chmod(disco, 0o644)
+        if ficheros:
+            carpeta = os.path.join(silo, "cloudinit-alu0000-%s" % nombre)
+            os.mkdir(carpeta, 0o700)
+            escribir(os.path.join(carpeta, "cip-user.yaml"),
+                     USER_DATA.format(clave=Claves.publica("sin_frase")))
+            escribir(os.path.join(carpeta, "cip-meta.yaml"),
+                     META_DATA.replace("server1", nombre))
+            escribir(os.path.join(carpeta, "cip-net.yaml"), NETWORK_CONFIG)
+            # Lo que provision deja en el registro de virt-install
+            escribir(os.path.join(home, ".cache", "virt-manager", "virt-install.log"), LINEA % (
+                "--quiet --name alu0000-%s --ram 1024 --vcpus 1 --import --disk path=%s,"
+                "format=qcow2,bus=virtio --os-variant ubuntu24.04 --network network=alu0000-red "
+                "--cloud-init user-data=%s/cip-user.yaml,meta-data=%s/cip-meta.yaml,"
+                "network-config=%s/cip-net.yaml --graphics spice --noautoconsole"
+                % (nombre, disco, carpeta, carpeta, carpeta)))
+        if ficha:
+            escribir(os.path.join(silo, "%s-ficha.txt" % nombre), ficha)
+        conn.dominios.append(fl.Dominio("alu0000-%s" % nombre, [disco], activo=activo,
+                                        red="alu0000-red", memoria_kib=1048576, vcpus=1))
+        return silo, conn
+
+    def revisar(self, argv=("server2",), **kw):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.realpath(tmp)
+            os.makedirs(os.path.join(home, ".cache", "virt-manager"))
+            silo, conn = self.nodo(home, **kw)
+            return self.ejecutar_en(home, silo, conn, list(argv), puerto="abierto",
+                                    ping=True, ssh=RECHAZA)
+
+    @necesita_yaml
+    def test_un_nodo_no_da_los_fallos_del_manual(self):
+        codigo, salida, _ = self.revisar()
+        self.assertIn("ssoo-us provision", salida)
+        self.assertNotIn("no es como el del manual", salida)
+        self.assertNotIn("No existe user-data", salida)
+        self.assertNotIn("No existe meta-data", salida)
+        self.assertNotIn("el manual pide 2048", salida)
+        self.assertNotIn("el manual pide 2", salida)
+        self.assertNotIn("el manual, 2048", salida)
+        self.assertNotIn("el manual, 2", salida)
+        self.assertIn("Máquina creada con ssoo-us provision: se revisa como tal", salida)
+        self.assertIn("server2.qcow2: qcow2, copia COW de gluster-base.qcow2", salida)
+        self.assertIn("user-data: cloudinit-alu0000-server2/cip-user.yaml", salida)
+        # El fallo real sigue saliendo
+        self.assertIn("rechaza su clave", salida)
+        self.assertEqual(codigo, 1)
+
+    @necesita_yaml
+    def test_nunca_aconseja_eliminarla_con_su_disco(self):
+        _, salida, _ = self.revisar()
+        self.assertNotIn("--remove-all-storage", salida)
+        _, salida, _ = self.revisar(respaldo=None)
+        self.assertIn("El disco server2.qcow2 no es qcow2", salida)
+        self.assertNotIn("--remove-all-storage", salida)
+        self.assertIn("--limpiar", salida)
+
+    @necesita_yaml
+    def test_con_su_ficha_da_su_orden_con_limpiar(self):
+        _, salida, _ = self.revisar(respaldo=None, ficha=FICHA)
+        self.assertIn("ssoo-us provision --limpiar --gluster-cluster --discos-nodo 3", salida)
+        self.assertIn("los cuatro nodos", " ".join(salida.split()))
+        self.assertNotIn("--remove-all-storage", salida)
+
+    @necesita_yaml
+    def test_antes_de_crearla_tampoco_aconseja_eliminarla_con_su_disco(self):
+        _, salida, _ = self.revisar(argv=("server2", "--antes"), ficha=FICHA)
+        self.assertIn("Ya existe la máquina alu0000-server2", salida)
+        self.assertNotIn("--remove-all-storage", salida)
+        self.assertNotIn("rm server2.qcow2", salida)
+        self.assertIn("--limpiar --gluster-cluster", salida)
+
+    @necesita_yaml
+    def test_la_ip_sale_de_sus_ficheros(self):
+        _, salida, _ = self.revisar()
+        self.assertIn("IP 192.168.7.2 (de cloudinit-alu0000-server2/cip-net.yaml)", salida)
+
+    @necesita_yaml
+    def test_sin_su_carpeta_se_revisa_como_del_manual(self):
+        _, salida, _ = self.revisar(ficheros=False)
+        self.assertNotIn("creada con ssoo-us provision", salida)
+        self.assertIn("el manual pide 2048", salida)
+
+
+class TestPasosRehacer(unittest.TestCase):
+
+    def tearDown(self):
+        cd.CONTEXTO.clear()
+
+    def test_de_una_maquina_del_manual(self):
+        cd.CONTEXTO.update(uvus="alu0000", maquina="server1")
+        self.assertIn("$ virsh undefine alu0000-server1 --remove-all-storage",
+                      cd.pasos_rehacer())
+
+    def test_de_una_maquina_suelta_de_provision(self):
+        cd.CONTEXTO.update(uvus="alu0000", maquina="web", de_provision="suelta")
+        pasos = "\n".join(cd.pasos_rehacer("Corrija algo."))
+        self.assertNotIn("--remove-all-storage", pasos)
+        # Lo que habría que corregir es del manual: provision genera todo de nuevo
+        self.assertNotIn("Corrija algo.", pasos)
+        self.assertIn("ssoo-us provision", pasos)
+        self.assertIn("--limpiar", pasos)
+
+    def test_de_un_nodo_del_cluster(self):
+        cd.CONTEXTO.update(uvus="alu0000", maquina="server3", de_provision="cluster")
+        pasos = "\n".join(cd.pasos_rehacer())
+        self.assertNotIn("--remove-all-storage", pasos)
+        self.assertIn("--gluster-cluster", pasos)
+        self.assertIn("los cuatro nodos", pasos)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -4,8 +4,12 @@ Todo sobre `ssoo-us diagnosis`. Para empezar basta con el [README](../README.md)
 
 `ssoo-us diagnosis` revisa la construcción **a mano** de una máquina virtual con
 cloud-init, siguiendo el manual (sección 5.4), y le dice qué falla, por qué,
-cómo arreglarlo y en qué sección del manual se explica. No revisa las máquinas
-creadas con `ssoo-us provision`, que no lo necesitan.
+cómo arreglarlo y en qué sección del manual se explica. Las máquinas creadas con
+`ssoo-us provision` (también los nodos del clúster GlusterFS) no lo necesitan;
+si las revisa, las reconoce y lo dice en la cabecera: su disco, sus archivos de
+cloud-init, su RAM y su orden de `virt-install` no se comparan con el manual, y
+si hay que rehacer una, le da la orden de `provision` con `--limpiar` (en un
+nodo, avisando de que rehace los cuatro).
 
 **Solo lee.** No cambia ningún archivo, no arranca ni apaga máquinas, no toca
 silos ni redes y no muestra nunca su clave privada.
