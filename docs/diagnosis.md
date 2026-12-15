@@ -34,7 +34,7 @@ Qué directorio revisa:
   en que estás; el bloque «Directorio y silo» te dice cómo crearlo.
 
 Cambia `server1` por la máquina que quieres revisar (también vale `1` o
-`usuario-server1`). Si no indicas ninguna, se toma del `local-hostname` de tu
+`TU_USUARIO-server1`). Si no indicas ninguna, se toma del `local-hostname` de tu
 archivo `meta-data`.
 
 Según la situación, hace una de dos revisiones:

@@ -1,4 +1,4 @@
-# 🛠️ ssoo-us provision — referencia completa
+# 🛠️ ssoo-us provision: referencia completa
 
 Todo sobre `ssoo-us provision`. Para empezar basta con el [README](../README.md).
 
@@ -14,11 +14,19 @@ Todo sobre `ssoo-us provision`. Para empezar basta con el [README](../README.md)
 
 ---
 
+# 📘 Notas sobre los ejemplos
+
+- **TU_USUARIO** = tu usuario en el servidor  
+- **192.168.XXX.Y** = una IP de tu red virtual privada (`XXX` es el tercer número de tu red)  
+- **soserver** = avantasia / warcry / megadeth  
+
+---
+
 <a id="requisitos"></a>
 # 1. 📌 Requisitos previos
 
 ## **1. Tener el silo creado**
-Debe estar configurado en el trayecto:
+Debe estar configurado en la ruta:
 
 ```
 $HOME/imagenesMV/
@@ -167,13 +175,6 @@ Cada paso tiene los botones **«Atrás»** y **«Siguiente»**. «Atrás» vuelv
 paso anterior sin perder lo que ya habías escrito y, desde el primero, al menú
 principal.
 
-Mientras se crea una máquina, `Ctrl+C` la interrumpe y deshace lo creado (si
-vuelves a pulsarlo mientras se deshace, no se interrumpe: espera a que termine). Cuando
-ya está creada y solo queda esperar a que se configure, `Ctrl+C` deja de esperar,
-pero **la máquina se conserva** (y te dice qué hacer con ella antes de tomar
-instantáneas). La imagen base de GlusterFS es la excepción: también se deshace
-durante la espera.
-
 ### ⏳ Qué pasa al ejecutarlo
 
 Tras crear la máquina, `ssoo-us provision` **espera a que termine de
@@ -226,6 +227,13 @@ IP.
 > la ficha de las que siguen existiendo, y lo creado se conserva. Con `--no-wait`,
 > o si la máquina responde y no se ha podido consultar cloud-init (se da por
 > terminada), termina sin error.
+
+Mientras se crea una máquina, con el asistente o con una orden, `Ctrl+C` la
+interrumpe y deshace lo creado (si vuelves a pulsarlo mientras se deshace, no se
+interrumpe: espera a que termine). Cuando ya está creada y solo queda esperar a
+que se configure, `Ctrl+C` deja de esperar, pero **la máquina se conserva** (y te
+dice qué hacer con ella antes de tomar instantáneas). La imagen base de GlusterFS
+es la excepción: también se deshace durante la espera.
 
 ### 📄 La ficha de la máquina
 
@@ -308,14 +316,6 @@ se conserva y qué orden repetir; si vuelve a fallar, cómo eliminarla a mano.
 
 ---
 
-# 📘 Notas sobre los ejemplos
-
-- **usuario** = tu usuario en el servidor  
-- **192.168.XXX.Y** = una IP de tu red virtual privada  
-- **soserver** = avantasia / warcry / megadeth  
-
----
-
 <a id="casos-de-uso"></a>
 # 3. 🧪 Casos de uso
 
@@ -352,7 +352,7 @@ Te pide la contraseña (no se ve al escribirla).
 ---
 
 <a id="caso-server1"></a>
-## 🟩 **2️⃣ SERVER1 del boletín 2 — Epígrafe 2.1**
+## 🟩 **2️⃣ SERVER1 del boletín 2, epígrafe 2.1**
 
 ### **Máquina con IP fija y seis discos extra**
 
@@ -360,7 +360,7 @@ Te pide la contraseña (no se ve al escribirla).
 ssoo-us provision --extra-disks server1 192.168.XXX.2
 ```
 
-Crea `usuario-server1`, con Ubuntu 24.04, hostname `server1`, la IP `.2` de tu red
+Crea `TU_USUARIO-server1`, con Ubuntu 24.04, hostname `server1`, la IP `.2` de tu red
 y seis discos de 40G en el silo, `server1-vdb.qcow2`..`server1-vdg.qcow2`,
 conectados como `vdb`..`vdg`. Queda lista para todo el resto del bloque:
 
@@ -379,7 +379,7 @@ ssoo-us provision --limpiar --extra-disks server1 192.168.XXX.2
 ---
 
 <a id="caso-cluster"></a>
-## 🟥 **3️⃣ Infraestructura GlusterFS del boletín 2 — Epígrafe 2.4**
+## 🟥 **3️⃣ Infraestructura GlusterFS (el clúster) del boletín 2, epígrafe 2.4**
 
 ### **Todo en un comando**
 
@@ -392,10 +392,10 @@ Crea, en dos fases:
 1. **Una imagen base** `gluster-base.qcow2` (Ubuntu 24.04, copia COW de la misma
    imagen cloud que SERVER1), con `glusterfs-server` instalado, `glusterd`
    habilitado, la zona horaria `Europe/Madrid` y el `machine-id` vacío. Se
-   construye en una máquina provisional (`usuario-gluster-base`) que, al terminar,
+   construye en una máquina provisional (`TU_USUARIO-gluster-base`) que, al terminar,
    se apaga y se elimina; el disco **se conserva**, porque los nodos son copias
    COW de él.
-2. **Cuatro nodos** `usuario-server1`..`usuario-server4`, cada uno con:
+2. **Cuatro nodos** `TU_USUARIO-server1`..`TU_USUARIO-server4`, cada uno con:
    - IP fija `192.168.XXX.10`, `.11`, `.12` y `.13`
    - `/etc/hosts` con los cuatro nombres
    - 3 discos extra de 40G (`vdb`, `vdc` y `vdd`), formateados en xfs y montados
@@ -426,15 +426,42 @@ formatean y se montan.
 
 ### **Si ya tenías máquinas de otros ejercicios**
 
-Si existen `usuario-server1`..`4` o sus discos, `ssoo-us provision` se detendrá
+Si existen `TU_USUARIO-server1`..`4` o sus discos, `ssoo-us provision` se detendrá
 y te lo dirá. Para que los elimine él:
 
 ```bash
 ssoo-us provision --limpiar --gluster-cluster
 ```
 
+<a id="caso-base-propia"></a>
+### **Si ya tienes tu imagen base y solo quieres los nodos**
+
+Con `--base` no se construye la base: los cuatro nodos se crean directamente
+como copias de la imagen que indiques, que **no se toca** (ni siquiera con
+`--limpiar`). Tarda alrededor de un minuto.
+
+```bash
+ssoo-us provision --gluster-cluster --base gluster-base.qcow2
+```
+
+<a id="caso-imagen-base"></a>
+### **Solo la imagen base**
+
+```bash
+ssoo-us provision --glusterfs gluster-base
+```
+
+Deja `gluster-base.qcow2` en el silo, sin máquina. Después puedes crear los
+nodos con el comando anterior, o hacerlo tú siguiendo el epígrafe 2.4 del
+boletín 2. Para crear una máquina suelta a partir de esa imagen también sirve
+`--base`:
+
+```bash
+ssoo-us provision --base gluster-base.qcow2 server1 192.168.XXX.10
+```
+
 <a id="caso-examen"></a>
-### **Infraestructura de los controles**
+## 🟪 **4️⃣ Infraestructura de los controles de GlusterFS**
 
 ```bash
 ssoo-us provision --examen-glusterfs
@@ -447,7 +474,7 @@ asistente.
 **Qué hace, en este orden:**
 
 1. **Elimina lo que ya tengas** de esta infraestructura: las máquinas
-   `usuario-server1`..`usuario-server4`, sus discos (`server1.qcow2`,
+   `TU_USUARIO-server1`..`TU_USUARIO-server4`, sus discos (`server1.qcow2`,
    `server1-vdb.qcow2`...), la imagen base `gluster-base.qcow2`, sus ficheros
    cloud-init y sus fichas. **Se pierde todo lo que hayas hecho en esas
    máquinas** (por ejemplo, el boletín 2). Antes te enseña la lista exacta de lo
@@ -466,7 +493,7 @@ asistente.
 
 | | Cada nodo (`server1`..`server4`) |
 |---|---|
-| Máquina | `usuario-server1`..`usuario-server4`, con nombre de host `server1`..`server4` |
+| Máquina | `TU_USUARIO-server1`..`TU_USUARIO-server4`, con nombre de host `server1`..`server4` |
 | IP fija | `192.168.XXX.10`, `.11`, `.12` y `.13` de tu red |
 | Sistema | Ubuntu 24.04, copia COW de `gluster-base.qcow2` |
 | RAM y vCPU | 1 GB y 1 vCPU |
@@ -482,11 +509,11 @@ Tarda entre cuatro y cinco minutos. Al terminar enseña un resumen con todo esto
 órdenes de abajo, que queda también en la ficha de cada nodo
 (`server1-ficha.txt`..`server4-ficha.txt`).
 
-Para **arrancarlos** (en lugar de `usuario`, tu usuario, o tu `--prefijo` si usaste
+Para **arrancarlos** (en lugar de `TU_USUARIO`, tu usuario, o tu `--prefijo` si usaste
 uno):
 
 ```bash
-for n in server1 server2 server3 server4; do virsh start usuario-$n; done
+for n in server1 server2 server3 server4; do virsh start TU_USUARIO-$n; done
 ```
 
 Para **volver a dejarlos como recién creados** sin construirlos de nuevo, se
@@ -495,7 +522,7 @@ hecho en ellos. No hace falta apagarlos antes: los que estén encendidos se apag
 Quedan apagados; después, arráncalos como arriba:
 
 ```bash
-for n in server1 server2 server3 server4; do virsh snapshot-revert usuario-$n estado_inicial; done
+for n in server1 server2 server3 server4; do virsh snapshot-revert TU_USUARIO-$n estado_inicial; done
 ```
 
 Si algún nodo se quedó sin la instantánea, el resumen ya te da la orden sin él.
@@ -534,33 +561,6 @@ Con `--dry-run` te enseña lo que eliminaría y crearía, sin hacerlo.
   elimina y los vuelve a crear todos (el resumen te la da). En algunos casos, el
   aviso te da también la orden para tomarla tú. La orden termina con el error 72.
 
-<a id="caso-base-propia"></a>
-### **Si ya tienes tu imagen base y solo quieres los nodos**
-
-Con `--base` no se construye la base: los cuatro nodos se crean directamente
-como copias de la imagen que indiques, que **no se toca** (ni siquiera con
-`--limpiar`). Tarda alrededor de un minuto.
-
-```bash
-ssoo-us provision --gluster-cluster --base gluster-base.qcow2
-```
-
-<a id="caso-imagen-base"></a>
-### **Solo la imagen base**
-
-```bash
-ssoo-us provision --glusterfs gluster-base
-```
-
-Deja `gluster-base.qcow2` en el silo, sin máquina. Después puedes crear los
-nodos con el comando anterior, o hacerlo tú siguiendo el epígrafe 2.4 del
-boletín 2. Para crear una máquina suelta a partir de esa imagen también sirve
-`--base`:
-
-```bash
-ssoo-us provision --base gluster-base.qcow2 server1 192.168.XXX.10
-```
-
 ---
 
 <a id="accesos"></a>
@@ -593,8 +593,8 @@ consola, y que `sudo` le pide. Con `--no-virt-viewer`, la máquina no tiene cons
 
 ```bash
 ssh administrador@192.168.XXX.Y
-virsh console usuario-server1
-virt-viewer --connect qemu+ssh://usuario@soserver.lsi.us.es/system usuario-server1
+virsh console TU_USUARIO-server1
+virt-viewer --connect qemu+ssh://TU_USUARIO@soserver.lsi.us.es/system TU_USUARIO-server1
 ```
 
 > 💡 Si al conectar por SSH ves un aviso `REMOTE HOST IDENTIFICATION HAS CHANGED`,
@@ -605,7 +605,7 @@ virt-viewer --connect qemu+ssh://usuario@soserver.lsi.us.es/system usuario-serve
 > `⌥ Option + Shift + 9` y la combinación no funciona: cambia el carácter de
 > escape al entrar, y sal entonces con `Ctrl+G`:
 > ```bash
-> virsh -e '^G' console usuario-server1
+> virsh -e '^G' console TU_USUARIO-server1
 > ```
 > No uses `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
 > consola en lugar del editor.
@@ -623,7 +623,7 @@ debian12.qcow2                    imagen cloud de Debian 12 (solo con --imagen d
 server1.qcow2                     disco principal (copia COW de la imagen cloud)
 server1-vdb.qcow2 … server1-vdg.qcow2   discos extra, si se pidieron
 server1-ficha.txt                 la ficha de la máquina (salvo con --no-ficha)
-cloudinit-usuario-server1/
+cloudinit-TU_USUARIO-server1/
  ├── cip-user.yaml
  ├── cip-meta.yaml
  └── cip-net.yaml                 solo si hay IP estática
@@ -645,7 +645,7 @@ herramienta, el detalle del fallo. Si algo sale mal, envía a tu profesor sus
 no escribe en él: cada orden que lanza deja su parte.
 
 Los discos extra se llaman siempre `MAQUINA-vdX.qcow2`, que es el nombre que
-usan los ejercicios del boletín (por ejemplo, `virsh detach-disk usuario-server1
+usan los ejercicios del boletín (por ejemplo, `virsh detach-disk TU_USUARIO-server1
 $PWD/server1-vdb.qcow2`).
 
 Con `--gluster-cluster` se genera un directorio `cloudinit-*` por máquina (la

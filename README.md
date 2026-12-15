@@ -1,6 +1,7 @@
 # 🚀 ssoo-us
-### Máquinas virtuales con cloud-init en los servidores de la asignatura
-**Asignatura: Sistemas Operativos — Universidad de Sevilla**
+**Máquinas virtuales con cloud-init en los servidores de la asignatura**
+
+**Asignatura: Sistemas Operativos, Universidad de Sevilla**
 
 > ℹ️ `ssoo-us` sustituye a `ci-provision.sh` y `ci-diagnosis` y pasa a ser la
 > herramienta del manual de laboratorio. Hace lo mismo que ellas, con las mismas
@@ -101,6 +102,9 @@ ssoo-us provision server1 192.168.XXX.2         # con IP fija
 ssoo-us provision --imagen debian12 server1     # Debian 12
 ```
 
+`XXX` es el tercer número de tu red virtual (`192.168.XXX.0/24`). Si no lo
+recuerdas, `ssoo-us provision --dry-run server1` te enseña la red.
+
 ### 🟩 SERVER1 (epígrafe 2.1)
 
 ```bash
@@ -133,6 +137,10 @@ antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso
 ssoo-us provision --examen-glusterfs
 ```
 
+> ⚠️ **Esta orden elimina antes** `server1`..`server4`, la imagen base y sus
+> discos, si existen, con todo lo que hayas hecho en ellos. Te enseña la lista y
+> te pregunta; si contestas que no, no toca nada.
+
 Solo si te lo pide tu profesor. Deja recién creados, desde cero, la imagen base
 `gluster-base.qcow2` y los cuatro nodos `server1`..`server4`:
 
@@ -145,10 +153,10 @@ Solo si te lo pide tu profesor. Deja recién creados, desde cero, la imagen base
   `root` (contraseña `s1st3mas`).
 
 Tarda entre cuatro y cinco minutos. Los deja **apagados**, cada uno con la instantánea
-`estado_inicial`. Para arrancarlos (con tu usuario en lugar de `usuario`):
+`estado_inicial`. Para arrancarlos (con tu usuario en lugar de `TU_USUARIO`):
 
 ```bash
-for n in server1 server2 server3 server4; do virsh start usuario-$n; done
+for n in server1 server2 server3 server4; do virsh start TU_USUARIO-$n; done
 ```
 
 Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde lo
@@ -156,15 +164,11 @@ que hayas hecho en ellos), revierte la instantánea (los que estén encendidos s
 apagan) y arráncalos después:
 
 ```bash
-for n in server1 server2 server3 server4; do virsh snapshot-revert usuario-$n estado_inicial; done
+for n in server1 server2 server3 server4; do virsh snapshot-revert TU_USUARIO-$n estado_inicial; done
 ```
 
 El resumen del final te da estas órdenes con tus nombres, y quedan también en la
 ficha de cada nodo (`~/imagenesMV/server1-ficha.txt`...).
-
-> ⚠️ **Elimina antes** `server1`..`server4`, la imagen base y sus discos, si
-> existen, con todo lo que hayas hecho en ellos. Te enseña la lista y te
-> pregunta; si contestas que no, no toca nada.
 
 Detalles, opciones y qué hacer si falla, en la
 [referencia completa](docs/provision.md#caso-examen).
@@ -292,7 +296,11 @@ dice por qué y cómo arreglarlo, **sin apagarla**:
 
 ```bash
 ssoo-us acceso control2
+ssoo-us acceso server1 --ip 192.168.XXX.2    # si no encuentra sola su IP
 ```
+
+La máquina se indica como la llamas tú (`control2`, `server1`) o con tu usuario
+delante (`TU_USUARIO-server1`). `ssoo-us acceso -h` da todas las opciones.
 
 Con la máquina encendida, mira por orden:
 
@@ -314,7 +322,13 @@ la sección del manual) y
 sin apagarla usa el agente QEMU de la máquina, que tienen las creadas con
 `ssoo-us provision` y con `ci-provision.sh`; si no lo tiene, te dice cómo
 revisarla con `ssoo-us diagnosis`. Sus códigos de salida son los de
-[`diagnosis`](docs/diagnosis.md#resultado).
+[`diagnosis`](docs/diagnosis.md#resultado): 0 si no hay ningún `ERROR`, 1 si hay
+alguno y 2 si no se ha podido hacer la revisión.
+
+No es lo mismo que `ssoo-us diagnosis --acceso`: `acceso` mira la máquina
+encendida, sin apagarla, y `diagnosis --acceso` revisa además su disco, la orden
+de `virt-install` y sus archivos de cloud-init; para leer el disco, te pide que
+la apagues.
 
 ---
 
