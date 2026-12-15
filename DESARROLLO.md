@@ -3,14 +3,22 @@
 Esta guía es para quien modifique la herramienta. Si eres alumno de la
 asignatura, no necesitas nada de esto: lee el [README](README.md).
 
-`ssoo-us` sustituirá a `ci-provision.sh` (subcomando `provision`) y a
-`ci-diagnosis` (subcomando `diagnosis`), con la misma interfaz, los mismos
-mensajes y los mismos códigos de salida que cada uno. Están los dos
-subcomandos: `provision` (fases 1 a 6 del port: validaciones, `--dry-run`,
-máquina suelta, GlusterFS, `--listar`, `--eliminar`, `--eliminar-todo` y el
-asistente `--menu`) y `diagnosis` (fase 8: `--antes` y `--acceso`, como
-`ci-diagnosis` 1.1.0). Los dos han pasado sus baterías de pruebas en avantasia,
-warcry y megadeth (fase 7).
+`ssoo-us` tiene tres subcomandos:
+
+- `provision` crea, lista y elimina las máquinas virtuales de las prácticas
+  (máquina suelta, GlusterFS, la infraestructura de los controles, `--listar`,
+  `--eliminar`, `--eliminar-todo` y el asistente `--menu`). Parte de
+  `ci-provision.sh` 3.0.4, con su misma interfaz, sus mensajes y sus códigos de
+  salida, salvo las [diferencias deliberadas](#diferencias-deliberadas-con-ci-provision).
+- `diagnosis` revisa una máquina creada a mano y sus archivos de cloud-init
+  (`--antes` y `--acceso`). Parte de `ci-diagnosis` 1.1.0, con sus mismos
+  mensajes y códigos de salida.
+- `acceso` dice por qué no se puede entrar por `ssh` en una máquina y cómo
+  arreglarlo. Es propio de `ssoo-us`; sus tests están en
+  `tests/test_acceso_maquina.py` (ver «Tests unitarios»).
+
+Los tres han pasado sus baterías de pruebas en los servidores de la asignatura
+(ver «Pruebas en un servidor de la asignatura»).
 
 ## Estructura
 
@@ -23,8 +31,7 @@ src/base.py       Importaciones, versión, lo que comparten provision y diagnosi
                   (órdenes externas de provision) y leer_bytes()
 src/registro.py   El registro de provision (~/.cache/ssoo-us/provision.log):
                   abrir_registro(), registrar() y cerrar_registro()
-src/red.py        Red virtual: XML de libvirt y aritmética de IPv4 (se compartirá
-                  con diagnosis)
+src/red.py        provision: red virtual (XML de libvirt y aritmética de IPv4)
 src/claves.py     provision: la clave pública del alumno
 src/entorno.py    provision: crear el silo y la red si no los tiene
 src/imagenes.py   provision: imágenes de partida (y su descarga), qemu-img,
@@ -103,6 +110,9 @@ python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests
 ```
 
+Vale cualquier Python 3.8 o posterior en el que se instalen esas versiones (el
+`.venv` de desarrollo usa 3.11; los servidores tienen 3.10).
+
 `bash tools/comprobar_entorno.sh` comprueba, además, las herramientas externas que
 usan los tests (`qemu-img`, `jq`, `ssh-keygen`, `script`, bash 4 o posterior y
 los submódulos de bats) y dice cómo conseguir las que falten. `tools/aceptacion.sh`
@@ -126,13 +136,14 @@ Los de `diagnosis` son `tests/test_diagnosis_*.py`, con `comun_diagnosis.py` y
 `falso_libvirt.py` (una conexión de libvirt simulada que falla si se le pide
 algo que no sea de lectura). Vienen de los de `ci-diagnosis` 1.1.0; además:
 
-- `test_diagnosis_solo_lee.py`: `diagnosis` solo lee, aunque viva en un
-  programa que escribe. Revisa los fuentes `src/diagnosis*.py` (no el programa
-  entero, como hacía `ci-diagnosis`): ni llamadas de `os` que escriban, ni
-  `open` para escribir, ni `shutil` o `tempfile`, ni `subprocess` fuera de
-  `ejecutar_lectura()`, que solo admite las órdenes de su lista. Y no usan nada
-  de `provision` (ni `ejecutar()`, ni `virsh()`, ni `fallar()`...): solo lo
-  suyo, lo que `base.py` comparte a propósito (lista `COMPARTIDO`) y Python.
+- `test_diagnosis_solo_lee.py`: `diagnosis` solo lee, aunque viva en un programa
+  que escribe. Revisa los fuentes `src/diagnosis*.py` y `src/acceso.py` (no el
+  programa entero, como hacía `ci-diagnosis`): ni llamadas de `os` que
+  escriban, ni `open` para escribir, ni `shutil` o `tempfile`, ni `subprocess`
+  fuera de `ejecutar_lectura()`, que solo admite las órdenes de su lista. Y no
+  usan nada de `provision` (ni `ejecutar()`, ni `virsh()`, ni `fallar()`...):
+  solo lo suyo, lo que `base.py` comparte a propósito (lista `COMPARTIDO`) y
+  Python.
 - `test_diagnosis_cruzado.py`: lo que genera `provision` (máquina suelta, con
   `--ssh-pass`, con `--extra-disks`, GlusterFS y nodo del clúster) no da ningún
   ERROR en `diagnosis`. No es que `diagnosis` revise máquinas de `provision`:
@@ -140,6 +151,11 @@ algo que no sea de lectura). Vienen de los de `ci-diagnosis` 1.1.0; además:
   archivos en el silo (`user-data`, `meta-data`, `network-config`), no en el
   `cloudinit-<máquina>/` de `provision`. El test comprueba que los dos siguen
   las mismas convenciones (usuario, clave, interfaz, DNS, `routes:`).
+
+Los de `acceso` son `tests/test_acceso_maquina.py`: con libvirt y el agente QEMU
+simulados, comprueban el diagnóstico y los pasos que da por grupos: la máquina,
+la red, `ssh`, la clave de `administrador` y la orden que se aconseja.
+`test_diagnosis_solo_lee.py` comprueba también que `acceso` solo lee.
 
 Ningún test ni ejemplo puede llevar un UVUS real: el alumno de prueba es
 `alu0000`.
@@ -174,7 +190,8 @@ tests/aceptacion/
   simultaneas.bats     dos ejecuciones a la vez no se pisan (de ssoo-us; se editan)
   registro.bats        el registro de provision (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
-  mocks/               importados (no se editan)
+  mocks/               importados (no se editan); descarga-comun es la parte
+                       común de los de wget y curl
   mocks-ssoo-us/       virsh (silos, crear redes e instantáneas, fallos de cloud-init o del
                        agente en un solo dominio, cualquier orden que falle con
                        MOCK_FALLA o que no conteste con MOCK_CUELGA (solo con un
@@ -776,11 +793,12 @@ diciendo lo mismo.
 
 ## Pruebas en un servidor de la asignatura
 
-Dos baterías, que ejecutan `ssoo-us` de verdad contra libvirt. Son las de
-`ci-provision` 3.0.3 y `ci-diagnosis` 1.1.0, con `ssoo-us`. Esperan el programa
-en el directorio de arriba (`../ssoo-us`; `SSOO_US=RUTA` lo cambia), así que en
-el servidor se copian juntos, en un directorio que pueda leer la cuenta de
-prueba:
+Dos baterías, que ejecutan `ssoo-us` de verdad contra libvirt. Parten de las de
+`ci-provision` 3.0.3 y `ci-diagnosis` 1.1.0, con `ssoo-us` (el resto de
+`provision` reproduce la 3.0.4; la batería no se ha vuelto a cotejar con la de
+esa versión). Esperan el programa en el directorio de arriba (`../ssoo-us`;
+`SSOO_US=RUTA` lo cambia), así que en el servidor se copian juntos, en un
+directorio que pueda leer la cuenta de prueba:
 
 ```
 DIR/ssoo-us
@@ -796,6 +814,9 @@ bash DIR/tools/pruebas-servidor-provision.sh a    # validaciones: no crea nada
 bash DIR/tools/pruebas-servidor-provision.sh b    # máquinas sueltas, comprobadas por SSH
 PREFIJO=pruebas bash DIR/tools/pruebas-servidor-provision.sh c   # el clúster GlusterFS
 ```
+
+`todas` lanza las tres fases seguidas, y `LIMPIAR=1` pasa `--limpiar` a la fase C
+si ya existen sus máquinas. Las demás variables, en la cabecera del script.
 
 - **A**: códigos de error y `--dry-run`.
 - **B**: SERVER1 de Ubuntu con DHCP y con IP fija y seis discos, con las

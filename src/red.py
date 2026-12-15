@@ -1,7 +1,6 @@
 # --- Red virtual: XML de libvirt y aritmética de IPv4 ------------------------------
 #
-# Lo comparten provision (que lee el XML con «virsh net-dumpxml») y, cuando se
-# porte, diagnosis (que lo lee con la binding de libvirt). Aquí solo se analiza:
+# Lo usa provision, que lee el XML con «virsh net-dumpxml». Aquí solo se analiza:
 # los mensajes de error son de quien llama.
 
 # Bits de cada octeto de una máscara (mask_to_prefix de ci-provision: suma los

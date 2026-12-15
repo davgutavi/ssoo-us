@@ -1,8 +1,8 @@
 # --- provision: configuración, opciones y validaciones -------------------------
 #
-# Port de src/main.sh de ci-provision 3.0.3. Los mensajes y los códigos de
-# salida son los mismos: los tests de aceptación (tests/aceptacion) son los de
-# ci-provision.
+# Port de src/main.sh de ci-provision 3.0.4. Los mensajes y los códigos de
+# salida son los mismos, salvo las diferencias deliberadas de DESARROLLO.md: los
+# tests de aceptación (tests/aceptacion) son los de ci-provision.
 
 # PASS_CONSOLA, la contraseña de consola de 'root', está en base.py (acceso la
 # cita). 'administrador' no tiene contraseña: por SSH se entra con clave; solo
