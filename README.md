@@ -338,7 +338,8 @@ la apague.
 Si una orden termina con un error que no entiende, o le dice que avise al
 profesor, pregunte en el chat de dudas de la asignatura y envíe:
 
-1. La versión: `ssoo-us --version`.
+1. La versión: `ssoo-us --version` (lo que trae cada una está en
+   [CHANGELOG.md](CHANGELOG.md)).
 2. La orden que ha usado, tal cual (sin su contraseña, si la escribió).
 3. Lo que ha salido en pantalla, copiado como texto. Si usó `--ssh-pass`,
    borre antes la contraseña: el resumen final la muestra.

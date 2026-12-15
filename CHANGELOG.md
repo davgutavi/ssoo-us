@@ -1,0 +1,122 @@
+# Cambios de ssoo-us
+
+Lo que trae cada versión para quien usa la herramienta. La versión instalada
+la da `ssoo-us --version`. Cómo está hecha cada cosa, en
+[DESARROLLO.md](DESARROLLO.md).
+
+## Sin publicar
+
+`provision`:
+
+- Trata al alumno de usted, como `diagnosis`, `acceso` y el manual; en la ayuda
+  y en la documentación, el usuario de los ejemplos es `SU_USUARIO`.
+- **Error 72** si la máquina se ha creado pero no consta que haya quedado bien
+  configurada: se apagó o desapareció durante la espera, otra orden la
+  sustituyó, cloud-init terminó con errores, la espera se agotó o, con
+  `--examen-glusterfs`, un nodo quedó sin la instantánea inicial. Sale al
+  final, después del resumen y de la ficha, con la lista de máquinas y el
+  motivo de cada una; lo creado se conserva.
+- **Error 24** si otra ejecución está creando o eliminando en el mismo silo:
+  una sola a la vez por silo.
+- Un **registro** de cada ejecución en `~/.cache/ssoo-us/provision.log`: lo
+  que ha creado o eliminado, cómo terminó y, si falla la herramienta, la traza.
+- Si interrumpe la orden (Ctrl+C, o se cierra la orden que recibe su salida),
+  la marcha atrás termina siempre y solo elimina las máquinas que creó esa
+  ejecución.
+- No elimina nada si no puede comprobar qué discos están en uso (libvirt no
+  contesta, un disco del silo no se puede leer). Si una máquina no se puede
+  eliminar, conserva también la imagen base de sus discos.
+- `--eliminar` elimina también las máquinas con estado guardado y sigue con
+  las demás si una falla.
+- `--listar` da la IP fija de una máquina aunque su agente no conteste.
+- Aviso cuando la contraseña de `--ssh-pass` va escrita en la orden: la ven los
+  demás usuarios del servidor (`--ssh-pass -` la pide por teclado).
+- `virsh` y `qemu-img info` tienen límite de tiempo.
+
+`diagnosis` y `acceso`:
+
+- Terminan siempre con un mensaje: 2 si falla la herramienta, 130 con Ctrl+C y
+  141 con la salida cortada. Con `--depurar`, la traza.
+- `acceso` aconseja también `ssoo-us provision --listar` para ver la IP.
+
+Instalación (`tools/instalar.sh`): ejecuta Python aislado y solo instala
+copias que nadie más puede cambiar.
+
+## 1.7.1 (2026-12-10)
+
+- `provision` conecta los discos con `discard=unmap` y `detect_zeroes=unmap`:
+  lo que se borra dentro de la máquina deja de ocupar sitio en el silo.
+- `diagnosis` termina las órdenes que ha lanzado si se interrumpe.
+
+## 1.7.0 (2026-12-09)
+
+- `--examen-glusterfs` instala además Podman en `server4`. La orden larga
+  (`--limpiar --gluster-cluster --discos-nodo 7`) y `--gluster-cluster` no
+  cambian. El resumen y la ficha solo dan Podman por instalado si consta que
+  cloud-init terminó bien en `server4`.
+
+## 1.6.0 (2026-12-04)
+
+- `provision --examen-glusterfs`: la infraestructura de los controles de
+  GlusterFS con una orden. Equivale a `--limpiar --gluster-cluster
+  --discos-nodo 7` y solo admite las opciones que no cambian el estado de
+  partida. Entrega los nodos apagados, cada uno con la instantánea
+  `estado_inicial`, y el resumen y la ficha dan las órdenes para arrancarlos y
+  volver a ella.
+
+## 1.5.0 (2026-12-03)
+
+- `provision` deja de esperar a una máquina que se apaga o se elimina durante
+  la espera, avisa y lo pone en el resumen y en la ficha; en el clúster sigue
+  con los demás nodos.
+
+## 1.4.2 (2026-12-02)
+
+- `acceso`, al mandar al procedimiento R, dice «si no se la ha dado ya».
+
+## 1.4.1 (2026-12-02)
+
+- Las referencias a la FAQ del manual van sin número: con su título o el
+  código del fallo.
+- `acceso` da siempre los pasos de la consola y, si `root` no tiene
+  contraseña, antes el procedimiento R.
+- La ayuda de `provision` dice que `--eliminar-todo` pregunta aparte por los
+  discos sin máquina, y que con `--si` los borra sin preguntar.
+
+## 1.4.0 (2026-11-30)
+
+- `diagnosis` funciona desde cualquier directorio: revisa el actual si tiene
+  archivos de cloud-init o es un silo y, si no, el silo del alumno, y lo dice
+  en la cabecera con el `cd` que hay que hacer antes de copiar las soluciones.
+
+## 1.3.0 (2026-11-27)
+
+- Si el alumno no tiene silo o red virtual, `provision` ofrece crearlos, con
+  una pregunta para cada uno: `~/imagenesMV` con el silo
+  `USUARIO-imagenesMV`, y `USUARIO-red` (NAT) en la primera 192.168.X.0/24
+  libre del servidor.
+- La imagen cloud descargada o copiada, y las copias de `ubuntu-base`, quedan
+  en 0644 sea cual sea la umask.
+
+## 1.2.0 (2026-11-24)
+
+- `provision` ofrece crear la clave SSH si no hay ninguna, y si está la
+  privada sin la pública dice cómo recuperarla.
+- El resumen final se guarda en el silo, en `MAQUINA-ficha.txt` (`--no-ficha`
+  para no guardarlo), y `--eliminar` la borra con la máquina.
+
+## 1.1.1 (2026-11-24)
+
+- El asistente comprueba la clave pública antes de las pantallas de crear.
+
+## 1.1.0 (2026-11-23)
+
+- `ssoo-us acceso`: por qué no se puede entrar por SSH en una máquina, con la
+  sección del manual de cada error.
+
+## 1.0.0 (2026-11-16)
+
+- `ssoo-us provision`, con las mismas opciones que `ci-provision.sh` 3.0.x y
+  el asistente de menús (`--menu`, o sin argumentos).
+- `ssoo-us diagnosis`, la revisión de una máquina construida a mano, como
+  `ci-diagnosis`.

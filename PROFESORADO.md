@@ -30,7 +30,8 @@ opción.
 # 2. 📦 Instalar o actualizar `ssoo-us` en un servidor
 
 `ssoo-us` está instalado en cada servidor como una orden para todos los
-usuarios, así que todos usan la misma versión. Se ejecuta con los permisos de
+usuarios, así que todos usan la misma versión (lo que trae cada una, en
+[CHANGELOG.md](CHANGELOG.md)). Se ejecuta con los permisos de
 quien la lanza. Necesita:
 
 | Qué | Paquete | Para qué |
