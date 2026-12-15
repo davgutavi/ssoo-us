@@ -157,6 +157,13 @@ simulados, comprueban el diagnóstico y los pasos que da por grupos: la máquina
 la red, `ssh`, la clave de `administrador` y la orden que se aconseja.
 `test_diagnosis_solo_lee.py` comprueba también que `acceso` solo lee.
 
+De la documentación de usuario (README, `docs/` y `PROFESORADO.md`) se ocupan
+dos tests. `test_ejemplos_documentacion.py` pasa cada orden de ejemplo de los
+bloques de código por el analizador de opciones de su subcomando (con `XXX`,
+`YYY` y `SU_USUARIO` sustituidos y sin las sinopsis) y compara el ejemplo de
+salida de `diagnosis` con lo que imprime el programa. `test_tratamiento.py`
+comprueba que se trata al alumno de usted.
+
 Ningún test ni ejemplo puede llevar un UVUS real: el alumno de prueba es
 `alu0000`.
 
