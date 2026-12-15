@@ -66,7 +66,7 @@ class TestVersionAnterior(unittest.TestCase):
         with libvirt_simulado(dominios), self.assertRaises(su.ErrorProvision) as c:
             su.comprobar_ip_en_uso(s.o, "192.168.7.20", "alu0000-server2")
         self.assertEqual(c.exception.codigo, 42)
-        self.assertIn("tu máquina 'alu0000-server1'", c.exception.mensaje)
+        self.assertIn("su máquina 'alu0000-server1'", c.exception.mensaje)
 
 
 if __name__ == "__main__":

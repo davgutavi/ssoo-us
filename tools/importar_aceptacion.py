@@ -100,6 +100,22 @@ SUSTITUCIONES_BATS = [
      "--version dice «ssoo-us X.Y.Z» (propuesta, pendiente del visto bueno de David)"),
 ]
 
+# ssoo-us trata al alumno de usted, como el manual; ci-provision.sh, de tú. Los
+# textos que comprueban los tests, en su forma de usted
+_USTED = "ssoo-us trata al alumno de usted"
+SUSTITUCIONES_BATS += [
+    ('"no borres $SILO/', '"no borre $SILO/', 3, _USTED),
+    ('"Apaga la máquina antes de tomar instantáneas"',
+     '"Apague la máquina antes de tomar instantáneas"', 1, _USTED),
+    ('"ya figuran en tu known_hosts"', '"ya figuran en su known_hosts"', 1, _USTED),
+    ('"sus discos no están en tu silo"', '"sus discos no están en su silo"', 1, _USTED),
+    ('"no la ha creado este script para ti"', '"no la ha creado este script para usted"', 1, _USTED),
+    ('"No tienes máquinas"', '"No tiene máquinas"', 1, _USTED),
+    ('"consúltala con"', '"consúltela con"', 2, _USTED),
+    ("\"ya la tiene asignada tu máquina '${USUARIO}-server1'\"",
+     "\"ya la tiene asignada su máquina '${USUARIO}-server1'\"", 1, _USTED),
+]
+
 # Tests que no tienen sentido en ssoo-us: se conservan (para que el número y
 # los nombres sigan siendo los de ci-provision) con un skip al principio
 OMITIDOS = {

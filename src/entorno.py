@@ -17,13 +17,13 @@ NOMBRE_SILO_LIBVIRT = "%s-imagenesMV"
 NOMBRE_RED_NUEVA = "%s-red"
 RED_NUEVA = "192.168.%d"
 
-PREGUNTA_CREAR_SILO = ("No tienes silo: el directorio %s,\ndonde se guardan los discos de tus "
+PREGUNTA_CREAR_SILO = ("No tiene silo: el directorio %s,\ndonde se guardan los discos de sus "
                        "máquinas, registrado en libvirt como '%s' (sección 5.2 del manual, "
                        "«Silo»).\n"
                        "¿Lo creo ahora?")
-PREGUNTA_CREAR_RED = ("No tienes red virtual. Se creará '%s': NAT, %s.0/24, con DHCP de la .128 "
+PREGUNTA_CREAR_RED = ("No tiene red virtual. Se creará '%s': NAT, %s.0/24, con DHCP de la .128 "
                       "a la .254\n(como en la sección 5.3 del manual, «Red virtual», salvo el "
-                      "número de red: es el\nprimero libre del servidor, no el que sale de tu DNI)."
+                      "número de red: es el\nprimero libre del servidor, no el que sale de su DNI)."
                       "\n¿La creo ahora?")
 
 
@@ -35,8 +35,8 @@ def se_puede_ofrecer(o):
 
 def exigir_silo(o):
     if not os.path.isdir(o.silo):
-        fallar(30, "No existe el silo en: %s\nCréalo con: mkdir -p %s\n"
-                   "y mapéalo como silo en el hipervisor, como se explica en el capítulo de "
+        fallar(30, "No existe el silo en: %s\nCréelo con: mkdir -p %s\n"
+                   "y mapéelo como silo en el hipervisor, como se explica en el capítulo de "
                    "infraestructura virtual." % (o.silo, o.silo))
 
 
@@ -76,25 +76,25 @@ def crear_silo(o):
     try:
         os.makedirs(o.silo)   # como «mkdir»: los permisos, los de su umask
     except OSError as e:
-        fallar(30, "No se ha podido crear el silo %s: %s\nCréalo con: mkdir -p %s\n"
-                   "y mapéalo como silo en el hipervisor, como se explica en el capítulo de "
+        fallar(30, "No se ha podido crear el silo %s: %s\nCréelo con: mkdir -p %s\n"
+                   "y mapéelo como silo en el hipervisor, como se explica en el capítulo de "
                    "infraestructura virtual." % (o.silo, e.strerror or e, o.silo))
     lineas = ["✔ Silo creado: %s" % o.silo]
     nombre = silo_que_apunta_aqui(o)
     if nombre:
-        lineas.append("  Ya tenías en libvirt el silo '%s', que apunta ahí: se usa ese." % nombre)
+        lineas.append("  Ya tenía en libvirt el silo '%s', que apunta ahí: se usa ese." % nombre)
     else:
         nombre = NOMBRE_SILO_LIBVIRT % o.usuario
         if virsh_ok("pool-info", nombre):
-            lineas += ["AVISO: ya tienes en libvirt un silo llamado '%s', que apunta a %s." %
+            lineas += ["AVISO: ya tiene en libvirt un silo llamado '%s', que apunta a %s." %
                        (nombre, destino_de_silo(nombre) or "otro sitio"),
-                       "  No se ha cambiado. Revísalo con: virsh pool-dumpxml %s" % nombre]
+                       "  No se ha cambiado. Revíselo con: virsh pool-dumpxml %s" % nombre]
             return lineas
         codigo, _, errores = virsh("pool-define-as", nombre, "dir", "--target", o.silo)
         if codigo != 0:
             lineas += ["AVISO: no se ha podido registrar el silo en libvirt (virsh pool-define-as%s)."
                        % (": " + errores.strip() if errores.strip() else ""),
-                       "  Para crear máquinas basta con el directorio. Regístralo desde "
+                       "  Para crear máquinas basta con el directorio. Regístrelo desde "
                        "virt-manager como dice la sección 5.2 del manual, «Silo»."]
             return lineas
     # pool-start de un silo que ya estaba activo falla, pero no es un fallo
@@ -108,11 +108,11 @@ def crear_silo(o):
         lineas += ["AVISO: el silo '%s' está registrado en libvirt, pero no se ha podido "
                    "arrancar (virsh pool-start%s)." % (nombre, ": " + errores.strip()
                                                        if errores.strip() else ""),
-                   "  Para crear máquinas basta con el directorio. Arráncalo con: "
+                   "  Para crear máquinas basta con el directorio. Arránquelo con: "
                    "virsh pool-start %s" % nombre]
     if not solo:
         lineas += ["AVISO: no se ha podido hacer que el silo arranque solo con el servidor.",
-                   "  Hazlo con: virsh pool-autostart %s" % nombre]
+                   "  Hágalo con: virsh pool-autostart %s" % nombre]
     return lineas
 
 
@@ -256,7 +256,7 @@ def crear_red(o, base):
         codigo, errores = definir_red(nombre, base)
         if codigo != 0:
             fallar(40, "No se ha podido crear la red '%s' (virsh net-define%s).\n"
-                       "Créala desde virt-manager como dice la sección 5.3 del manual, «Red "
+                       "Créela desde virt-manager como dice la sección 5.3 del manual, «Red "
                        "virtual»."
                    % (nombre, ": " + errores.strip() if errores.strip() else ""))
         codigo, _, errores = virsh("net-start", nombre)
@@ -271,19 +271,19 @@ def crear_red(o, base):
         if siguiente is None:
             fallar(40, "No se ha podido poner en marcha la red '%s' (virsh net-start%s).\n"
                        "Se ha deshecho. Se ha probado con: %s.\n"
-                       "Avisa a tu profesor con este mensaje."
+                       "Avise a su profesor con este mensaje."
                    % (nombre, ": " + errores.strip() if errores.strip() else "",
                       ", ".join(b + ".0/24" for b in probadas)))
         base = siguiente
     lineas = ["✔ Red virtual creada: %s (%s.0/24, NAT, DHCP de %s.128 a %s.254)."
               % (nombre, base, base, base),
-              "  Las IP de la .2 a la .127 quedan para tus máquinas con IP fija."]
+              "  Las IP de la .2 a la .127 quedan para sus máquinas con IP fija."]
     if probadas:
         lineas.insert(0, "AVISO: %s ya estaba en uso en el servidor; se ha usado la siguiente "
                          "libre." % ", ".join(b + ".0/24" for b in probadas))
     if not virsh_ok("net-autostart", nombre):
         lineas += ["AVISO: no se ha podido hacer que arranque sola con el servidor.",
-                   "  Hazlo con: virsh net-autostart %s" % nombre]
+                   "  Hágalo con: virsh net-autostart %s" % nombre]
     return lineas
 
 
@@ -296,8 +296,8 @@ def red_libre():
     """La primera «192.168.X» libre; si no queda ninguna, error 40."""
     base = primera_red_libre(redes_ocupadas())
     if base is None:
-        fallar(40, "No tienes red virtual y no queda ninguna red 192.168.X.0/24 libre en el "
-                   "servidor para crearla.\nAvisa a tu profesor.")
+        fallar(40, "No tiene red virtual y no queda ninguna red 192.168.X.0/24 libre en el "
+                   "servidor para crearla.\nAvise a su profesor.")
     return base
 
 
@@ -312,7 +312,7 @@ def ofrecer_crear_red(o):
     if not se_puede_ofrecer(o) or not necesita_red(o):
         return
     # Hay que mirar todas las redes del servidor: puede tardar unos segundos
-    print("→ No tienes red virtual: buscando una red libre en el servidor…")
+    print("→ No tiene red virtual: buscando una red libre en el servidor…")
     sys.stdout.flush()
     base = red_libre()
     if confirmar(o, PREGUNTA_CREAR_RED % (NOMBRE_RED_NUEVA % o.usuario, base)):

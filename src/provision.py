@@ -60,8 +60,8 @@ class LibvirtNoContesta(ErrorProvision):
     def __init__(self, orden, limite):
         ErrorProvision.__init__(
             self, 38, "libvirt no ha contestado en %d s a «virsh %s» (puede estar muy cargado),\n"
-                      "así que no se sigue adelante. Vuelve a intentarlo dentro de un rato; si "
-                      "sigue pasando,\navisa a tu profesor." % (limite, orden))
+                      "así que no se sigue adelante. Vuelva a intentarlo dentro de un rato; si "
+                      "sigue pasando,\navise a su profesor." % (limite, orden))
 
 
 class FinProvision(Exception):
@@ -105,8 +105,8 @@ def tomar_bloqueo(o):
     try:
         fd = os.open(ruta, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     except OSError as e:
-        fallar(30, "No se puede usar el fichero %s de tu silo: %s.\n"
-                   "Comprueba que el silo es tuyo y que puedes escribir en él: ls -la %s"
+        fallar(30, "No se puede usar el fichero %s de su silo: %s.\n"
+                   "Compruebe que el silo es suyo y que puede escribir en él: ls -la %s"
                % (ruta, e.strerror or e, o.silo))
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -119,9 +119,9 @@ def tomar_bloqueo(o):
         cuando = ""
         if len(quien) == 2:
             cuando = " (el proceso %s, en marcha desde las %s)" % (quien[0], quien[1])
-        fallar(24, "Ya hay otra ejecución de %s creando o eliminando máquinas en tu silo%s.\n"
-                   "Espera a que termine y vuelve a lanzar la orden. Si crees que no hay "
-                   "ninguna, compruébalo con:\n  pgrep -u %s -af ssoo-us"
+        fallar(24, "Ya hay otra ejecución de %s creando o eliminando máquinas en su silo%s.\n"
+                   "Espere a que termine y vuelva a lanzar la orden. Si cree que no hay "
+                   "ninguna, compruébelo con:\n  pgrep -u %s -af ssoo-us"
                % (orden_provision(), cuando, o.usuario))
     os.fchmod(fd, 0o600)      # también si ya existía con otros permisos
     os.ftruncate(fd, 0)
@@ -272,15 +272,15 @@ Uso:
   {orden} --eliminar-todo
   {orden} --menu                  (asistente con menús; también al ejecutarlo sin argumentos)
 
-Crea una máquina virtual con cloud-init en tu silo ({silo}).
+Crea una máquina virtual con cloud-init en su silo ({silo}).
 De MAQUINA salen el nombre del dominio ({usuario}-MAQUINA), el nombre de
 host (MAQUINA) y el disco (MAQUINA.qcow2), que el script crea como copia COW
 de la imagen cloud de Ubuntu 24.04 ({imagen_noble}; si no está en
-el silo, la descarga). La red virtual se busca por tu nombre de usuario.
+el silo, la descarga). La red virtual se busca por su nombre de usuario.
 
 Parámetros:
   MAQUINA              Nombre corto de la máquina (server1, server2, gluster-base, ...)
-  IP                   (Opcional) IP fija dentro de tu red virtual. Sin ella, DHCP.
+  IP                   (Opcional) IP fija dentro de su red virtual. Sin ella, DHCP.
 
 Opciones:
   --extra-disks        Crea y conecta 6 discos extra de {tam_extra} (vdb..vdg)
@@ -293,7 +293,7 @@ Opciones:
                                       manual del boletín 2
                        Las dos primeras se descargan al silo si no están.
                        Con --base, indica de qué imagen sale ese fichero si el script
-                       no sabe deducirlo (te lo avisa).
+                       no sabe deducirlo (se lo avisa).
   --glusterfs          Construye una imagen base GlusterFS: crea la máquina con
                        glusterfs-server instalado, glusterd habilitado y el
                        machine-id vacío y, al terminar, la apaga y elimina el
@@ -316,9 +316,9 @@ Opciones:
                        --vcpus, --no-root, --no-virt-viewer, --no-ficha y --dry-run
                        (--limpiar sobra).
   --ip-inicial N       Último número de la IP del primer nodo del clúster (por defecto
-                       {ip_inicial}: .{ip_inicial} a .{ip_final}). Útil si el DHCP de tu red las ocupa.
+                       {ip_inicial}: .{ip_inicial} a .{ip_final}). Útil si el DHCP de su red las ocupa.
   --base FICHERO       Imagen del silo de la que hacer la copia COW (p.ej. una
-                       imagen base GlusterFS que ya tengas). Con --gluster-cluster
+                       imagen base GlusterFS que ya tenga). Con --gluster-cluster
                        se omite la fase 1 y los nodos parten de ella.
   --no-root            No habilita al usuario root (queda sin contraseña, como en
                        las máquinas que se crean a mano)
@@ -335,9 +335,9 @@ Opciones:
                        terminal (p.ej. desde otro script) son obligatorias: sin --si
                        no se elimina nada.
                        También crea sin preguntar el silo, la clave SSH y la red
-                       virtual si te faltan.
+                       virtual si le faltan.
   --red NOMBRE         Red virtual a usar (por defecto se busca {usuario}-red)
-  --prefijo PREFIJO    Sustituye a tu usuario en los nombres: dominio PREFIJO-MAQUINA
+  --prefijo PREFIJO    Sustituye a su usuario en los nombres: dominio PREFIJO-MAQUINA
                        y, en ese caso, también los discos (PREFIJO-MAQUINA.qcow2)
   --disco NOMBRE       Nombre del disco principal (por defecto MAQUINA.qcow2)
   --tam TAMAÑO         Tamaño del disco principal (por defecto {tam_defecto}, o el de la
@@ -346,23 +346,23 @@ Opciones:
   --vcpus N            vCPUs (por defecto {vcpus}; en el clúster, {vcpus_cluster} por nodo)
   --ssh-pass CONTRASEÑA
                        Da esa contraseña a 'administrador' y permite entrar por SSH
-                       escribiéndola (sin --ssh-pass, por SSH solo se entra con tu
+                       escribiéndola (sin --ssh-pass, por SSH solo se entra con su
                        clave pública). Solo caracteres ASCII. Mejor '--ssh-pass -':
-                       te la pide por teclado y no la ven los demás usuarios del
+                       se la pide por teclado y no la ven los demás usuarios del
                        servidor ni queda en el historial.
   --dry-run            Comprueba los datos y muestra lo que se haría, SIN crear nada
   --no-wait            No esperar a que cloud-init termine de configurar la máquina
                        (en el clúster solo afecta a los nodos: la base se espera siempre)
   -h, --help           Muestra esta ayuda
 
-Ver y eliminar lo que ya tienes:
-  --listar             Muestra tus máquinas (estado, IP, discos) y los discos del silo
+Ver y eliminar lo que ya tiene:
+  --listar             Muestra sus máquinas (estado, IP, discos) y los discos del silo
                        que no usa ninguna. No lleva MAQUINA.
   --eliminar MAQUINA...
                        Elimina esas máquinas con sus discos, sus ficheros cloud-init y
                        su ficha, previa confirmación. Nunca borra un disco que use otra máquina
                        ni una imagen de la que dependan otras copias.
-  --eliminar-todo      Elimina todas tus máquinas (las {usuario}-*) con sus discos y
+  --eliminar-todo      Elimina todas sus máquinas (las {usuario}-*) con sus discos y
                        ofrece borrar, en otra pregunta, los discos del silo que queden
                        sin máquina. Con --si, los borra sin preguntar.
   --version            Muestra la versión del script
@@ -372,17 +372,17 @@ Ver y eliminar lo que ya tienes:
                        terminal.
 
 En todas las máquinas:
-  - Usuario 'administrador' con tu clave pública ({pubkey}; si no
-    tienes ninguna, te ofrece crearla) y sudo sin contraseña. Sin contraseña propia salvo que uses --ssh-pass.
+  - Usuario 'administrador' con su clave pública ({pubkey}; si no
+    tiene ninguna, le ofrece crearla) y sudo sin contraseña. Sin contraseña propia salvo que use --ssh-pass.
     En las que salen de ubuntu-base (la base GlusterFS y sus nodos) se queda
     como en esa imagen: con la contraseña del boletín 1, que sudo pide; el
-    script solo le añade tu clave pública.
+    script solo le añade su clave pública.
   - Usuario 'root' con contraseña '{pass_consola}', solo para la consola
     (virsh console o virt-viewer); por SSH no puede entrar. Con --no-root,
     sin contraseña.
   - Consola gráfica activa (virt-viewer), salvo con --no-virt-viewer.
 
-Ejemplos (XXX es el tercer número de tu red virtual; lo ves en el resumen de --dry-run):
+Ejemplos (XXX es el tercer número de su red virtual; lo ve en el resumen de --dry-run):
   {orden} server1                                    # Ubuntu 24.04 con DHCP
   {orden} --imagen debian12 server1 192.168.XXX.2    # SERVER1 del boletín 1 (Debian 12)
   {orden} --extra-disks server1 192.168.XXX.2        # SERVER1 del boletín 2, epígrafe 2.1
@@ -450,7 +450,7 @@ def analizar_opciones(o, argv):
             raise FinProvision(0)
         elif a in OPCIONES_CON_VALOR:
             if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
-                fallar(11, "Falta el valor de la opción %s. Escríbelo a continuación, "
+                fallar(11, "Falta el valor de la opción %s. Escríbalo a continuación, "
                            "separado por un espacio: %s VALOR" % (a, a))
             valor = argv[i + 1]
             if valor == "":
@@ -473,15 +473,15 @@ def analizar_opciones(o, argv):
         # Opciones de la versión anterior: se explica qué ha cambiado
         elif a == "--enable-root":
             fallar(12, "La opción --enable-root ya no existe: root está habilitado por consola "
-                       "de forma predeterminada (contraseña %s); usa --no-root si no lo "
-                       "quieres." % PASS_CONSOLA)
+                       "de forma predeterminada (contraseña %s); use --no-root si no lo "
+                       "quiere." % PASS_CONSOLA)
         elif a == "--virt-viewer":
             fallar(12, "La opción --virt-viewer ya no existe: la consola gráfica está activa de "
-                       "forma predeterminada; usa --no-virt-viewer si no la quieres.")
+                       "forma predeterminada; use --no-virt-viewer si no la quiere.")
         elif a == "--user-pass":
             fallar(12, "La opción --user-pass ha sido sustituida por --ssh-pass CONTRASEÑA (o "
                        "'--ssh-pass -' para escribirla por teclado).\n"
-                       "Sin ella, 'administrador' no tiene contraseña y por SSH se entra con tu "
+                       "Sin ella, 'administrador' no tiene contraseña y por SSH se entra con su "
                        "clave; por consola entra root (contraseña %s)." % PASS_CONSOLA)
         elif a == "--":
             o.args += argv[i + 1:]
@@ -491,7 +491,7 @@ def analizar_opciones(o, argv):
             fallar(12, "La opción '%s' se escribe con un espacio, no con '=': %s %s"
                    % (nombre, nombre, valor))
         elif a.startswith("-"):
-            fallar(12, "Opción desconocida '%s'. Consulta la ayuda con -h." % a)
+            fallar(12, "Opción desconocida '%s'. Consulte la ayuda con -h." % a)
         else:
             o.args.append(a)
         i += 1
@@ -505,8 +505,8 @@ def avisar_contrasena_en_la_orden(o):
     usuario del servidor (con ps) mientras se ejecuta, y queda en el historial."""
     if o.ssh_pass_en_la_orden:
         avisar("Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
-               "mientras se ejecuta esta orden, y queda en tu historial. Para que no se vea, usa\n"
-               "'--ssh-pass -': te la pide por teclado.")
+               "mientras se ejecuta esta orden, y queda en su historial. Para que no se vea, use\n"
+               "'--ssh-pass -': se la pide por teclado.")
 
 
 def leer_contrasena():
@@ -580,7 +580,7 @@ def aplicar_examen(o):
                % (OPCION_EXAMEN, ", ".join(sobran), len(UNIDADES_POSIBLES_NODO)))
     if o.args:
         fallar(10, "Con %s no se indica MAQUINA ni IP (sobra: '%s'): crea %s.\n"
-                   "Las IPs van de la .%d en adelante (cámbialo con --ip-inicial N)."
+                   "Las IPs van de la .%d en adelante (cámbielo con --ip-inicial N)."
                % (OPCION_EXAMEN, " ".join(o.args), " ".join(CLUSTER_NODOS), o.cluster_ip_inicial))
     o.cluster = o.limpiar = True
     o.discos_nodo_opt = str(len(UNIDADES_POSIBLES_NODO))
@@ -590,7 +590,7 @@ def validar_modos(o):
     """Modos: --gluster-cluster, --listar, --eliminar, --eliminar-todo, --menu."""
     if sum((o.cluster, o.listar, o.eliminar, o.eliminar_todo, o.menu)) > 1:
         fallar(10, "--gluster-cluster, --listar, --eliminar, --eliminar-todo y --menu son "
-                   "modos distintos: usa solo uno.")
+                   "modos distintos: use solo uno.")
     if o.modo_gestion:
         if (o.extra_disks or o.glusterfs or o.limpiar or o.no_wait or o.no_root
                 or o.no_graficos or o.no_ficha or o.tam_explicito
@@ -603,7 +603,7 @@ def validar_modos(o):
                 orden = orden_provision()
                 fallar(10, "Falta el nombre de la máquina a eliminar: %s --eliminar MAQUINA "
                            "[MAQUINA...]\n(p.ej. %s --eliminar server1). Para ver las que "
-                           "tienes: %s --listar" % (orden, orden, orden))
+                           "tiene: %s --listar" % (orden, orden, orden))
             o.nombres = list(o.args)
             for m in o.nombres:
                 validar_nombre_corto(o, m)
@@ -616,10 +616,10 @@ def validar_modos(o):
                    "cuando cloud-init termine, así que es imprescindible esperar.")
     if o.discos_nodo_opt and not o.cluster:
         fallar(10, "--discos-nodo solo se aplica a --gluster-cluster. En una máquina suelta, "
-                   "usa --extra-disks.")
+                   "use --extra-disks.")
     if o.ip_inicial_opt and not o.cluster:
         fallar(10, "--ip-inicial solo se aplica a --gluster-cluster. En una máquina suelta, "
-                   "indica la IP después del nombre.")
+                   "indique la IP después del nombre.")
 
 
 def validar_nombre_corto(o, m):
@@ -634,14 +634,14 @@ def validar_nombre_corto(o, m):
     if m.lower().startswith(pref.lower() + "-"):
         # ${m#"${m%%-*}-"}: lo que hay tras el primer guion
         fallar(20, "El nombre de máquina '%s' ya empieza por '%s-': el dominio sería '%s-%s'.\n"
-                   "Indica solo el nombre corto (p.ej. '%s'); '%s-' lo antepone el script."
+                   "Indique solo el nombre corto (p.ej. '%s'); '%s-' lo antepone el script."
                % (m, pref, pref, m, m.split("-", 1)[1], pref))
 
 
 def validar_cluster(o):
     if o.args:
         fallar(10, "Con --gluster-cluster no se indica MAQUINA ni IP: los nombres (%s, %s) son "
-                   "fijos\ny las IPs van de la .%d en adelante (cámbialo con --ip-inicial N)."
+                   "fijos\ny las IPs van de la .%d en adelante (cámbielo con --ip-inicial N)."
                % (CLUSTER_BASE, " ".join(CLUSTER_NODOS), o.cluster_ip_inicial))
     if o.disco_opt:
         fallar(10, "La opción --disco no se aplica a --gluster-cluster: los discos se llaman "
@@ -652,7 +652,7 @@ def validar_cluster(o):
     if o.ip_inicial_opt:
         n = decimal(o.ip_inicial_opt)
         if n is None or n < 2 or n > 250:
-            fallar(13, "La IP inicial '%s' no es válida: indica el último número de la IP del "
+            fallar(13, "La IP inicial '%s' no es válida: indique el último número de la IP del "
                        "primer nodo (de 2 a 250)." % o.ip_inicial_opt)
         o.cluster_ip_inicial = n
 
@@ -662,17 +662,17 @@ def validar_maquina(o):
     if not o.args:
         fallar(10, "Falta el nombre de la máquina.\n"
                    "Uso: %s [opciones] MAQUINA [IP]      (p.ej. %s server1)\n"
-                   "Consulta la ayuda con -h. En el servidor de la asignatura también puedes\n"
+                   "Consulte la ayuda con -h. En el servidor de la asignatura también puede\n"
                    "ejecutarlo sin argumentos desde una terminal: se abre un asistente con "
                    "menús." % (orden, orden))
     if len(o.args) > 2:
         fallar(10, "Sobran parámetros: '%s'.\n"
                    "Parece la sintaxis de la versión anterior. Ahora solo se indica el nombre "
                    "corto\nde la máquina y, opcionalmente, la IP; el disco y la red se deducen "
-                   "de tu usuario:\n"
+                   "de su usuario:\n"
                    "  %s [opciones] MAQUINA [IP]      (p.ej. %s --extra-disks server1 "
                    "192.168.XXX.2)\n"
-                   "Consulta la ayuda con -h." % (" ".join(o.args), orden, orden))
+                   "Consulte la ayuda con -h." % (" ".join(o.args), orden, orden))
     o.maquina = o.args[0]
     o.ip = o.args[1] if len(o.args) > 1 else ""
     validar_nombre_corto(o, o.maquina)
@@ -684,7 +684,7 @@ def validar_maquina(o):
                    "server1)." % o.maquina)
     if o.glusterfs and o.ip:
         fallar(10, "Con --glusterfs no se indica IP: la máquina es provisional (se elimina al "
-                   "terminar)\ny la IP la reciben las copias que hagas de %s.qcow2." % o.maquina)
+                   "terminar)\ny la IP la reciben las copias que haga de %s.qcow2." % o.maquina)
 
 
 def validar_valores(o):
@@ -707,17 +707,17 @@ def validar_valores(o):
     # ${TAM_DISCO^^} con LC_ALL=C: solo pasa a mayúsculas las letras ASCII
     tam = "".join(c.upper() if "a" <= c <= "z" else c for c in o.tam_disco)
     if re.fullmatch(r"[0-9]+[MGT]", tam) is None or int(tam[:-1], 10) == 0:
-        fallar(15, "El tamaño de disco '%s' no es válido. Indícalo como 40G, 20G, 512M..." % tam)
+        fallar(15, "El tamaño de disco '%s' no es válido. Indíquelo como 40G, 20G, 512M..." % tam)
     o.tam_disco = "%d%s" % (int(tam[:-1], 10), tam[-1])
 
     if o.red_opt and NOMBRE_FICHERO_RE.fullmatch(o.red_opt) is None:
-        fallar(40, "El nombre de red '%s' no es válido. Consulta tus redes con: "
+        fallar(40, "El nombre de red '%s' no es válido. Consulte sus redes con: "
                    "virsh net-list --all" % o.red_opt)
     if o.disco_opt and NOMBRE_FICHERO_RE.fullmatch(o.disco_opt) is None:
-        fallar(16, "El nombre de disco '%s' no es válido. Indica solo el nombre del fichero "
+        fallar(16, "El nombre de disco '%s' no es válido. Indique solo el nombre del fichero "
                    "(sin rutas), p.ej. server1.qcow2." % o.disco_opt)
     if o.base_opt and NOMBRE_FICHERO_RE.fullmatch(o.base_opt) is None:
-        fallar(16, "El nombre de imagen '%s' (--base) no es válido. Indica solo el nombre del "
+        fallar(16, "El nombre de imagen '%s' (--base) no es válido. Indique solo el nombre del "
                    "fichero del silo (sin rutas), p.ej. gluster-base.qcow2." % o.base_opt)
     elegir_imagen(o)
 
@@ -738,8 +738,8 @@ def validar_valores(o):
     # de no usar tildes ni caracteres del alfabeto español.
     if any(c != "\n" and not " " <= c <= "~" for c in o.ssh_pass):
         fallar(14, "La contraseña contiene caracteres no ASCII (tildes, ñ, etc.).\n"
-                   "No podrías teclearla en la consola de la máquina virtual.\n"
-                   "Usa solo letras sin tilde, números y signos básicos.")
+                   "No podría teclearla en la consola de la máquina virtual.\n"
+                   "Use solo letras sin tilde, números y signos básicos.")
 
 
 def validar_entorno_numerico(o):
@@ -781,10 +781,10 @@ def validar_entorno(o):
     faltan = [c for c in ("qemu-img", "virsh", "virt-install") if shutil.which(c) is None]
     if faltan:
         fallar(38, "No se encuentran estas herramientas necesarias: %s\n"
-                   "Avisa al administrador del servidor." % " ".join(faltan))
+                   "Avise al administrador del servidor." % " ".join(faltan))
     if not virsh_ok("list", "--name"):
         fallar(38, "No se puede conectar con libvirt (virsh).\n"
-                   "¿Estás en el servidor de la asignatura? Prueba: virsh list --all")
+                   "¿Está en el servidor de la asignatura? Pruebe: virsh list --all")
     # El asistente comprueba el silo, la red y la clave (y ofrece crearlos)
     # antes de las pantallas de crear (Asistente.entorno_listo)
     if o.menu:
@@ -844,7 +844,7 @@ def detectar_red(o):
     if o.red_opt:
         if not red_existe(o.red_opt):
             fallar(40, "La red '%s' (--red) no existe.\n"
-                       "Consulta las redes disponibles con: virsh net-list --all" % o.red_opt)
+                       "Consulte las redes disponibles con: virsh net-list --all" % o.red_opt)
         nombre = o.red_opt
     else:
         candidatas = redes_del_usuario(o)
@@ -853,17 +853,17 @@ def detectar_red(o):
         elif len(candidatas) == 1:
             nombre = candidatas[0]
         elif not candidatas:
-            fallar(40, "No encuentro ninguna red virtual con tu nombre de usuario ('%s').\n"
-                       "Crea tu red virtual con el nombre '%s-red', o indica cuál usar con: "
+            fallar(40, "No encuentro ninguna red virtual con su nombre de usuario ('%s').\n"
+                       "Cree su red virtual con el nombre '%s-red', o indique cuál usar con: "
                        "--red NOMBRE\nRedes existentes: virsh net-list --all"
                    % (o.usuario, o.usuario))
         else:
-            fallar(44, "Hay varias redes virtuales con tu nombre de usuario: %s\n"
-                       "Indica cuál usar con: --red NOMBRE" % " ".join(candidatas))
+            fallar(44, "Hay varias redes virtuales con su nombre de usuario: %s\n"
+                       "Indique cuál usar con: --red NOMBRE" % " ".join(candidatas))
     # La red tiene que estar activa para que virt-install pueda conectar la máquina
     if not red_activa(nombre):
         fallar(45, "La red '%s' existe pero está inactiva.\n"
-                   "Actívala con:            virsh net-start %s\n"
+                   "Actívela con:            virsh net-start %s\n"
                    "Para que arranque sola:  virsh net-autostart %s" % (nombre, nombre, nombre))
     return nombre
 
@@ -872,12 +872,12 @@ def cargar_red(nombre):
     """Los datos reales de la red (virsh net-dumpxml), en lugar de dar por
     supuesta la configuración del manual (192.168.X.0/24, pasarela en .1 y
     DHCP en .128-.254): así funciona igual con redes de otra topología."""
-    pista = ("\nRevisa su definición con: virsh net-dumpxml %s\n"
-             "Si no ves el problema, avisa a tu profesor con esa salida." % nombre)
+    pista = ("\nRevise la definición de la red con: virsh net-dumpxml %s\n"
+             "Si no ve el problema, avise a su profesor con esa salida." % nombre)
     codigo, xml, _ = virsh("net-dumpxml", nombre)
     if codigo != 0:
         fallar(40, "La red '%s' no existe.\n"
-                   "Consulta las redes disponibles con: virsh net-list --all" % nombre)
+                   "Consulte las redes disponibles con: virsh net-list --all" % nombre)
     datos = analizar_xml_red(xml)
     if datos is None:
         fallar(43, "No se ha podido determinar la configuración IPv4 de la red '%s'.%s"
@@ -916,15 +916,15 @@ def orden_examen(o):
 def remedio_ip(o):
     """Final de los mensajes de IP: qué puede hacer el alumno."""
     if not o.cluster:
-        return "También puedes omitir el parámetro IP para que la máquina use DHCP."
+        return "También puede omitir el parámetro IP para que la máquina use DHCP."
     n = o.red.primer_hueco(len(CLUSTER_NODOS))
     if n is not None:
         return ("Para el clúster hacen falta %d IPs fijas seguidas. Hay hueco a partir de la "
                 ".%d:\n  %s %s --ip-inicial %d"
                 % (len(CLUSTER_NODOS), n, orden_provision(),
                    orden_examen(o) if o.examen else "--gluster-cluster", n))
-    return ("Para el clúster hacen falta %d IPs fijas seguidas y tu red no tiene ningún hueco "
-            "así.\nReduce el rango DHCP de tu red (virsh net-edit %s; p.ej. que empiece en la "
+    return ("Para el clúster hacen falta %d IPs fijas seguidas y su red no tiene ningún hueco "
+            "así.\nReduzca el rango DHCP de su red (virsh net-edit %s; p.ej. que empiece en la "
             ".128)." % (len(CLUSTER_NODOS), o.red.nombre))
 
 
@@ -945,11 +945,11 @@ def validar_ip_fija(o, ip):
         fallar(41, "La IP '%s' es la dirección de red o la de difusión de '%s'. No se puede "
                    "asignar a una máquina." % (ip, red.nombre))
     if n == ip_a_entero(red.pasarela):
-        fallar(41, "La IP '%s' es la pasarela de la red '%s'. Elige otra." % (ip, red.nombre))
+        fallar(41, "La IP '%s' es la pasarela de la red '%s'. Elija otra." % (ip, red.nombre))
     for inicio, fin in red.rangos:
         if ip_a_entero(inicio) <= n <= ip_a_entero(fin):
             fallar(42, "La IP '%s' está dentro del rango DHCP de la red '%s' (%s - %s).\n"
-                       "Si se la asignas de forma fija, el servidor DHCP puede entregársela a "
+                       "Si se la asigna de forma fija, el servidor DHCP puede entregársela a "
                        "otra máquina.\nPasarela : %s\nIPs libres para asignación fija:\n%s\n\n%s"
                    % (ip, red.nombre, inicio, fin, red.pasarela, ips_libres(o), remedio_ip(o)))
     for reserva in red.reservas:
@@ -984,9 +984,9 @@ def comprobar_ip_en_uso(o, ip, vm):
             else:
                 orden = "%s --prefijo %s --eliminar %s" % (
                     orden_provision(), dominio.split("-", 1)[0], dominio.split("-", 1)[-1])
-            fallar(42, "La IP '%s' ya la tiene asignada tu máquina '%s'. Dos máquinas con la "
+            fallar(42, "La IP '%s' ya la tiene asignada su máquina '%s'. Dos máquinas con la "
                        "misma IP no se pueden comunicar.\n"
-                       "Elige otra IP, o elimina antes esa máquina: %s\n"
+                       "Elija otra IP, o elimine antes esa máquina: %s\n"
                        "IPs libres para asignación fija:\n%s" % (ip, dominio, orden, ips_libres(o)))
     if (not propia and shutil.which("ping")
             and ejecutar(["ping", "-c1", "-W1", ip])[0] == 0):
@@ -995,14 +995,14 @@ def comprobar_ip_en_uso(o, ip, vm):
             # cambiaría las del control
             orden = "%s %s" % (orden_provision(), prefijo_en_orden(o))
             fallar(42, "Algo responde ya en la IP '%s', que es la de '%s': casi seguro, una "
-                       "máquina tuya\nhecha a mano. Mira cuál es, elimínala con sus discos y "
-                       "repite la orden:\n"
+                       "máquina suya\nhecha a mano. Mire cuál es, elimínela con sus discos y "
+                       "repita la orden:\n"
                        "  %s--listar\n"
                        "  %s--eliminar MAQUINA [MAQUINA...]\n"
-                       "Si no sale ahí, búscala con: virsh list --all" % (ip, vm, orden, orden))
-        fallar(42, "Algo responde ya en la IP '%s' (otra máquina de tu red virtual, o creada a "
-                   "mano).\nSi se la asignas también a '%s', ninguna de las dos funcionará "
-                   "bien. Elige otra IP.\nIPs libres para asignación fija:\n%s\n\n%s"
+                       "Si no sale ahí, búsquela con: virsh list --all" % (ip, vm, orden, orden))
+        fallar(42, "Algo responde ya en la IP '%s' (otra máquina de su red virtual, o creada a "
+                   "mano).\nSi se la asigna también a '%s', ninguna de las dos funcionará "
+                   "bien. Elija otra IP.\nIPs libres para asignación fija:\n%s\n\n%s"
                % (ip, vm, ips_libres(o), remedio_ip(o)))
 
 
@@ -1072,7 +1072,7 @@ def conservar_ficheros_de(o, dudosos):
     nombres = [d[len(o.prefijo_dominio) + 1:] for d in dudosos]
     avisar("  - se conservan sus discos y sus ficheros cloud-init (una máquina sin sus discos\n"
            "    no se puede arrancar ni eliminar bien). Después, %s con:\n"
-           "      %s %s--eliminar %s" % ("elimínalas" if len(nombres) > 1 else "elimínala",
+           "      %s %s--eliminar %s" % ("elimínelas" if len(nombres) > 1 else "elimínela",
                                          orden_provision(), prefijo_en_orden(o), " ".join(nombres)))
     for ruta in o.discos_creados + o.dirs_creados:
         if es_suyo(ruta) and os.path.lexists(ruta):
@@ -1085,7 +1085,7 @@ def revertir_cambios(o):
     if not o.dominios_creados and not o.discos_creados:
         return
     avisar()
-    avisar("Deshaciendo lo que se había creado en esta ejecución (espera a que termine):")
+    avisar("Deshaciendo lo que se había creado en esta ejecución (espere a que termine):")
     libvirt_contesta = True
     # Las que pueden seguir definidas: sus discos no se borran
     dudosos = []
@@ -1132,9 +1132,9 @@ def revertir_cambios(o):
         if o.examen:
             avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
-            avisar("    puedes reutilizarla con --base %s" % nombre)
+            avisar("    puede reutilizarla con --base %s" % nombre)
     if o.examen and o.eliminado_antes:
-        avisar("  (lo que existía antes se eliminó al empezar, como te avisó: repite la orden)")
+        avisar("  (lo que existía antes se eliminó al empezar, como se le avisó: repita la orden)")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 
@@ -1156,13 +1156,13 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False, salida_cerrada=Fal
         avisar()
         avisar("ERROR: el script ha terminado de forma inesperada (código %d)." % codigo)
         if ruta_del_registro():
-            avisar("       Avisa a tu profesor con la orden que has usado y el fichero %s"
+            avisar("       Avise a su profesor con la orden que ha usado y el fichero %s"
                    % ruta_del_registro())
         else:
-            avisar("       Si el problema persiste, avisa a tu profesor indicando el comando "
+            avisar("       Si el problema persiste, avise a su profesor indicando el comando "
                    "usado.")
     if o.creacion_completa:
-        avisar("Lo creado se conserva: no se deshace nada. Comprueba su estado con:")
+        avisar("Lo creado se conserva: no se deshace nada. Compruebe su estado con:")
         avisar("  virsh list --all")
         # Interrumpido, o libvirt ha dejado de contestar durante la espera,
         # antes de quitar el medio a alguna
@@ -1170,7 +1170,7 @@ def al_salir(o, codigo, interrumpido=False, inesperado=False, salida_cerrada=Fal
         if sin_expulsar and (interrumpido or salida_cerrada or codigo == 38):
             avisar("OJO: no se ha expulsado el medio de cloud-init y la máquina se apagará en su "
                    "primer")
-            avisar("     reinicio. Cuando termine de configurarse, apágala y arráncala desde fuera")
+            avisar("     reinicio. Cuando termine de configurarse, apáguela y arránquela desde fuera")
             avisar("     (virsh shutdown NOMBRE; virsh start NOMBRE) antes de tomar instantáneas.")
     else:
         revertir_cambios(o)

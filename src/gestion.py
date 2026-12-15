@@ -104,9 +104,9 @@ def descripcion_discos(o, discos):
 def descripcion_disco_suelto(o, ruta):
     """Qué es un disco del silo que no usa ninguna máquina."""
     if ruta == o.silo + "/" + IMAGEN_NOBLE:
-        return "imagen cloud de Ubuntu 24.04: de ella salen las máquinas (no la borres)"
+        return "imagen cloud de Ubuntu 24.04: de ella salen las máquinas (no la borre)"
     if ruta == o.silo + "/" + IMAGEN_DEBIAN:
-        return "imagen cloud de Debian 12: de ella salen las máquinas (no la borres)"
+        return "imagen cloud de Debian 12: de ella salen las máquinas (no la borre)"
     partes = []
     respaldo = respaldo_de(o, ruta)
     if respaldo:
@@ -123,7 +123,7 @@ def listar_maquinas(o):
     cargar_respaldos(o)
     dominios = dominios_propios(o)
     if not dominios:
-        print("No tienes máquinas (dominios que empiecen por %s-)." % o.prefijo_dominio)
+        print("No tiene máquinas (dominios que empiecen por %s-)." % o.prefijo_dominio)
     else:
         print("Máquinas %s-* (%d):" % (o.prefijo_dominio, len(dominios)))
         for d in dominios:
@@ -176,8 +176,8 @@ def planificar_eliminacion(o, nombres):
         habia = False
         if virsh_ok("dominfo", vm) and not dominio_en_silo(o, vm):
             # Se llama como las tuyas, pero sus discos no están en tu silo
-            plan.conservados.append("máquina %s: sus discos no están en tu silo (no la ha "
-                                    "creado este script para ti)" % vm)
+            plan.conservados.append("máquina %s: sus discos no están en su silo (no la ha "
+                                    "creado este script para usted)" % vm)
             habia = True
         elif virsh_ok("dominfo", vm):
             plan.dominios.append(vm)
@@ -313,9 +313,9 @@ def fallar_si_no_se_eliminaron(o, plan, repetir, sueltos=()):
                                           " (imagen base de un disco que se conserva)")
     sin_nombre = [f for d, _ in plan.fallidas for f in plan.sin_su_nombre.get(d, [])
                   if os.path.lexists(f)]
-    msg += "\nRepite la orden, que vuelve a intentarlo con todo:"
+    msg += "\nRepita la orden, que vuelve a intentarlo con todo:"
     msg += "\n  %s %s%s" % (orden_provision(), prefijo_en_orden(o), repetir)
-    msg += "\nSi vuelve a fallar, elimina %s a mano y repite después esa orden:" % (
+    msg += "\nSi vuelve a fallar, elimine %s a mano y repita después esa orden:" % (
         "las máquinas" if varias else "la máquina")
     msg += "".join("\n  %s" % orden_undefine(d) for d, _ in plan.fallidas)
     if sin_nombre:
@@ -339,7 +339,7 @@ def eliminar_maquinas(o, nombres):
                 x, o.prefijo_dominio, x)
         for x in plan.conservados:
             msg += "\n  %s (se conserva)." % x
-        msg += "\nPara ver lo que tienes: %s --listar" % orden_provision()
+        msg += "\nPara ver lo que tiene: %s --listar" % orden_provision()
         fallar(22, msg)
 
     mostrar_plan_eliminacion(o, plan)

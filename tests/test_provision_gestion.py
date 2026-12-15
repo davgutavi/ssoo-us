@@ -120,7 +120,7 @@ class TestEliminar(unittest.TestCase):
         self.assertEqual(plan.ficheros, [s.ruta("server1.qcow2"), s.ruta("server1-vdb.qcow2")])
         self.assertEqual(plan.dirs, [s.ruta("cloudinit-alu0000-server1.dry-run")])
         self.assertEqual(len(plan.conservados), 1)
-        self.assertIn("máquina alu0000-ajena: sus discos no están en tu silo", plan.conservados[0])
+        self.assertIn("máquina alu0000-ajena: sus discos no están en su silo", plan.conservados[0])
         self.assertEqual(plan.sin_nada, ["nada"])
 
     def test_nada_que_eliminar_error_22(self):
@@ -243,7 +243,7 @@ class TestSiUnaMaquinaNoSePuedeEliminar(unittest.TestCase):
         self.assertIn("\n  disco    %s (imagen base de un disco que se conserva)\n" % base, m)
         # También gluster-base, que se ha conservado; server3 ya no tiene nada
         self.assertIn("\n  %s --eliminar server1 server2 gluster-base\n" % su.orden_provision(), m)
-        self.assertIn("elimina las máquinas a mano", m)
+        self.assertIn("elimine las máquinas a mano", m)
         self.assertIn("\n  %s\n  %s\n" % (su.orden_undefine("alu0000-server1"),
                                             su.orden_undefine("alu0000-server2")), m)
         # El disco sin su nombre no lo encontraría --eliminar una vez eliminada la máquina

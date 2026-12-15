@@ -460,12 +460,12 @@ def comprobar_meta_data(texto, uvus, maquina):
     esperado = "%s-%s" % (uvus, maquina) if maquina else None
     if iid is None:
         rs.append(aviso("meta-data no tiene instance-id",
-                        arreglo="instance-id: %s" % (esperado or "<uvus>-serverX"),
+                        arreglo="instance-id: %s" % (esperado or "SU_USUARIO-serverX"),
                         seccion=sec))
     elif "su_usuario" in str(iid):
         rs.append(aviso("El instance-id de meta-data es el texto de ejemplo del manual",
                         detalle=["Tiene: %s" % iid],
-                        arreglo="instance-id: %s" % (esperado or "<uvus>-serverX"),
+                        arreglo="instance-id: %s" % (esperado or "SU_USUARIO-serverX"),
                         seccion=sec))
     elif esperado and str(iid) != esperado:
         rs.append(aviso("El instance-id de meta-data no es %s" % esperado,

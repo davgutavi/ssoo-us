@@ -70,7 +70,7 @@ setup() {
     run bash "$SCRIPT" --dry-run --ssh-pass Secreta1 server1
     assert_success
     assert_output --partial "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor"
-    assert_output --partial "'--ssh-pass -': te la pide por teclado."
+    assert_output --partial "'--ssh-pass -': se la pide por teclado."
     # Creando la máquina de verdad, antes que nada
     run bash "$SCRIPT" --ssh-pass Secreta1 web
     assert_success

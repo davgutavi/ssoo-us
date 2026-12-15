@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Pruebas de equivalencia: la misma orden con ci-provision.sh y con
-«ssoo-us provision» tiene que dar la misma salida, los mismos errores, el mismo
-código y los mismos efectos.
+«ssoo-us provision» tiene que dar el mismo código y los mismos efectos y, con
+--textos, la misma salida y los mismos errores.
 
-    python3 tools/equivalencia.py [--fase N] [-v] [RUTA_DE_CI_PROVISION_SH]
+    python3 tools/equivalencia.py [--fase N] [-v] [--textos] [RUTA_DE_CI_PROVISION_SH]
+
+Sin --textos no se comparan los mensajes ni el contenido de los ficheros de
+texto (solo su nombre y sus permisos): ssoo-us trata al alumno de usted y
+ci-provision.sh de tú, así que esos textos no coinciden.
 
 Por defecto, ../ci-provision/ci-provision.sh, con el bash del PATH (tiene que
 ser bash 4 o posterior). Los tests de bats solo miran trozos de la salida;
@@ -17,9 +21,9 @@ pueden usar las funciones de helpers.bash y «programa ARGS», que lanza la
 misma implementación que se está probando: así se preparan los casos de varios
 pasos, como crear una máquina y después repetirla con --limpiar). Se comparan:
 
-  - el código, la salida y los errores;
-  - los ficheros que quedan en el HOME (nombre, permisos y contenido de los de
-    texto);
+  - el código y, con --textos, la salida y los errores;
+  - los ficheros que quedan en el HOME (nombre, permisos y, con --textos,
+    contenido de los de texto);
   - las máquinas que quedan en el libvirt simulado ($MOCK_STATE/dominios);
   - el registro de llamadas a los mocks ($MOCK_STATE/log), salvo en los casos
     marcados con «registro: False», en los que el número de consultas depende
@@ -508,9 +512,9 @@ def ejecutar_caso(directorio, programa, args, extra, preparacion, senal=None):
     return p.returncode, salida.decode("utf-8", "replace"), errores.decode("utf-8", "replace")
 
 
-def estado(directorio, con_registro=True):
-    """Los ficheros del HOME (nombre y, si es texto, contenido) y el registro
-    de los mocks."""
+def estado(directorio, con_registro=True, con_textos=True):
+    """Los ficheros del HOME (nombre, permisos y, si es texto y con_textos,
+    contenido) y el registro de los mocks."""
     resultado = {}
     home = os.path.join(directorio, "home")
     for raiz, dirs, ficheros in os.walk(home):
@@ -526,6 +530,8 @@ def estado(directorio, con_registro=True):
                 datos = f.read(4096)
             if b"\0" in datos:
                 resultado[clave] = modo + " (binario)"
+            elif not con_textos:
+                resultado[clave] = modo + " (texto)"
             else:
                 resultado[clave] = modo + " " + datos.decode("utf-8", "replace")
     dominios = os.path.join(directorio, "mock", "dominios")
@@ -590,13 +596,13 @@ OPCIONES_DE_DISCO = re.compile(
 
 
 # Lo que ssoo-us añade al aviso de la marcha atrás (DESARROLLO.md)
-ESPERA_A_QUE_TERMINE = " (espera a que termine):"
+ESPERA_A_QUE_TERMINE = " (espere a que termine):"
 
 # El aviso de --ssh-pass CONTRASEÑA (DESARROLLO.md)
 AVISO_CONTRASENA = (
     "Aviso: la contraseña de --ssh-pass la pueden ver los demás usuarios del servidor\n"
-    "mientras se ejecuta esta orden, y queda en tu historial. Para que no se vea, usa\n"
-    "'--ssh-pass -': te la pide por teclado.\n")
+    "mientras se ejecuta esta orden, y queda en su historial. Para que no se vea, use\n"
+    "'--ssh-pass -': se la pide por teclado.\n")
 
 
 def sin_lo_propio(b, ea, eb):
@@ -608,7 +614,8 @@ def sin_lo_propio(b, ea, eb):
          OPCIONES_DE_DISCO.sub(r"\1", b[2]).replace(ESPERA_A_QUE_TERMINE, ":")
          .replace(AVISO_CONTRASENA, "", 1))
     eb = {k: OPCIONES_DE_DISCO.sub(r"\1", v) for k, v in eb.items()
-          if not (k.endswith("-ficha.txt") and v.startswith("0o600 Ficha de"))}
+          if not (k.endswith("-ficha.txt")
+                  and (v.startswith("0o600 Ficha de") or v == "0o600 (texto)"))}
     if REGISTRO in ea and REGISTRO in eb and \
             eb[REGISTRO].count(LISTA_DE_REDES) == ea[REGISTRO].count(LISTA_DE_REDES) + 1:
         # La de más va justo antes de la otra (en la preparación puede haber más)
@@ -624,10 +631,12 @@ def sin_lo_propio(b, ea, eb):
 
 def main():
     argv = sys.argv[1:]
-    fase, detalle = 99, False
-    while argv[:1] in (["--fase"], ["-v"]):
+    fase, detalle, textos = 99, False, False
+    while argv[:1] in (["--fase"], ["-v"], ["--textos"]):
         if argv[0] == "--fase":
             fase, argv = int(argv[1]), argv[2:]
+        elif argv[0] == "--textos":
+            textos, argv = True, argv[1:]
         else:
             detalle, argv = True, argv[1:]
     script = os.path.abspath(argv[0] if argv else
@@ -642,16 +651,18 @@ def main():
             con_registro, senal = opciones.get("registro", True), opciones.get("senal")
             conocida = opciones.get("conocida")
             a = ejecutar_caso(directorio, ["bash", script], args, extra, preparacion, senal)
-            ea = estado(directorio, con_registro)
+            ea = estado(directorio, con_registro, textos)
             b = ejecutar_caso(directorio, [sys.executable, SSOO_US, "provision"], args, extra,
                               preparacion, senal)
-            eb = estado(directorio, con_registro)
+            eb = estado(directorio, con_registro, textos)
             orden_b = SSOO_US + " provision"
             a = (a[0], normalizar(a[1], script), normalizar(a[2], script))
             b = (b[0], normalizar(b[1], orden_b), normalizar(b[2], orden_b))
             ea = {k: normalizar(v, script) for k, v in ea.items()}
             eb = {k: normalizar(v, orden_b) for k, v in eb.items()}
             b, eb = sin_lo_propio(b, ea, eb)
+            if not textos:
+                a, b = (a[0], "", ""), (b[0], "", "")
             if a[0] in (98, 99):
                 print("? %r: la preparación ha fallado (%d)\n%s" % (args, a[0], a[2]))
                 distintos += 1

@@ -40,7 +40,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     dominio_existe "${USUARIO}-server1"
     [ -e "$SILO/server1-vdg.qcow2" ]
     [ "$(qinfo "$SILO/server1.qcow2" '."backing-filename"')" = "noble-server-cloudimg-amd64.img" ]
-    [ "$(grep -c '^menu: ¿Qué quieres hacer?' "$SSOO_US_ASISTENTE_REGISTRO")" -eq 2 ]
+    [ "$(grep -c '^menu: ¿Qué quiere hacer?' "$SSOO_US_ASISTENTE_REGISTRO")" -eq 2 ]
     # El resumen queda en la ficha, que solo puede leer su dueño
     local ficha="$SILO/server1-ficha.txt"
     assert_output --partial "Estos datos quedan guardados en $ficha"
@@ -70,7 +70,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion cluster "" limpiar si salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    pantalla "elegir_uno: Ya tienes gluster-base.qcow2 en el silo. | *usar="
+    pantalla "elegir_uno: Ya tiene gluster-base.qcow2 en el silo. | *usar="
     assert_output --partial "→ $ORDEN --gluster-cluster --base gluster-base.qcow2 --limpiar"
 }
 
@@ -80,7 +80,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion basica "<atrás>" cluster "<atrás>" salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    [ "$(grep -c "^confirmar: No tienes clave SSH ($HOME/.ssh/id_rsa)" "$SSOO_US_ASISTENTE_REGISTRO")" -eq 2 ]
+    [ "$(grep -c "^confirmar: No tiene clave SSH ($HOME/.ssh/id_rsa)" "$SSOO_US_ASISTENTE_REGISTRO")" -eq 2 ]
     ! pantalla "Nombre corto de la máquina" || false
     [ ! -e "$HOME/.ssh/id_rsa" ]
     [ "$(llamadas '^virt-install')" -eq 0 ]
@@ -101,7 +101,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion basica "" salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    ! pantalla "confirmar: No tienes clave SSH" || false
+    ! pantalla "confirmar: No tiene clave SSH" || false
     pantalla "ssh-keygen -y -f $HOME/.ssh/id_rsa > $HOME/.ssh/id_rsa.pub"
 }
 
@@ -125,7 +125,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     pantalla "| *extra-disks=Seis discos extra vdb..vdg de 40G ; ssh-pass="
     assert_output --partial "→ $ORDEN --si --extra-disks server1 192.168.7.2"
     assert_output --partial "→ $ORDEN --si --eliminar server1"
-    pantalla "elegir_varios: Marca las máquinas a eliminar (con sus discos y sus ficheros cloud-init): | server1=server1  (en ejecución)"
+    pantalla "elegir_varios: Marque las máquinas a eliminar (con sus discos y sus ficheros cloud-init): | server1=server1  (en ejecución)"
     [ ! -d "$MOCK_STATE/dominios/${USUARIO}-server1" ]
     [ ! -e "$SILO/server1-vdb.qcow2" ]
     # Y su ficha, con ella
@@ -148,9 +148,9 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion basica server1 fija 192.168.7.200 "" 192.168.7.5 "" 192.168.7.6 "" "" si salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    pantalla "texto: IP fija de la máquina, dentro de tu red virtual. / IPs libres de tu red: /   192.168.7.2 - 192.168.7.127 | inicial=192.168.7.2"
+    pantalla "texto: IP fija de la máquina, dentro de su red virtual. / IPs libres de su red: /   192.168.7.2 - 192.168.7.127 | inicial=192.168.7.2"
     pantalla "aviso: La IP '192.168.7.200' está dentro del rango DHCP"
-    pantalla "También puedes volver atrás y elegir DHCP."
+    pantalla "También puede volver atrás y elegir DHCP."
     pantalla "| inicial=192.168.7.200"
     pantalla "aviso: Algo responde ya en la IP '192.168.7.5'"
     assert_output --partial "→ $ORDEN server1 192.168.7.6"
@@ -165,7 +165,7 @@ pantalla() {   # pantalla TEXTO: alguna pantalla lo ha mostrado
     guion listar "m:${USUARIO}-server1" "" "d:$SILO/glusterbase.qcow2" "" "<atrás>" salir
     run bash "$SCRIPT" --menu </dev/null
     assert_success
-    pantalla "menu: Tus máquinas virtuales y los discos del silo."
+    pantalla "menu: Sus máquinas virtuales y los discos del silo."
     grep -qE -- "m:${USUARIO}-server1=server1 +en ejecución +192\.168\.7\.[0-9]+ +7 disco\(s\)" "$SSOO_US_ASISTENTE_REGISTRO"
     pantalla "d:$SILO/glusterbase.qcow2=glusterbase.qcow2  [sin máquina] copia de debian12.qcow2"
     pantalla "Máquina : ${USUARIO}-server1   (hostname: server1)"

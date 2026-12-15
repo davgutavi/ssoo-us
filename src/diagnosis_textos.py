@@ -41,7 +41,7 @@ def _ctx(clave, defecto):
 
 
 def nombre_de_maquina():
-    return "%s-%s" % (_ctx("uvus", "<uvus>"), _ctx("maquina", "serverX"))
+    return "%s-%s" % (_ctx("uvus", "SU_USUARIO"), _ctx("maquina", "serverX"))
 
 
 def orden_crear_disco(maquina=None):
@@ -51,7 +51,7 @@ def orden_crear_disco(maquina=None):
 
 def orden_virt_install(uvus=None, maquina=None):
     """La orden del manual (5.4.2), con los nombres del alumno."""
-    uvus = uvus or _ctx("uvus", "<uvus>")
+    uvus = uvus or _ctx("uvus", "SU_USUARIO")
     maquina = maquina or _ctx("maquina", "serverX")
     return ("virt-install --name=%s-%s --cloud-init user-data=user-data,"
             "meta-data=meta-data,network-config=network-config --ram=2048 --vcpus=2 "
@@ -70,7 +70,7 @@ def pasos_rehacer(corregir=None, uvus=None, maquina=None):
 
     corregir: lo que hay que corregir antes (un texto), si hay algo. uvus y
     maquina: si no se indican, los de CONTEXTO."""
-    uvus = uvus or _ctx("uvus", "<uvus>")
+    uvus = uvus or _ctx("uvus", "SU_USUARIO")
     maquina = maquina or _ctx("maquina", "serverX")
     nombre = "%s-%s" % (uvus, maquina)
     ip = _ctx("ip", "192.168.XXX.YYY")

@@ -122,7 +122,7 @@ def sustituida(o, vm):
     o.paradas[vm] = "eliminada"
     limpiar_linea()
     print("AVISO: %s ya no es la máquina que ha creado esta orden: otra la ha eliminado y\n"
-          "       vuelto a crear con el mismo nombre (¿has lanzado la orden otra vez?).\n"
+          "       vuelto a crear con el mismo nombre (¿ha lanzado la orden otra vez?).\n"
           "       Esta deja de ocuparse de ella; de la nueva se encarga la otra orden." % vm,
           file=sys.stderr)
     return True
@@ -191,7 +191,7 @@ def esperar_maquinas(o, vms):
                 elif estado == "error":
                     print("⚠ %s ha arrancado (IP %s), pero cloud-init informa de errores tras %ds."
                           % (vm, ip, transcurrido))
-                    print("  Entra en la máquina y revisa: sudo cloud-init status --long")
+                    print("  Entre en la máquina y revise: sudo cloud-init status --long")
                 else:
                     print("✔ %s responde tras %ds. IP: %s" % (vm, transcurrido, ip))
                     print("  (no se ha podido consultar el estado de cloud-init; se da por "
@@ -216,7 +216,7 @@ def esperar_maquinas(o, vms):
             err = sys.stderr
             print("AVISO: no ha(n) terminado en %ds: %s" % (o.esperas["WAIT_TIMEOUT"],
                                                          " ".join(pendientes)), file=err)
-            print("       Puede que siga(n) instalando paquetes. Comprueba su estado con:", file=err)
+            print("       Puede que siga(n) instalando paquetes. Compruebe su estado con:", file=err)
             for vm in pendientes:
                 print("         virsh domifaddr %s --source agent" % vm, file=err)
                 vista = o.ip_vista.get(vm)
@@ -228,7 +228,7 @@ def esperar_maquinas(o, vms):
                     else:
                         print("         (%s ya responde en %s; cloud-init sigue trabajando)"
                               % (vm, vista), file=err)
-            print("       Si no responde, entra por consola: virsh console NOMBRE", file=err)
+            print("       Si no responde, entre por consola: virsh console NOMBRE", file=err)
             return False
 
         if sys.stdout.isatty():
@@ -327,9 +327,9 @@ def aviso_on_reboot(vms):
     err = sys.stderr
     print("AVISO: tras crearlas, estas máquinas se apagan en su primer reinicio: %s"
           % " ".join(vms), file=err)
-    print("       Cuando terminen de configurarse, apágalas y arráncalas desde fuera:", file=err)
+    print("       Cuando terminen de configurarse, apáguelas y arránquelas desde fuera:", file=err)
     print("         virsh shutdown NOMBRE   (y, cuando esté apagada)   virsh start NOMBRE", file=err)
-    print("       Hazlo antes de tomar instantáneas.", file=err)
+    print("       Hágalo antes de tomar instantáneas.", file=err)
 
 
 def aviso_sin_terminar(o, vms):
@@ -349,12 +349,12 @@ def aviso_sin_terminar(o, vms):
                   % ("" if o.examen else " añadiendo --limpiar"), file=err)
             print("       los %d nodos, no solo esos." % len(CLUSTER_NODOS), file=err)
             if not o.base_opt and not o.examen:
-                print("       Para aprovechar la imagen base, que está bien, añade también: "
+                print("       Para aprovechar la imagen base, que está bien, añada también: "
                       "--base %s" % os.path.basename(disco_base_cluster(o)), file=err)
         else:
-            print("       Lo más seguro es crearla de nuevo: repite la orden añadiendo --limpiar.",
+            print("       Lo más seguro es crearla de nuevo: repita la orden añadiendo --limpiar.",
                   file=err)
-        print("       Si vuelve a pasar, avisa a tu profesor con este mensaje.", file=err)
+        print("       Si vuelve a pasar, avise a su profesor con este mensaje.", file=err)
 
 
 def nota_de_parada(o, vm):
@@ -364,7 +364,7 @@ def nota_de_parada(o, vm):
     if o.paradas[vm] == "eliminada":
         return "eliminada mientras se creaba"
     if o.estado_ci.get(vm):
-        return "apagada (arráncala con: virsh start %s)" % vm
+        return "apagada (arránquela con: virsh start %s)" % vm
     return "se apagó durante la espera; puede estar a medio configurar"
 
 
@@ -395,7 +395,7 @@ def reiniciar_en_frio(o, vms):
             elif not ip and se_ha_parado(o, vm):
                 print("AVISO: %s" % (vm + " ya no existe: se ha eliminado."
                                      if o.paradas[vm] == "eliminada" else
-                                     "%s se ha apagado después de volver a arrancarla. Arráncala "
+                                     "%s se ha apagado después de volver a arrancarla. Arránquela "
                                      "con: virsh start %s" % (vm, vm)), file=sys.stderr)
             else:
                 restantes.append(vm)
@@ -405,7 +405,7 @@ def reiniciar_en_frio(o, vms):
         if ahora() - inicio >= o.esperas["WAIT_TIMEOUT"]:
             print("AVISO: no han vuelto a responder en %ds: %s"
                   % (o.esperas["WAIT_TIMEOUT"], " ".join(pendientes)), file=sys.stderr)
-            print("       Comprueba su estado con: virsh list --all", file=sys.stderr)
+            print("       Compruebe su estado con: virsh list --all", file=sys.stderr)
             break
         time.sleep(o.esperas["POLL_SECS"])
 
@@ -416,7 +416,7 @@ def reiniciar_en_frio(o, vms):
             if o.examen:
                 print("✔ %s reiniciada con su configuración definitiva." % vm)
             else:
-                print("✔ %s reiniciada: ya puedes reiniciarla desde dentro y tomar instantáneas."
+                print("✔ %s reiniciada: ya puede reiniciarla desde dentro y tomar instantáneas."
                       % vm)
         else:
             fallidas.append(vm)
@@ -453,7 +453,7 @@ def apagar_con_instantanea(o, vms):
             o.notas_entrega[vm] = "encendida y sin la instantánea %s" % INSTANTANEA_INICIAL
             print("AVISO: %s no se ha apagado en %ds: sigue encendida y sin la instantánea."
                   % (vm, o.esperas["SHUTDOWN_TIMEOUT"]), file=err)
-            print("       Apágala (virsh shutdown %s) y, ya apagada, tómala tú:" % vm, file=err)
+            print("       Apáguela (virsh shutdown %s) y, ya apagada, tómela usted:" % vm, file=err)
             print("         virsh snapshot-create-as %s %s --atomic" % (vm, INSTANTANEA_INICIAL),
                   file=err)
             continue
@@ -464,9 +464,9 @@ def apagar_con_instantanea(o, vms):
                 o.notas_entrega[vm] = "apagada, pero sin la instantánea %s" % INSTANTANEA_INICIAL
                 print("AVISO: %s está apagada, pero no se toma su instantánea: sigue enganchada la"
                       % vm, file=err)
-                print("       ISO de cloud-init (unidad %s), y al revertirla fallaría. Quítala y"
+                print("       ISO de cloud-init (unidad %s), y al revertirla fallaría. Quítela y"
                       % unidad, file=err)
-                print("       tómala tú:", file=err)
+                print("       tómela usted:", file=err)
                 print("         virsh change-media %s %s --eject --config" % (vm, unidad), file=err)
                 print("         virsh snapshot-create-as %s %s --atomic"
                       % (vm, INSTANTANEA_INICIAL), file=err)
@@ -484,6 +484,6 @@ def apagar_con_instantanea(o, vms):
                   file=err)
             for linea in lineas_no_vacias(errores):
                 print("       %s" % linea, file=err)
-            print("       La máquina está bien. Si quieres la instantánea, tómala tú:", file=err)
+            print("       La máquina está bien. Si quiere la instantánea, tómela usted:", file=err)
             print("         virsh snapshot-create-as %s %s --atomic" % (vm, INSTANTANEA_INICIAL),
                   file=err)

@@ -68,8 +68,8 @@ def dominios_del_servidor():
     salida = virsh_lectura("list", "--all", "--name")
     if salida is None:
         fallar(38, "No se ha podido preguntar a libvirt qué máquinas hay en el servidor (ha "
-                   "fallado «virsh list --all»),\nasí que no se sigue adelante. Vuelve a "
-                   "intentarlo dentro de un rato; si sigue pasando,\navisa a tu profesor.")
+                   "fallado «virsh list --all»),\nasí que no se sigue adelante. Vuelva a "
+                   "intentarlo dentro de un rato; si sigue pasando,\navise a su profesor.")
     return lineas_no_vacias(salida)
 
 
@@ -98,8 +98,8 @@ def discos_persistentes(dominio, admitir_guion=False):
         if dominio not in dominios_del_servidor():
             return []
         fallar(38, "No se ha podido preguntar a libvirt qué discos usa la máquina '%s' (ha "
-                   "fallado «virsh domblklist»),\nasí que no se sigue adelante. Vuelve a "
-                   "intentarlo dentro de un rato; si sigue pasando,\navisa a tu profesor."
+                   "fallado «virsh domblklist»),\nasí que no se sigue adelante. Vuelva a "
+                   "intentarlo dentro de un rato; si sigue pasando,\navise a su profesor."
                % dominio)
     return fuentes_de_domblklist(salida, admitir_guion)
 
@@ -167,8 +167,8 @@ def eject_cloudinit_media(o, vm):
     # Lo que decide es el estado final, no el código de los intentos
     if not cloudinit_unidad(vm):
         o.expulsados.add(vm)
-        print("✔ Medio de cloud-init expulsado de %s: ya puedes tomar instantáneas." % vm)
+        print("✔ Medio de cloud-init expulsado de %s: ya puede tomar instantáneas." % vm)
     else:
         print("AVISO: no se ha podido expulsar el medio de cloud-init de %s (unidad %s)."
               % (vm, unidad), file=sys.stderr)
-        print("       Apaga la máquina antes de tomar instantáneas.", file=sys.stderr)
+        print("       Apague la máquina antes de tomar instantáneas.", file=sys.stderr)

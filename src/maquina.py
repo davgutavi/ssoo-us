@@ -43,7 +43,7 @@ def calcular_objetivos(o):
     o.extras = discos_extra(o, o.maquina, UNIDADES_EXTRA) if o.extra_disks else []
     if o.disco_main in o.extras:
         fallar(16, "El nombre de disco '%s' coincide con uno de los discos extra que se "
-                   "crearían.\nElige otro nombre para el disco principal."
+                   "crearían.\nElija otro nombre para el disco principal."
                % os.path.basename(o.disco_main))
     o.obj_dominios = [o.vm_name]
     o.obj_ficheros = [o.disco_main] + o.extras
@@ -121,7 +121,7 @@ def crear_dominio(o, nombre):
     bloqueo del silo) y la marcha atrás no debe tocarlo."""
     if virsh_ok("dominfo", nombre):
         fallar(21, "La máquina '%s' ya existe: la ha creado otra orden mientras se ejecutaba "
-                   "esta.\nNo se ha tocado. Compruébalo con: virsh list --all" % nombre)
+                   "esta.\nNo se ha tocado. Compruébelo con: virsh list --all" % nombre)
     o.dominios_creados.append(nombre)
     codigo = ejecutar_visible(o.virt_install_cmd)
     if codigo != 0:
@@ -203,7 +203,7 @@ def servidor_fqdn():
 def bloque_acceso(o, vm, ip):
     """Líneas de «Acceso» del resumen, iguales para una máquina suelta y para el
     clúster."""
-    print("  %-42s %s" % ("ssh administrador@%s" % ip, "con tu clave pública"))
+    print("  %-42s %s" % ("ssh administrador@%s" % ip, "con su clave pública"))
     if o.ssh_pass:
         print("  %-42s %s" % ("", "(o con la contraseña: %s)" % o.ssh_pass))
     elif o.imagen == "ubuntu-base":
@@ -213,7 +213,7 @@ def bloque_acceso(o, vm, ip):
         print("  %-42s %s" % (consola, "administrador, con la contraseña de ubuntu-base"))
     elif o.no_root and not o.ssh_pass:
         print("  %-42s %s" % (consola, "(con --no-root y sin --ssh-pass nadie entra por consola: "
-                                       "usa SSH)"))
+                                       "use SSH)"))
     elif o.no_root:
         print("  %-42s %s" % (consola, "administrador, contraseña: %s" % o.ssh_pass))
     else:
@@ -226,7 +226,7 @@ def bloque_acceso(o, vm, ip):
               "toda")
         print("       la clase, y entra por SSH con ella (y con sudo). Cualquier usuario del "
               "servidor")
-        print("       podría entrar en esta máquina. Cámbiala dentro con: passwd")
+        print("       podría entrar en esta máquina. Cámbiela dentro con: passwd")
 
 
 def print_summary(o):
@@ -240,7 +240,7 @@ def print_summary(o):
     elif vm_ip:
         ip_mostrar = "%s (DHCP)" % vm_ip
     else:
-        ip_mostrar = "(DHCP; consúltala con: virsh domifaddr %s --source agent)" % o.vm_name
+        ip_mostrar = "(DHCP; consúltela con: virsh domifaddr %s --source agent)" % o.vm_name
 
     print("-------------------------------------------")
     print("Máquina      : %s  (hostname: %s)" % (o.vm_name, o.host_name))
@@ -286,8 +286,8 @@ def avisar_known_hosts(o, ips):
         if ejecutar(["ssh-keygen", "-F", ip, "-f", kh])[0] == 0:
             if not avisado:
                 print()
-                print("AVISO: estas IPs ya figuran en tu known_hosts con la clave de otra máquina.")
-                print("       Al conectar por SSH verás un aviso de seguridad. Para resolverlo:")
+                print("AVISO: estas IPs ya figuran en su known_hosts con la clave de otra máquina.")
+                print("       Al conectar por SSH verá un aviso de seguridad. Para resolverlo:")
                 avisado = True
             print('         ssh-keygen -f "%s" -R "%s"' % (kh, ip))
 
@@ -341,7 +341,7 @@ def guardar_fichas(o, fichas, resumen):
                 borrar_si_existe(ruta)
         return
     cabecera = ("Creada el %s con:\n  %s\n"
-                "Si su IP es por DHCP, puede cambiar; la de ahora te la da: %s %s--listar\n\n"
+                "Si su IP es por DHCP, puede cambiar; la de ahora se la da: %s %s--listar\n\n"
                 % (time.strftime("%d-%m-%Y a las %H:%M"), orden_ejecutada(o), orden_provision(),
                    prefijo_en_orden(o)))
     guardadas = []
@@ -387,14 +387,14 @@ def print_summary_base(o):
     print("               Europe/Madrid y machine-id vacío")
     print("Dominio      : %s se ha eliminado; solo queda el disco" % o.vm_name)
     print()
-    print("Úsalo como respaldo de las copias COW de tus nodos. Con el script:")
+    print("Úselo como respaldo de las copias COW de sus nodos. Con el script:")
     print("  %s--gluster-cluster --base %s" % (orden, disco))
     print("  %s--extra-disks --base %s server1 192.168.XXX.10" % (orden, disco))
     print("O a mano, desde el silo:")
     print("  cd %s && qemu-img create -f qcow2 -b %s -F qcow2 server1.qcow2 %s"
           % (o.silo, disco, o.tam_disco))
     print()
-    print("IMPORTANTE: no borres ni modifiques %s mientras existan copias de él." % disco)
+    print("IMPORTANTE: no borre ni modifique %s mientras existan copias de él." % disco)
     if not o.disco_opt:
-        print("Cuando ya no lo necesites:  %s--eliminar %s" % (orden, o.maquina))
+        print("Cuando ya no lo necesite:  %s--eliminar %s" % (orden, o.maquina))
     print("-------------------------------------------")

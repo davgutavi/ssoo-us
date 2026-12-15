@@ -23,10 +23,10 @@ setup() {
     umask 002
     run bash "$SCRIPT" --si --no-wait server1 </dev/null
     assert_success
-    assert_output --partial "No tienes silo: el directorio $SILO"
+    assert_output --partial "No tiene silo: el directorio $SILO"
     assert_output --partial "✔ Silo creado: $SILO"
     assert_output --partial "✔ Registrado en libvirt como '${USUARIO}-imagenesMV'"
-    assert_output --partial "No tienes red virtual. Se creará '${USUARIO}-red': NAT, 192.168.3.0/24"
+    assert_output --partial "No tiene red virtual. Se creará '${USUARIO}-red': NAT, 192.168.3.0/24"
     assert_output --partial "✔ Red virtual creada: ${USUARIO}-red (192.168.3.0/24"
     [ "$(llamadas "^virsh pool-define-as ${USUARIO}-imagenesMV dir --target $SILO\$")" -eq 1 ]
     [ "$(cat "$MOCK_STATE/silo-${USUARIO}-imagenesMV")" = "$SILO" ]

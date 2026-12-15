@@ -44,7 +44,7 @@ def elegir_imagen(o):
         o.base_img_sumas = ""
         if o.imagen_opt:
             if o.imagen_opt not in ("noble", "debian12", "ubuntu-base"):
-                fallar(10, "La imagen '%s' (--imagen) no existe. Con --base, indica de cuál sale\n"
+                fallar(10, "La imagen '%s' (--imagen) no existe. Con --base, indique de cuál sale\n"
                            "el fichero: noble (Ubuntu 24.04), debian12 o ubuntu-base."
                        % o.imagen_opt)
             o.imagen = o.imagen_opt
@@ -61,11 +61,11 @@ def elegir_imagen(o):
     elif o.imagen == "ubuntu-base":
         if not gluster:
             fallar(10, "--imagen ubuntu-base solo sirve para la imagen base GlusterFS (--glusterfs o\n"
-                       "--gluster-cluster). Para una máquina suelta usa noble (Ubuntu 24.04) o debian12.")
+                       "--gluster-cluster). Para una máquina suelta use noble (Ubuntu 24.04) o debian12.")
         o.base_img = o.ubuntu_base_compartida
         o.base_img_url = o.base_img_sumas = ""
     else:
-        fallar(10, "La imagen '%s' (--imagen) no existe. Elige una de estas:\n"
+        fallar(10, "La imagen '%s' (--imagen) no existe. Elija una de estas:\n"
                    "  noble        Ubuntu 24.04 (por defecto)\n"
                    "  debian12     Debian 12\n"
                    "  ubuntu-base  la del boletín 1, solo para la base GlusterFS" % o.imagen)
@@ -84,8 +84,8 @@ def qemu_img_info(orden, ruta):
         return ejecutar(orden, timeout=QEMU_INFO_LIMITE)
     except TiempoAgotado:
         fallar(38, "«qemu-img info» no ha contestado en %d s al leer %s (el servidor puede estar\n"
-                   "muy cargado), así que no se sigue adelante. Vuelve a intentarlo dentro de un "
-                   "rato;\nsi sigue pasando, avisa a tu profesor." % (QEMU_INFO_LIMITE, ruta))
+                   "muy cargado), así que no se sigue adelante. Vuelva a intentarlo dentro de un "
+                   "rato;\nsi sigue pasando, avise a su profesor." % (QEMU_INFO_LIMITE, ruta))
 
 
 def qemu_info(ruta, forzar=True, cadena=False):
@@ -185,7 +185,7 @@ def deducir_imagen_de_base(o):
     if cadena is None:
         fallar(39, "No se puede leer la imagen %s ni la cadena de imágenes de la que es copia.\n"
                    "Lo más probable es que falte (o se haya movido) la imagen de la que se hizo "
-                   "la copia; compruébalo con:\n"
+                   "la copia; compruébelo con:\n"
                    "  qemu-img info --backing-chain %s" % (o.base_img, o.base_img))
     if o.imagen_opt:
         return
@@ -206,7 +206,7 @@ def deducir_imagen_de_base(o):
               file=sys.stderr)
         print("       Se trata como imagen cloud de Ubuntu 24.04 ('administrador' con sudo sin "
               "contraseña).", file=sys.stderr)
-        print("       Si sale de ubuntu-base o de Debian, indícalo: --imagen ubuntu-base, o "
+        print("       Si sale de ubuntu-base o de Debian, indíquelo: --imagen ubuntu-base, o "
               "--imagen debian12.", file=sys.stderr)
     o.os_variant = variante_de_imagen(o.imagen)
 
@@ -218,14 +218,14 @@ def comprobar_base_no_objetivo(o):
         if f == o.base_img:
             if o.base_opt:
                 fallar(10, "La imagen indicada con --base (%s) es uno de los discos que se "
-                           "crearían.\nElige otra imagen o cambia el nombre de la máquina."
+                           "crearían.\nElija otra imagen o cambie el nombre de la máquina."
                        % os.path.basename(o.base_img))
             fallar(10, "El disco que se crearía se llama %s, que es la imagen de la que\n"
-                       "salen todas las máquinas. Ponle otro nombre a la máquina (p.ej. server1)."
+                       "salen todas las máquinas. Póngale otro nombre a la máquina (p.ej. server1)."
                    % os.path.basename(o.base_img))
         if imagen_protegida(o, f):
             fallar(10, "El disco que se crearía se llama %s, que es una de las imágenes cloud de\n"
-                       "las que salen las máquinas. Ponle otro nombre a la máquina (p.ej. "
+                       "las que salen las máquinas. Póngale otro nombre a la máquina (p.ej. "
                        "server1)." % os.path.basename(f))
 
 
@@ -244,7 +244,7 @@ def comprobar_tam_disco(o):
             o.tam_disco = "%dG" % bytes_a_gib(vs)
             return
         fallar(15, "El tamaño --tam %s es menor que el de la imagen %s (%d GiB):\n"
-                   "la copia quedaría truncada y la máquina no arrancaría bien. Indica un tamaño "
+                   "la copia quedaría truncada y la máquina no arrancaría bien. Indique un tamaño "
                    "igual o mayor." % (o.tam_disco, os.path.basename(o.base_img), bytes_a_gib(vs)))
 
 
@@ -254,11 +254,11 @@ def comprobar_imagen_base(o):
     if o.base_opt:
         if not os.path.isfile(o.base_img):
             fallar(39, "La imagen indicada con --base no está en el silo: %s\n"
-                       "Mira qué imágenes tienes con: ls %s/*.qcow2" % (o.base_img, o.silo))
+                       "Mire qué imágenes tiene con: ls %s/*.qcow2" % (o.base_img, o.silo))
         formato = formato_de(o.base_img)
         if formato != "qcow2":
             fallar(39, "La imagen indicada con --base no es un qcow2 válido: %s (formato: %s).\n"
-                       "Mira qué imágenes tienes con: ls %s/*.qcow2"
+                       "Mire qué imágenes tiene con: ls %s/*.qcow2"
                    % (o.base_img, formato or "desconocido", o.silo))
         # Una imagen base no puede ser el disco de ninguna máquina, ni siquiera
         # apagada: en cuanto arrancara, escribiría en ella y las copias que
@@ -267,9 +267,9 @@ def comprobar_imagen_base(o):
         otro = o.disco_usado_por.get(o.base_img)
         if otro:
             fallar(39, "La imagen %s es el disco de la máquina '%s' (aunque esté apagada).\n"
-                       "Si la usas como imagen base, al arrancar '%s' las copias se "
+                       "Si la usa como imagen base, al arrancar '%s' las copias se "
                        "corromperían.\n"
-                       "Elimina antes esa máquina, o haz una copia completa del disco y usa la "
+                       "Elimine antes esa máquina, o haga una copia completa del disco y use la "
                        "copia:\n  cp %s %s/mi-base.qcow2" % (o.base_img, otro, otro, o.base_img,
                                                             o.silo))
         # Sin -U, qemu-img se niega si otro proceso (p.ej. una máquina de otro
@@ -278,7 +278,7 @@ def comprobar_imagen_base(o):
             _, salida, errores = qemu_img_info(["qemu-img", "info", o.base_img], o.base_img)
             if "lock" in (salida + errores).lower():
                 fallar(39, "La imagen %s la tiene abierta para escribir una máquina en "
-                           "ejecución.\nApágala (o elimina su dominio) antes de usarla como "
+                           "ejecución.\nApáguela (o elimine su dominio) antes de usarla como "
                            "imagen base: las copias de un disco\nque se está escribiendo "
                            "quedarían corruptas." % o.base_img)
         deducir_imagen_de_base(o)
@@ -290,7 +290,7 @@ def comprobar_imagen_base(o):
             fallar(39, "No encuentro la imagen ubuntu-base del boletín 1 en %s\n"
                        "(o no se puede leer, o no es un qcow2). En los servidores de la "
                        "asignatura está ahí.\n"
-                       "Si no la tienes, construye la base a partir de una imagen cloud: "
+                       "Si no la tiene, construya la base a partir de una imagen cloud: "
                        "--imagen noble" % o.base_img)
         return
 
@@ -311,11 +311,11 @@ def comprobar_imagen_base(o):
         if recien_descargada:
             borrar_si_existe(o.base_img)
             fallar(37, "Lo descargado no es un qcow2 válido (formato: %s); se ha eliminado.\n"
-                       "Puede que la red del servidor esté redirigiendo la descarga. Descárgala "
-                       "tú:\n  wget %s -O %s" % (formato or "desconocido", o.base_img_url,
+                       "Puede que la red del servidor esté redirigiendo la descarga. Descárguela "
+                       "usted:\n  wget %s -O %s" % (formato or "desconocido", o.base_img_url,
                                                 o.base_img))
         fallar(37, "La imagen base '%s' no es un qcow2 válido (formato: %s).\n"
-                   "Probablemente la descarga falló. Bórrala y vuelve a ejecutar el script, que "
+                   "Probablemente la descarga falló. Bórrela y vuelva a ejecutar el script, que "
                    "la descargará:\n  rm %s" % (o.base_img, formato or "desconocido", o.base_img))
 
 
@@ -330,7 +330,7 @@ def descargar(o, url, fichero, silencioso=False):
             + ["-o", fichero, url]
     else:
         fallar(38, "No hay ni wget ni curl para descargar la imagen base.\n"
-                   "Descárgala tú en el silo con el nombre %s." % os.path.basename(o.base_img))
+                   "Descárguela usted en el silo con el nombre %s." % os.path.basename(o.base_img))
     return ejecutar_visible(orden)
 
 
@@ -371,7 +371,7 @@ def verificar_suma(o, fichero):
         borrar_si_existe(fichero)
         quitar_disco_creado(o, fichero)
         fallar(37, "Lo descargado no coincide con la suma publicada (%s): la descarga está\n"
-                   "incompleta o alterada, y se ha eliminado. Vuelve a ejecutar el script para "
+                   "incompleta o alterada, y se ha eliminado. Vuelva a ejecutar el script para "
                    "repetirla." % o.base_img_sumas)
     print("✔ Suma SHA-%d comprobada." % bits)
 
@@ -403,7 +403,7 @@ def descargar_imagen_base(o):
             borrar_si_existe(tmp)
             quitar_disco_creado(o, tmp)
             fallar(37, "No se ha podido descargar la imagen base (código %d).\n"
-                       "Comprueba la conexión, o descárgala tú:\n  wget %s -O %s"
+                       "Compruebe la conexión, o descárguela usted:\n  wget %s -O %s"
                    % (codigo, o.base_img_url, o.base_img))
         verificar_suma(o, tmp)
 
@@ -456,7 +456,7 @@ def anotar_disco_nuevo(o, ruta):
     comprueban al empezar): no se sobrescribe ni se anota."""
     if os.path.lexists(ruta):
         fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
-                   "esta.\nNo se ha tocado. Compruébalo con: %s --listar" % (ruta, orden_provision()))
+                   "esta.\nNo se ha tocado. Compruébelo con: %s --listar" % (ruta, orden_provision()))
     o.discos_creados.append(ruta)
 
 

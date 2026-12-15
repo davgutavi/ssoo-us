@@ -41,7 +41,7 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:"
     assert_output --partial "  ${USUARIO}-server1: se ha apagado antes de terminar de configurarse"
     assert_output --regexp "AVISO: ${USUARIO}-server1 se ha apagado tras [0-9]s, antes de que constara"
-    assert_output --partial "repite la orden añadiendo --limpiar"
+    assert_output --partial "repita la orden añadiendo --limpiar"
     refute_output --partial "no ha(n) terminado en"
     refute_output --partial "se apagan en su primer reinicio"
     # Ni se expulsa el medio ni se reinicia; se conserva y sale el resumen
@@ -102,7 +102,7 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     assert_failure 72
     assert_output --partial "  ${USUARIO}-server4: se ha apagado antes de terminar de configurarse"
     assert_output --partial "${USUARIO}-server4 se ha apagado tras"
-    assert_output --partial "añade también: --base gluster-base.qcow2"
+    assert_output --partial "añada también: --base gluster-base.qcow2"
     # Y esa orden vale: conserva la base y rehace los nodos
     run bash "$SCRIPT" --si --no-wait --gluster-cluster --limpiar --base gluster-base.qcow2 </dev/null
     assert_success
@@ -152,7 +152,7 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     assert_success
     assert_output --partial "✔ ${USUARIO}-server1 operativa"
     assert_output --partial "${USUARIO}-server1 se ha apagado después de volver a arrancarla"
-    assert_output --partial "Estado       : apagada (arráncala con: virsh start ${USUARIO}-server1)"
+    assert_output --partial "Estado       : apagada (arránquela con: virsh start ${USUARIO}-server1)"
     refute_output --partial "✔ ${USUARIO}-server1 reiniciada"
     refute_output --partial "no han vuelto a responder"
     refute_output --partial "--limpiar"

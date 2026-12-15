@@ -104,9 +104,9 @@ def filtrar_borrables(o, ficheros, codigo=22):
     if ilegibles and candidatos:
         fallar(codigo, "No se puede leer de qué imagen es copia%s (falla «qemu-img info»):\n%s"
                        "Cualquiera de los discos que se iban a eliminar podría ser su imagen "
-                       "base, así que no se sigue adelante.\nSi es un disco tuyo, comprueba que "
-                       "puedes leerlo (y, si no lo necesitas, elimínalo con rm).\nSi no sabes "
-                       "de dónde ha salido o no es tuyo, avisa a tu profesor."
+                       "base, así que no se sigue adelante.\nSi es un disco suyo, compruebe que "
+                       "puede leerlo (y, si no lo necesita, elimínelo con rm).\nSi no sabe "
+                       "de dónde ha salido o no es suyo, avise a su profesor."
                % ("" if len(ilegibles) == 1 else " cada uno de estos ficheros",
                   "".join("  ls -l %s\n" % c for c in ilegibles)))
     return [f for f in ficheros if f in candidatos], conservados
@@ -118,13 +118,13 @@ def remedio_examen(o):
     elimina y siguen dependiendo de gluster-base.qcow2. --eliminar sí, porque
     borra los discos conectados."""
     orden = "%s %s" % (orden_provision(), prefijo_en_orden(o))
-    return ("Mira qué máquinas tienes y elimina antes, con sus discos, las que usan esos "
+    return ("Mire qué máquinas tiene y elimine antes, con sus discos, las que usan esos "
             "ficheros o sus copias:\n"
             "  %s--listar\n"
             "  %s--eliminar MAQUINA [MAQUINA...]\n"
-            "y después repite la orden. Si las creaste con otro --prefijo (o sin él), cámbialo en "
-            "esas dos órdenes.\nSi no sabes de qué máquina es algún disco, no lo borres: avisa a "
-            "tu profesor." % (orden, orden))
+            "y después repita la orden. Si las creó con otro --prefijo (o sin él), cámbielo en "
+            "esas dos órdenes.\nSi no sabe de qué máquina es algún disco, no lo borre: avise a "
+            "su profesor." % (orden, orden))
 
 
 def comprobar_conflictos(o, solo_detectar=False):
@@ -139,13 +139,13 @@ def comprobar_conflictos(o, solo_detectar=False):
             # sus discos fuera del silo es de otra persona (o hecho a mano):
             # ni se elimina ni se aconseja eliminarlo
             if not dominio_en_silo(o, d):
-                fallar(21, "Ya existe una máquina llamada '%s', pero sus discos no están en tu "
-                           "silo:\nno la ha creado este script para ti (puede ser de otro usuario "
+                fallar(21, "Ya existe una máquina llamada '%s', pero sus discos no están en su "
+                           "silo:\nno la ha creado este script para usted (puede ser de otro usuario "
                            "del servidor), así que no se toca.\n%s"
-                       % (d, "Si la hiciste tú a mano y no la necesitas, elimínala tú (virsh "
-                             "destroy y virsh undefine) y repite\nla orden. Si no es tuya o no "
-                             "estás seguro, avisa a tu profesor." if o.examen else
-                          "Elige otro nombre de máquina, u otro --prefijo."))
+                       % (d, "Si la hizo usted a mano y no la necesita, elimínela usted (virsh "
+                             "destroy y virsh undefine) y repita\nla orden. Si no es suya o no "
+                             "está seguro, avise a su profesor." if o.examen else
+                          "Elija otro nombre de máquina, u otro --prefijo."))
             dominios.append(d)
     ficheros = [f for f in o.obj_ficheros if os.path.exists(f)]
     if not dominios and not ficheros:
@@ -161,7 +161,7 @@ def comprobar_conflictos(o, solo_detectar=False):
             fallar(21, "Algunos de los discos que este script tendría que crear ya existen y no "
                        "se pueden eliminar:\n" + "".join("  %s\n" % x for x in conservados)
                    + (remedio_examen(o) if o.examen else
-                      "Elige otro nombre de máquina (o de disco, con --disco), u otro --prefijo."))
+                      "Elija otro nombre de máquina (o de disco, con --disco), u otro --prefijo."))
 
     # En la pasada previa a la descarga solo se avisa; con --limpiar, la
     # eliminación se hace en la pasada definitiva
@@ -172,8 +172,8 @@ def comprobar_conflictos(o, solo_detectar=False):
         msg = "Ya existen elementos que este script tendría que crear:"
         msg += "".join("\n  dominio  %s" % d for d in dominios)
         msg += "".join("\n  disco    %s" % f for f in ficheros)
-        msg += "\n\nEl script siempre crea máquinas y discos nuevos. Tienes estas opciones:"
-        msg += "\n  a) Eliminarlos tú:"
+        msg += "\n\nEl script siempre crea máquinas y discos nuevos. Tiene estas opciones:"
+        msg += "\n  a) Eliminarlos usted:"
         msg += "".join("\n       virsh destroy %s; %s" % (d, orden_undefine(d)) for d in dominios)
         if dominios:
             msg += ("\n       (si la máquina ya está apagada, 'virsh destroy' dará un error; "
@@ -182,10 +182,10 @@ def comprobar_conflictos(o, solo_detectar=False):
         msg += ("\n  b) Repetir el comando añadiendo --limpiar, que elimina exactamente eso y "
                 "nada más.")
         if o.cluster and not o.base_opt and disco_base_cluster(o) in ficheros:
-            msg += "\n  c) Reutilizar la imagen base que ya tienes, sin volver a construirla:"
+            msg += "\n  c) Reutilizar la imagen base que ya tiene, sin volver a construirla:"
             msg += "\n       %s %s--gluster-cluster --base %s" % (
                 orden_provision(), prefijo_en_orden(o), os.path.basename(disco_base_cluster(o)))
-            msg += "\n     (añade --limpiar si además existen los nodos)"
+            msg += "\n     (añada --limpiar si además existen los nodos)"
         fallar(21, msg)
 
     print("%s: se van a eliminar estos elementos (y solo estos):"
@@ -195,7 +195,7 @@ def comprobar_conflictos(o, solo_detectar=False):
     for f in ficheros:
         print("  disco    %s" % f)
     if o.examen and dominios:
-        print("OJO: se pierde todo lo que hayas hecho en esas máquinas (p.ej., el boletín 2).")
+        print("OJO: se pierde todo lo que haya hecho en esas máquinas (p.ej., el boletín 2).")
     if o.dry_run:
         print("  (--dry-run: no se elimina nada)")
         print()
@@ -204,17 +204,17 @@ def comprobar_conflictos(o, solo_detectar=False):
     if not confirmar(o, "¿Eliminar estos elementos?"):
         print("Cancelado: no se ha eliminado nada.")
         if o.examen:
-            print("No se ha creado nada: tus máquinas siguen como estaban.")
+            print("No se ha creado nada: sus máquinas siguen como estaban.")
         else:
-            print("No se ha creado nada. Usa otro nombre de máquina (o --prefijo) para no pisar "
-                  "lo que ya tienes.")
+            print("No se ha creado nada. Use otro nombre de máquina (o --prefijo) para no pisar "
+                  "lo que ya tiene.")
         raise FinProvision(0)
 
     o.eliminado_antes = True
     for d in dominios:
         virsh("destroy", d)
         if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
-            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtalo a mano:\n"
+            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
                        "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
         print("  ✔ dominio %s eliminado" % d)
     for f in ficheros:
@@ -234,9 +234,9 @@ def confirmar(o, pregunta):
         print("%s [s/N] s   (--si)" % pregunta)
         return True
     if not sys.stdin.isatty():
-        fallar(23, "Hace falta confirmar («%s») y no hay terminal para preguntarte.\n"
-                   "No se ha eliminado nada. Si de verdad quieres hacerlo sin preguntas (p.ej. "
-                   "desde\notro script), repite el comando añadiendo --si." % pregunta)
+        fallar(23, "Hace falta confirmar («%s») y no hay terminal para preguntarle.\n"
+                   "No se ha eliminado nada. Si de verdad quiere hacerlo sin preguntas (p.ej. "
+                   "desde\notro script), repita el comando añadiendo --si." % pregunta)
     # Como «read -r -p»: la pregunta por stderr; sin respuesta (fin de la
     # entrada), un salto de línea por stdout
     sys.stderr.write("%s [s/N] " % pregunta)

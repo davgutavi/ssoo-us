@@ -244,7 +244,7 @@ class TestMaquina(Asistido):
     def test_contrasena_vacia(self):
         vistas, lanzadas, _ = self.asistente(
             ["basica", "web", "dhcp", "noble", ["ssh-pass"], "", None, ATRAS, [], True, "salir"])
-        self.assertIn("Escribe una contraseña", self.de_tipo(vistas, "aviso")[0]["texto"])
+        self.assertIn("Escriba una contraseña", self.de_tipo(vistas, "aviso")[0]["texto"])
         self.assertEqual(lanzadas[0][0], ["web"])
 
     def test_sin_contrasena_no_va_en_el_entorno(self):
@@ -272,7 +272,7 @@ class TestRed(Asistido):
             ["basica", "s1", "fija", "192.168.7.2", "noble", [], True, "salir"])
         ip = self.de_tipo(vistas, "texto")[1]
         self.assertEqual(ip["inicial"], "192.168.7.2")
-        self.assertIn("IPs libres de tu red:\n  192.168.7.2 - 192.168.7.127", ip["texto"])
+        self.assertIn("IPs libres de su red:\n  192.168.7.2 - 192.168.7.127", ip["texto"])
         self.assertEqual(lanzadas[0][0], ["s1", "192.168.7.2"])
 
     def test_atras_desde_la_ip_vuelve_a_la_red_sin_perderla(self):
@@ -291,9 +291,9 @@ class TestRed(Asistido):
             en_uso=["192.168.7.9"])
         avisos = [a["texto"] for a in self.de_tipo(vistas, "aviso")]
         self.assertIn("rango DHCP", avisos[0])
-        self.assertIn("También puedes volver atrás y elegir DHCP.", avisos[0])
+        self.assertIn("También puede volver atrás y elegir DHCP.", avisos[0])
         self.assertIn("no pertenece a la red", avisos[1])
-        self.assertIn("Escribe una IP", avisos[2])
+        self.assertIn("Escriba una IP", avisos[2])
         self.assertIn("Algo responde ya en la IP '192.168.7.9'", avisos[3])
         # El campo conserva lo último escrito
         self.assertEqual([t["inicial"] for t in self.de_tipo(vistas, "texto")[1:]],
@@ -350,13 +350,13 @@ class TestOtrosCasos(Asistido):
         varios = self.de_tipo(vistas, "varios")
         self.assertEqual(varios[0]["opciones"], [("server1", "server1  (apagada)"),
                                                  ("web", "web  (apagada)")])
-        self.assertIn("No has marcado ninguna", self.de_tipo(vistas, "aviso")[0]["texto"])
+        self.assertIn("No ha marcado ninguna", self.de_tipo(vistas, "aviso")[0]["texto"])
         self.assertEqual(lanzadas[0][0], ["--eliminar", "web"])
 
     def test_eliminar_sin_maquinas(self):
         with mock.patch.object(su, "dominios_propios", return_value=[]):
             vistas, lanzadas, _ = self.asistente(["eliminar", None, "salir"])
-        self.assertIn("No tienes máquinas", self.de_tipo(vistas, "aviso")[0]["texto"])
+        self.assertIn("No tiene máquinas", self.de_tipo(vistas, "aviso")[0]["texto"])
         self.assertEqual(lanzadas, [])
 
     def test_eliminar_todo(self):
@@ -371,7 +371,7 @@ class TestOtrosCasos(Asistido):
              "salir"], clave=False)
         preguntas = self.de_tipo(vistas, "confirmar")[:4]
         for p in preguntas:
-            self.assertIn("No tienes clave SSH (%s/.ssh/id_rsa)" % self.s.o.home, p["texto"])
+            self.assertIn("No tiene clave SSH (%s/.ssh/id_rsa)" % self.s.o.home, p["texto"])
         self.assertEqual([v["tipo"] for v in vistas],
                          ["menu", "confirmar"] * 4 + ["menu", "confirmar", "menu"])
         self.assertEqual([o for o, _ in lanzadas], [["--eliminar-todo"]])
@@ -389,7 +389,7 @@ class TestOtrosCasos(Asistido):
         vistas, lanzadas, _ = self.asistente(["basica", None, "salir"], "--dry-run", clave=False)
         aviso = self.de_tipo(vistas, "aviso")[0]["texto"]
         self.assertIn("No existe la clave pública en %s" % self.s.o.pubkey_path, aviso)
-        self.assertIn("vuelve a elegir esta opción", aviso)
+        self.assertIn("vuelva a elegir esta opción", aviso)
         self.assertEqual(lanzadas, [])
 
     @unittest.skipIf(shutil.which("ssh-keygen") is None, "sin ssh-keygen")

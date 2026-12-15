@@ -113,7 +113,7 @@ class TestSilo(Base):
     def test_lo_crea_si_acepta(self):
         o, lv = self.opciones(), LibvirtFalso()
         salida, errores = self.llamar(su.ofrecer_crear_silo, o, lv)
-        self.assertIn("No tienes silo: el directorio %s" % o.silo, errores)
+        self.assertIn("No tiene silo: el directorio %s" % o.silo, errores)
         self.assertIn("'alu0000-imagenesMV' (sección 5.2 del manual, «Silo»)", errores)
         self.assertTrue(os.path.isdir(o.silo))
         self.assertEqual(lv.ordenes, [("pool-list", "--all", "--name"),
@@ -219,7 +219,7 @@ class TestSilo(Base):
         lv = LibvirtFalso(silos={"otro-imagenesMV": ["/home/otro/imagenesMV", True],
                                  "imagenesMV": [o.silo + "/", False]})
         salida, _ = self.llamar(su.ofrecer_crear_silo, o, lv, tty=False)
-        self.assertIn("Ya tenías en libvirt el silo 'imagenesMV', que apunta ahí: se usa ese.",
+        self.assertIn("Ya tenía en libvirt el silo 'imagenesMV', que apunta ahí: se usa ese.",
                       salida)
         self.assertNotIn("pool-define-as", lv.nombres())
         self.assertTrue(lv.silos["imagenesMV"][1])
@@ -232,7 +232,7 @@ class TestSilo(Base):
         self.assertTrue(os.path.isdir(o.silo))
         self.assertNotIn("pool-define-as", lv.nombres())
         self.assertNotIn("pool-start", lv.nombres())
-        self.assertIn("AVISO: ya tienes en libvirt un silo llamado 'alu0000-imagenesMV', que "
+        self.assertIn("AVISO: ya tiene en libvirt un silo llamado 'alu0000-imagenesMV', que "
                       "apunta a /home/alu0000/otro.", salida)
 
 
@@ -299,9 +299,9 @@ class TestRed(Base):
         lv = LibvirtFalso(self.otras(1, 2))
         salida, errores = self.llamar(su.ofrecer_crear_red, o, lv,
                                       rutas=[ipaddress.ip_network("192.168.3.0/24")])
-        self.assertIn("→ No tienes red virtual: buscando una red libre en el servidor…", salida)
-        self.assertIn("No tienes red virtual. Se creará 'alu0000-red': NAT, 192.168.4.0/24", errores)
-        self.assertIn("no el que sale de tu DNI", errores)
+        self.assertIn("→ No tiene red virtual: buscando una red libre en el servidor…", salida)
+        self.assertIn("No tiene red virtual. Se creará 'alu0000-red': NAT, 192.168.4.0/24", errores)
+        self.assertIn("no el que sale de su DNI", errores)
         self.assertEqual(lv.nombres()[-3:], ["net-define", "net-start", "net-autostart"])
         self.assertIn("<range start='192.168.4.128' end='192.168.4.254'/>", lv.xml_definido)
         self.assertIn("✔ Red virtual creada: alu0000-red (192.168.4.0/24, NAT", salida)
@@ -434,7 +434,7 @@ class TestAsistente(Asistido):
                 ["basica", True, None, "server1", "dhcp", "noble", [], True, "salir"],
                 preparar=lambda s: os.rmdir(s.o.silo))
         confirmar = self.de_tipo(vistas, "confirmar")[0]["texto"]
-        self.assertIn("No tienes silo: el directorio %s" % self.s.o.silo, confirmar)
+        self.assertIn("No tiene silo: el directorio %s" % self.s.o.silo, confirmar)
         self.assertIn("✔ Silo creado", self.de_tipo(vistas, "aviso")[0]["texto"])
         self.assertTrue(os.path.isdir(self.s.o.silo))
         self.assertIn("pool-define-as", lv.nombres())
@@ -453,7 +453,7 @@ class TestAsistente(Asistido):
         avisos = self.de_tipo(vistas, "aviso")
         self.assertEqual(len(avisos), 3)
         for aviso in avisos:
-            self.assertIn("No tienes silo (%s)" % self.s.o.silo, aviso["texto"])
+            self.assertIn("No tiene silo (%s)" % self.s.o.silo, aviso["texto"])
         self.assertEqual(lanzadas, [])
         self.assertFalse(os.path.exists(self.s.o.silo))
 
@@ -493,9 +493,9 @@ class TestAsistente(Asistido):
                                           preparar=lambda s: os.rmdir(s.o.silo))
         preguntas = [v["texto"] for v in self.de_tipo(vistas, "confirmar")]
         self.assertEqual(len(preguntas), 3, preguntas)
-        self.assertIn("No tienes silo", preguntas[0])
-        self.assertIn("No tienes clave SSH", preguntas[1])
-        self.assertIn("No tienes red virtual", preguntas[2])
+        self.assertIn("No tiene silo", preguntas[0])
+        self.assertIn("No tiene clave SSH", preguntas[1])
+        self.assertIn("No tiene red virtual", preguntas[2])
 
 
 if __name__ == "__main__":

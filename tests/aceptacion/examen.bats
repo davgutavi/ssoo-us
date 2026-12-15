@@ -106,7 +106,7 @@ huella() {
     assert_output --partial "cloud-init informa de errores"
     refute_output --partial "Podman       : instalado"
     assert_output --partial "Podman       : en server4, sin confirmar (no consta que cloud-init haya terminado"
-    assert_output --partial "compruébalo dentro con: podman --version"
+    assert_output --partial "compruébelo dentro con: podman --version"
 }
 
 @test "ssoo-us --examen-glusterfs y no se puede consultar cloud-init en server4: no lo da por terminado" {
@@ -161,7 +161,7 @@ huella() {
     MOCK_SE_APAGA_AL_ARRANCAR=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_failure 72
     assert_output --partial "ERROR [72] La orden ha terminado, pero no consta que estas máquinas hayan quedado bien configuradas:"
-    assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial (mira la nota de cada uno)"
+    assert_output --partial "Estado       : ningún nodo tiene la instantánea estado_inicial (mire la nota de cada uno)"
     assert_output --partial "; sin la instantánea estado_inicial"
     assert_output --partial "Para tenerla en todos, lo más seguro es repetir la orden"
     assert_output --partial "provision --si --examen-glusterfs"
@@ -238,15 +238,15 @@ huella() {
     # Si dice que no, todo sigue igual
     run con_terminal "¿Eliminar estos elementos?" n bash "$SCRIPT" --examen-glusterfs
     assert_success
-    assert_output --partial "No se ha creado nada: tus máquinas siguen como estaban."
-    refute_output --partial "Usa otro nombre"
+    assert_output --partial "No se ha creado nada: sus máquinas siguen como estaban."
+    refute_output --partial "Use otro nombre"
     dominio_existe "${USUARIO}-server4"
     [ ! -e "$SILO/server1-vde.qcow2" ]
     # Si dice que sí, se rehace
     run con_terminal "¿Eliminar estos elementos?" s bash "$SCRIPT" --examen-glusterfs
     assert_success
     assert_output --partial "--examen-glusterfs: se van a eliminar estos elementos (y solo estos):"
-    assert_output --partial "OJO: se pierde todo lo que hayas hecho en esas máquinas"
+    assert_output --partial "OJO: se pierde todo lo que haya hecho en esas máquinas"
     assert_output --partial "disco $SILO/gluster-base.qcow2 eliminado"
     [ -e "$SILO/server1-vde.qcow2" ]
     # Y --eliminar se lleva los siete discos de cada uno
@@ -283,7 +283,7 @@ huella() {
     assert_failure 21
     assert_output --partial "gluster-base.qcow2: es la imagen base de nodo-uno.qcow2, que se conserva"
     assert_output --partial "provision --eliminar MAQUINA [MAQUINA...]"
-    refute_output --partial "Elige otro nombre"
+    refute_output --partial "Elija otro nombre"
     refute_output --partial "con rm"
     dominio_existe "${USUARIO}-server1"
     run bash "$SCRIPT" --si --eliminar server1 </dev/null
@@ -343,8 +343,8 @@ huella() {
     definir_dominio "${USUARIO}-server1" "shut off" "$BATS_TEST_TMPDIR/fuera.qcow2"
     run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_failure 21
-    assert_output --partial "avisa a tu profesor"
-    refute_output --partial "Elige otro nombre"
+    assert_output --partial "avise a su profesor"
+    refute_output --partial "Elija otro nombre"
     dominio_existe "${USUARIO}-server1"
     [ -e "$BATS_TEST_TMPDIR/fuera.qcow2" ]
 }
@@ -356,7 +356,7 @@ huella() {
     assert_success
     run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_failure 21
-    assert_output --partial "cámbialo en esas dos órdenes"
+    assert_output --partial "cámbielo en esas dos órdenes"
     refute_output --partial "con rm"
     run bash "$SCRIPT" --si --prefijo demo --eliminar server1 server2 server3 server4 </dev/null
     assert_success
@@ -390,7 +390,7 @@ huella() {
 @test "ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace" {
     MOCK_CI_RESULT=error run bash "$SCRIPT" --examen-glusterfs </dev/null
     assert_failure 71
-    assert_output --partial "Cuando termines, repite el comando, o elimínala tú:"
+    assert_output --partial "Cuando termine, repita el comando, o elimínela usted:"
     refute_output --partial "--limpiar"
     run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_success

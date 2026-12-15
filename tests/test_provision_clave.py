@@ -36,7 +36,7 @@ class TestCrearClave(unittest.TestCase):
         o = self.silo()
         self.assertTrue(su.se_puede_crear_la_clave(o))
         salida, errores = self.ofrecer(o)
-        self.assertIn("No tienes clave SSH (%s/.ssh/id_rsa)" % o.home, errores)
+        self.assertIn("No tiene clave SSH (%s/.ssh/id_rsa)" % o.home, errores)
         self.assertIn("[s/N]", errores)
         self.assertIn("✔ Clave SSH creada", salida)
         privada = o.home + "/.ssh/id_rsa"

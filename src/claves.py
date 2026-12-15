@@ -22,25 +22,25 @@ def comprobar_clave_publica(o):
             # ssh-keygen le preguntaría si sobrescribe la privada y, si dijera
             # que sí, perdería el acceso a las máquinas hechas con ella
             fallar(31, "No existe la clave pública %s, pero sí la privada %s.\n"
-                       "No generes otra: perderías el acceso a las máquinas que ya tengas. "
-                       "Recupera la\npública a partir de la privada con:\n"
+                       "No genere otra: perdería el acceso a las máquinas que ya tenga. "
+                       "Recupere la\npública a partir de la privada con:\n"
                        "  ssh-keygen -y -f %s > %s" % (ruta, privada, privada, ruta))
-        fallar(31, "No existe la clave pública en %s. Genera una con: ssh-keygen" % ruta)
+        fallar(31, "No existe la clave pública en %s. Genere una con: ssh-keygen" % ruta)
     datos = leer_bytes(ruta) or b""
     lineas = lineas_con_texto(datos.decode("utf-8", "surrogateescape"))
     o.pubkey = lineas[0].rstrip(ESPACIOS_C) if lineas else ""
     if not lineas:
-        fallar(31, "El fichero %s está vacío. Genera una pareja de claves nueva con: ssh-keygen"
+        fallar(31, "El fichero %s está vacío. Genere una pareja de claves nueva con: ssh-keygen"
                % ruta)
     if len(lineas) > 1:
         fallar(31, "El fichero %s tiene %d líneas y debe contener una sola clave pública.\n"
-                   "Deja solo la tuya (una línea que empiece por ssh-rsa, ssh-ed25519 o "
+                   "Deje solo la suya (una línea que empiece por ssh-rsa, ssh-ed25519 o "
                    "ecdsa-sha2-…)." % (ruta, len(lineas)))
     if TIPO_CLAVE_RE.match(o.pubkey) is None:
         fallar(31, "El fichero %s no contiene una clave pública: debe ser una línea que empiece\n"
-                   "por ssh-rsa, ssh-ed25519 o ecdsa-sha2-… (¿has copiado ahí la clave privada u "
+                   "por ssh-rsa, ssh-ed25519 o ecdsa-sha2-… (¿ha copiado ahí la clave privada u "
                    "otro fichero?).\n"
-                   "Si no la tienes, genera una pareja de claves nueva con: ssh-keygen" % ruta)
+                   "Si no la tiene, genere una pareja de claves nueva con: ssh-keygen" % ruta)
 
 
 # --- Crear la clave si no tiene ninguna ---------------------------------------------
@@ -51,7 +51,7 @@ def comprobar_clave_publica(o):
 # ssh se la pidiera. Si existe la privada, nunca: se perdería el acceso a sus
 # máquinas (comprobar_clave_publica le dice cómo recuperar la pública).
 
-PREGUNTA_CREAR_CLAVE = ("No tienes clave SSH (%s). Es la que te permite entrar en tus "
+PREGUNTA_CREAR_CLAVE = ("No tiene clave SSH (%s). Es la que le permite entrar en sus "
                         "máquinas sin contraseña.\n¿La creo ahora?")
 
 
@@ -74,10 +74,10 @@ def crear_clave(o):
     except TiempoAgotado:
         codigo, errores = None, "no ha terminado en 60 s"
     if codigo != 0 or not os.path.isfile(ruta + ".pub"):
-        fallar(31, "No se ha podido crear la clave con ssh-keygen%s.\nCréala tú con: ssh-keygen"
+        fallar(31, "No se ha podido crear la clave con ssh-keygen%s.\nCréela con: ssh-keygen"
                % (": " + errores.strip() if errores.strip() else ""))
     return ["✔ Clave SSH creada: %s (privada) y %s.pub (pública)." % (ruta, ruta),
-            "  Es la que usará ssh para entrar en tus máquinas. No la borres ni se la des a nadie."]
+            "  Es la que usará ssh para entrar en sus máquinas. No la borre ni se la dé a nadie."]
 
 
 def ofrecer_crear_clave(o):

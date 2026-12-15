@@ -14,7 +14,7 @@ a mano, con ssoo-us provision o con ci-provision) y cómo arreglarlo: si está
 encendida, su IP, el puerto 22, lo que dice ssh y, sin apagarla, qué clave
 tiene su usuario administrador.
 
-  MAQUINA     la máquina: control2, server1, 1 o <uvus>-server1.
+  MAQUINA     la máquina: control2, server1, 1 o SU_USUARIO-server1.
   --ip IP     la IP de la máquina, si no la encuentra sola.
   --depurar   si falla la herramienta, muestra el detalle para el profesor.
   -h          muestra esta ayuda.

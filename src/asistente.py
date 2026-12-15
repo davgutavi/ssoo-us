@@ -76,8 +76,8 @@ def problema_de_la_ip(o, red, ip, maquina):
         validar_ip_fija(d, ip)
         comprobar_ip_en_uso(d, ip, "%s-%s" % (o.prefijo_dominio, maquina))
     except ErrorProvision as e:
-        return e.mensaje.replace("También puedes omitir el parámetro IP para que la máquina use "
-                                 "DHCP.", "También puedes volver atrás y elegir DHCP.")
+        return e.mensaje.replace("También puede omitir el parámetro IP para que la máquina use "
+                                 "DHCP.", "También puede volver atrás y elegir DHCP.")
     return None
 
 
@@ -117,7 +117,7 @@ class Asistente:
         ultima = None
         while True:
             sel = self.p.menu(
-                "¿Qué quieres hacer?",
+                "¿Qué quiere hacer?",
                 [("basica", "Crear una máquina (Ubuntu 24.04 o Debian 12)"),
                  ("extra", "Crear SERVER1 del boletín 2: IP .2 y 6 discos extra (2.1)"),
                  ("cluster", "Crear la infraestructura GlusterFS (boletín 2, 2.4)"),
@@ -133,8 +133,8 @@ class Asistente:
             if sel in ("basica", "extra", "cluster", "base") and not self.entorno_listo():
                 continue
             if sel in ("listar", "eliminar", "todo") and not os.path.isdir(self.o.silo):
-                self.p.aviso("No tienes silo (%s): todavía no hay máquinas ni discos que ver o "
-                             "eliminar.\nSe te ofrece crearlo al elegir una de las opciones de "
+                self.p.aviso("No tiene silo (%s): todavía no hay máquinas ni discos que ver o "
+                             "eliminar.\nSe le ofrece crearlo al elegir una de las opciones de "
                              "crear." % self.o.silo)
                 continue
             if sel in ("basica", "extra"):
@@ -176,7 +176,7 @@ class Asistente:
                     return False
                 self.p.aviso("\n".join(crear_red(o, base)))
         except ErrorProvision as e:
-            self.p.aviso(e.mensaje + "\n\nCuando lo tengas, vuelve a elegir esta opción.")
+            self.p.aviso(e.mensaje + "\n\nCuando lo tenga, vuelva a elegir esta opción.")
             return False
         return True
 
@@ -216,7 +216,7 @@ class Asistente:
 
     def paso_opciones(self, s, opciones):
         def paso():
-            r = self.p.elegir_varios("Opciones (márcalas con Espacio o con el ratón):",
+            r = self.p.elegir_varios("Opciones (márquelas con Espacio o con el ratón):",
                                      list(opciones), s["opciones"])
             if r in (ATRAS, SALIR):
                 return r
@@ -236,7 +236,7 @@ class Asistente:
             if r in (ATRAS, SALIR):
                 return r
             if not r:
-                self.p.aviso("Escribe una contraseña, o vuelve atrás y desmarca la opción.")
+                self.p.aviso("Escriba una contraseña, o vuelva atrás y desmarque la opción.")
                 return REPETIR
             s["contrasena"] = r
             return SIGUIENTE
@@ -299,9 +299,9 @@ class Asistente:
             red = red_del_usuario(o)
             if s["ip"] is None:
                 s["ip"] = ip_sugerida(red, 2 if modo == "extra" else None)
-            texto = "IP fija de la máquina, dentro de tu red virtual."
+            texto = "IP fija de la máquina, dentro de su red virtual."
             if red is not None:
-                texto += "\nIPs libres de tu red:\n" + "\n".join(red.bloques_libres())
+                texto += "\nIPs libres de su red:\n" + "\n".join(red.bloques_libres())
             r = self.p.texto(texto, s["ip"])
             if r == ATRAS:
                 self.conservar(s, "ip")
@@ -309,7 +309,7 @@ class Asistente:
                 return r
             s["ip"] = r.strip()
             if not s["ip"]:
-                self.p.aviso("Escribe una IP, o vuelve atrás y elige DHCP.")
+                self.p.aviso("Escriba una IP, o vuelva atrás y elija DHCP.")
                 return REPETIR
             problema = problema_de_la_ip(o, red, s["ip"], s["nombre"]) if red else None
             if problema:
@@ -345,7 +345,7 @@ class Asistente:
         def paso_base():
             if not hay_base:
                 return OMITIR
-            r = self.p.elegir_uno("Ya tienes %s en el silo." % os.path.basename(base),
+            r = self.p.elegir_uno("Ya tiene %s en el silo." % os.path.basename(base),
                                   [("usar", "Usarla como imagen base, sin volver a construirla"),
                                    ("nueva", "Construir la imagen base de nuevo")],
                                   "usar" if s["usar_base"] else "nueva")
@@ -417,11 +417,11 @@ class Asistente:
         cargar_respaldos(o)
         filas = self.filas_de_la_lista()
         if not filas:
-            self.p.aviso("No tienes máquinas ni discos en el silo.")
+            self.p.aviso("No tiene máquinas ni discos en el silo.")
             return
         ultima = None
         while True:
-            sel = self.p.menu("Tus máquinas virtuales y los discos del silo. Elige una para ver "
+            sel = self.p.menu("Sus máquinas virtuales y los discos del silo. Elija una para ver "
                               "su ficha.", filas, inicial=ultima, atras="Volver", seguir="Ver ficha")
             if sel == SALIR:
                 salir_asistente()
@@ -467,20 +467,20 @@ class Asistente:
         maquinas = [(d[len(o.prefijo_dominio) + 1:], estado_dominio(d))
                     for d in dominios_propios(o)]
         if not maquinas:
-            self.p.aviso("No tienes máquinas (dominios %s-*). Los discos sueltos del silo se "
+            self.p.aviso("No tiene máquinas (dominios %s-*). Los discos sueltos del silo se "
                          "ven en «Ver mis máquinas virtuales» y se eliminan con «Eliminar todas "
                          "mis máquinas virtuales»." % o.prefijo_dominio)
             return
         s = {"nombres": []}
 
         def paso_elegir():
-            r = self.p.elegir_varios("Marca las máquinas a eliminar (con sus discos y sus "
+            r = self.p.elegir_varios("Marque las máquinas a eliminar (con sus discos y sus "
                                      "ficheros cloud-init):",
                                      [(n, "%s  (%s)" % (n, e)) for n, e in maquinas], s["nombres"])
             if r in (ATRAS, SALIR):
                 return r
             if not r:
-                self.p.aviso("No has marcado ninguna máquina.")
+                self.p.aviso("No ha marcado ninguna máquina.")
                 return REPETIR
             s["nombres"] = r
             return SIGUIENTE
@@ -546,7 +546,7 @@ def pausa():
     una terminal; se lee byte a byte, para no quitarle al siguiente proceso lo
     que venga después en la entrada."""
     if sys.stdin.isatty():
-        sys.stderr.write("Pulsa Enter para volver al menú… ")
+        sys.stderr.write("Pulse Enter para volver al menú… ")
         sys.stderr.flush()
     try:
         while os.read(0, 1) not in (b"", b"\n"):
@@ -559,6 +559,6 @@ def asistente(o):
     if not os.environ.get("SSOO_US_ASISTENTE_GUION") and not prompt_toolkit_disponible():
         fallar(38, "El asistente (--menu) necesita el módulo prompt_toolkit de Python (el paquete "
                    "python3-prompt-toolkit),\nque no está en este equipo (en los servidores de la "
-                   "asignatura sí está). Usa las opciones\nde la línea de comandos: %s -h"
+                   "asignatura sí está). Use las opciones\nde la línea de comandos: %s -h"
                    % orden_provision())
     Asistente(o).ejecutar()

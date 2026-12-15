@@ -244,7 +244,7 @@ class TestMarchaAtrasSinInterrupciones(unittest.TestCase):
         for dominio in ("alu0000-server1", "alu0000-server2"):
             self.assertIn("dominio '%s': libvirt no contesta" % dominio, texto)
         self.assertIn("provision --eliminar server1 server2", texto)
-        self.assertIn("(espera a que termine)", texto)
+        self.assertIn("(espere a que termine)", texto)
 
     def test_solo_se_conservan_los_ficheros_de_la_maquina_en_duda(self):
         # Dos máquinas: la primera se elimina bien y libvirt deja de contestar
@@ -493,7 +493,7 @@ class TestResumenDelCluster(unittest.TestCase):
         texto = self.resumen("--prefijo", "demo", "--base", "mibase.qcow2")
         self.assertIn("(nodos):", texto)
         self.assertIn("provision --prefijo demo --eliminar server1 server2 server3 server4\n", texto)
-        self.assertRegex(texto, r"IMPORTANTE: no borres /\S*/imagenesMV/mibase\.qcow2\.\n")
+        self.assertRegex(texto, r"IMPORTANTE: no borre /\S*/imagenesMV/mibase\.qcow2\.\n")
 
 
 class TestPermisosDeLaImagenBase(unittest.TestCase):

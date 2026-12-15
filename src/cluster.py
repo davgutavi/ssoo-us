@@ -154,26 +154,26 @@ def crear_base_gluster(o, vm, host, disco):
     o.exigir_estado_ci = False
     if vm in o.paradas:
         fallar(70, "La máquina '%s' se ha %s antes de que constara que cloud-init había\n"
-                   "terminado, así que no puede servir de base. Vuelve a intentarlo; si se repite, "
-                   "avisa\na tu profesor."
+                   "terminado, así que no puede servir de base. Vuelva a intentarlo; si se repite, "
+                   "avise\na su profesor."
                % (vm, "apagado" if o.paradas[vm] == "apagada" else "eliminado"))
     if not lista:
         fallar(70, "No se ha podido confirmar que cloud-init haya terminado en '%s' en %ds.\n"
-                   "Sin esa confirmación no puede servir de base. Comprueba la carga del servidor "
-                   "y vuelve a intentarlo." % (vm, o.esperas["WAIT_TIMEOUT"]))
+                   "Sin esa confirmación no puede servir de base. Compruebe la carga del servidor "
+                   "y vuelva a intentarlo." % (vm, o.esperas["WAIT_TIMEOUT"]))
 
     if o.estado_ci.get(vm) != "done":
         # Se conserva la máquina para poder examinarla
         creacion_completada(o)
         if o.no_root:
-            acceso = "ssh administrador@%s    (con tu clave)" % o.ips_detectadas.get(vm, "IP")
+            acceso = "ssh administrador@%s    (con su clave)" % o.ips_detectadas.get(vm, "IP")
         else:
             acceso = "virsh console %s    (root, contraseña %s)" % (vm, PASS_CONSOLA)
         fallar(71, "cloud-init ha terminado con errores en '%s' (probablemente al instalar\n"
                    "glusterfs-server). Las copias heredarían el problema, así que se detiene "
-                   "aquí.\nLa máquina se conserva para que puedas examinarla:\n"
+                   "aquí.\nLa máquina se conserva para que pueda examinarla:\n"
                    "  %s\n  y dentro: cloud-init status --long\n"
-                   "Cuando termines, repite el comando%s, o elimínala tú:\n"
+                   "Cuando termine, repita el comando%s, o elimínela usted:\n"
                    "  virsh destroy %s; %s; rm %s"
                % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, orden_undefine(vm),
                   disco))
@@ -181,8 +181,8 @@ def crear_base_gluster(o, vm, host, disco):
     print("→ Apagando '%s'…" % vm)
     if not apagar_maquina(o, vm):
         fallar(70, "La máquina '%s' no se ha apagado en %ds.\n"
-                   "Se deshace lo creado en esta ejecución. Comprueba la carga del servidor "
-                   "(virsh list --all, uptime)\ny vuelve a intentarlo. Si el dominio siguiera "
+                   "Se deshace lo creado en esta ejecución. Compruebe la carga del servidor "
+                   "(virsh list --all, uptime)\ny vuelva a intentarlo. Si el dominio siguiera "
                    "ahí: virsh destroy %s; %s"
                % (vm, o.esperas["SHUTDOWN_TIMEOUT"], vm, orden_undefine(vm)))
 
@@ -232,7 +232,7 @@ def linea_podman(o):
     if o.estado_ci.get(vm) == "done":
         return "Podman       : instalado en %s" % NODO_PODMAN
     return ("Podman       : en %s, sin confirmar (no consta que cloud-init haya terminado\n"
-            "               bien en él); compruébalo dentro con: %s --version"
+            "               bien en él); compruébelo dentro con: %s --version"
             % (NODO_PODMAN, PAQUETE_PODMAN))
 
 
@@ -247,9 +247,9 @@ def resumen_entrega_examen(o):
     elif con:
         print("Estado       : %d de los %d nodos, apagados y con la instantánea %s; los"
               % (len(con), len(CLUSTER_NODOS), INSTANTANEA_INICIAL))
-        print("               demás, sin ella (mira su nota)")
+        print("               demás, sin ella (mire su nota)")
     else:
-        print("Estado       : ningún nodo tiene la instantánea %s (mira la nota de cada uno)"
+        print("Estado       : ningún nodo tiene la instantánea %s (mire la nota de cada uno)"
               % INSTANTANEA_INICIAL)
     print()
     print("Para arrancarlos:")
@@ -258,7 +258,7 @@ def resumen_entrega_examen(o):
     if con:
         print()
         print("Para volver a dejarlos como recién creados, sin construirlos de nuevo (se pierde")
-        print("lo que hayas hecho en ellos; si están encendidos, se apagan), y después")
+        print("lo que haya hecho en ellos; si están encendidos, se apagan), y después")
         print("arrancarlos como arriba:")
         print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
               % (" ".join(con), o.prefijo_dominio, INSTANTANEA_INICIAL))
@@ -300,7 +300,7 @@ def print_summary_cluster(o):
     vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_NODOS[0])
     bloque_acceso(o, vm, o.ips_detectadas.get(vm) or o.cluster_ips[0])
     print()
-    print("IMPORTANTE: no borres %s." % base_disco)
+    print("IMPORTANTE: no borre %s." % base_disco)
     print("            Los discos de los %d nodos dependen de él." % len(CLUSTER_NODOS))
     print()
     # Con --base, la imagen no es de esta infraestructura: solo los nodos

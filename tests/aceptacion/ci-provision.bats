@@ -607,7 +607,7 @@ qinfo() {
     [ "$(qinfo "$SILO/demo-server3.qcow2" '."backing-filename"')" = "demo-gluster-base.qcow2" ]
     [ -e "$SILO/demo-server4-vdd.qcow2" ] && [ ! -e "$SILO/demo-server4-vde.qcow2" ]
     grep -q -r '^local-hostname: server2$' "$SILO/cloudinit-demo-server2/"
-    assert_output --partial "no borres $SILO/demo-gluster-base.qcow2"
+    assert_output --partial "no borre $SILO/demo-gluster-base.qcow2"
     [ -e "$SILO/gluster-base.qcow2" ] && [ -e "$SILO/server1.qcow2" ]
 }
 
@@ -1087,7 +1087,7 @@ PY
     MOCK_CI_RUNNING=999 CI_PROVISION_WAIT_TIMEOUT=3 run bash "$SCRIPT" server1
     assert_failure 72
     assert_output --partial "ya responde en 192.168.7."
-    refute_output --partial "consúltala con"
+    refute_output --partial "consúltela con"
     assert_output --regexp "IP           : 192\\.168\\.7\\.[0-9]+ \\(DHCP\\)"
 }
 
@@ -1132,7 +1132,7 @@ PY
     MOCK_EJECT_NUNCA=1 run bash "$SCRIPT" server1
     assert_success
     assert_output --partial "no se ha podido expulsar el medio"
-    assert_output --partial "Apaga la máquina antes de tomar instantáneas"
+    assert_output --partial "Apague la máquina antes de tomar instantáneas"
 }
 
 @test "domifaddr con varias interfaces: se toma la IPv4 que no es loopback" {
@@ -1145,7 +1145,7 @@ PY
     echo "192.168.7.2 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOldKeyOldKeyOldKeyOldKeyOldKeyOldKeyOldKey" > "$HOME/.ssh/known_hosts"
     run bash "$SCRIPT" server1 192.168.7.2
     assert_success
-    assert_output --partial "ya figuran en tu known_hosts"
+    assert_output --partial "ya figuran en su known_hosts"
     assert_output --partial "ssh-keygen -f \"$HOME/.ssh/known_hosts\" -R \"192.168.7.2\""
 }
 
@@ -1334,7 +1334,7 @@ PY
     assert_failure 72
     assert_output --partial "no ha(n) terminado en 3s"
     [ "$(llamadas 'change-media')" -eq 0 ]
-    assert_output --partial "consúltala con"
+    assert_output --partial "consúltela con"
 }
 
 #############################################
@@ -1420,7 +1420,7 @@ PY
     assert_output --regexp "${USUARIO}-server3 +192\.168\.7\.12 +hostname server3"
     assert_output --partial "Discos       : vdb..vdd (3 × 40G) en cada nodo"
     refute_output --partial "sudo la pide"
-    assert_output --partial "no borres $SILO/gluster-base.qcow2"
+    assert_output --partial "no borre $SILO/gluster-base.qcow2"
     assert_output --partial "(nodos e imagen base)"
     assert_output --partial "--eliminar server1 server2 server3 server4 gluster-base"
 }
@@ -1485,7 +1485,7 @@ PY
     for h in server1 server2 server3 server4; do
         [ "$(qinfo "$SILO/$h.qcow2" '."backing-filename"')" = "mibase.qcow2" ]
     done
-    assert_output --partial "no borres $SILO/mibase.qcow2"
+    assert_output --partial "no borre $SILO/mibase.qcow2"
 }
 
 @test "clúster con --base inexistente o que no es qcow2: error 39" {
@@ -1623,17 +1623,17 @@ PY
     definir_dominio demo-server1 running /home/otro/imagenesMV/server1.qcow2
     run bash "$SCRIPT" --si --prefijo demo --limpiar server1 </dev/null
     assert_failure 21
-    assert_output --partial "sus discos no están en tu silo"
+    assert_output --partial "sus discos no están en su silo"
     dominio_existe demo-server1
     run bash "$SCRIPT" --si --prefijo demo --eliminar server1 </dev/null
     assert_failure 22
-    assert_output --partial "no la ha creado este script para ti"
+    assert_output --partial "no la ha creado este script para usted"
     run bash "$SCRIPT" --si --prefijo demo --eliminar-todo </dev/null
     assert_failure 22
     dominio_existe demo-server1
     [ "$(llamadas 'undefine demo-server1')" -eq 0 ]
     run bash "$SCRIPT" --prefijo demo --listar
-    assert_output --partial "No tienes máquinas"
+    assert_output --partial "No tiene máquinas"
 }
 
 @test "auditoría 5 y 6: --menu --dry-run no crea nada; la contraseña no va en la línea de órdenes" {
@@ -1711,7 +1711,7 @@ PY
     assert_success
     run bash "$SCRIPT" --dry-run server2 192.168.7.2
     assert_failure 42
-    assert_output --partial "ya la tiene asignada tu máquina '${USUARIO}-server1'"
+    assert_output --partial "ya la tiene asignada su máquina '${USUARIO}-server1'"
     assert_output --partial "--eliminar server1"
     # Rehacerla con --limpiar, con la misma IP, sí vale (aunque responda a ping)
     echo 192.168.7.2 > "$MOCK_STATE/ping_responde"

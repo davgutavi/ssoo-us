@@ -302,6 +302,8 @@ def normalizar(texto, home):
     # La ayuda se pide con -h, como en provision (ci-diagnosis anunciaba --ayuda)
     texto = texto.replace("ssoo-us diagnosis --ayuda", "ssoo-us diagnosis -h")
     texto = texto.replace("  --ayuda     muestra esta ayuda.", "  -h          muestra esta ayuda (también --ayuda).")
+    # El usuario del alumno, cuando no se conoce, se escribe SU_USUARIO
+    texto = texto.replace("<uvus>", "SU_USUARIO")
     return texto
 
 

@@ -8,7 +8,7 @@ sección 5.4) y dice qué falla. Revisa el directorio actual si es un silo o
 tiene archivos de cloud-init; si no (por ejemplo, desde su directorio
 personal), su silo (~/imagenesMV o el que tenga).
 
-  serverX     la máquina que quiere revisar: server1, 1 o <uvus>-server1.
+  serverX     la máquina que quiere revisar: server1, 1 o SU_USUARIO-server1.
               Si no la indica, se toma del local-hostname de meta-data.
   --antes     revisión antes de virt-install (silo, red, imagen, archivos,
               claves).

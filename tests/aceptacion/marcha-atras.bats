@@ -18,7 +18,7 @@ setup() {
     run bash "$SCRIPT" --extra-disks server1
     assert_failure 130
     assert_output --partial "Interrumpido por el usuario."
-    assert_output --partial "Deshaciendo lo que se había creado en esta ejecución (espera a que termine):"
+    assert_output --partial "Deshaciendo lo que se había creado en esta ejecución (espere a que termine):"
     refute_output --partial "Traceback"
     [ "$(llamadas "SIGINT")" -eq 1 ]
     ! dominio_existe "${USUARIO}-server1" || false

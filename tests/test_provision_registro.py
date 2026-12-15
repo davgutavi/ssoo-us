@@ -141,7 +141,7 @@ class TestFalloDeProvision(Registro):
         self.assertIn("Traceback (most recent call last):", texto)
         self.assertIn("ValueError: algo raro", texto)
         self.assertIn("fin: código 1", texto)
-        self.assertIn("Avisa a tu profesor con la orden que has usado y el fichero %s"
+        self.assertIn("Avise a su profesor con la orden que ha usado y el fichero %s"
                       % self.ruta, errores)
         self.assertNotIn("Traceback", errores)
 
@@ -170,7 +170,7 @@ class TestFalloDeProvision(Registro):
             raise ValueError("algo raro")
         codigo, errores = self.provision(falla)
         self.assertEqual(codigo, 1)
-        self.assertIn("avisa a tu profesor indicando el comando usado", errores)
+        self.assertIn("avise a su profesor indicando el comando usado", errores)
 
 
 class TestDepurar(unittest.TestCase):

@@ -226,7 +226,7 @@ class TestContrasenaEnLaOrden(unittest.TestCase):
             with contextlib.redirect_stdout(salida), contextlib.redirect_stderr(errores):
                 su.avisar_contrasena_en_la_orden(opciones(*argv))
             self.assertEqual(salida.getvalue(), "")
-            self.assertEqual("'--ssh-pass -': te la pide por teclado." in errores.getvalue(),
+            self.assertEqual("'--ssh-pass -': se la pide por teclado." in errores.getvalue(),
                              avisa, argv)
             self.assertNotIn("Secreta1", errores.getvalue())
 

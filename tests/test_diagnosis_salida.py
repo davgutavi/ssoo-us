@@ -99,7 +99,7 @@ class TestFormato(unittest.TestCase):
         self.assertIn("$ ssh-keygen -R 192.168.7.3", pasos)
         self.assertIn("$ " + cd.orden_virt_install("alu0000", "server2"), pasos)
         with mock.patch.dict(cd.CONTEXTO, {}, clear=True):
-            self.assertIn("$ virsh destroy <uvus>-serverX", cd.pasos_rehacer())
+            self.assertIn("$ virsh destroy SU_USUARIO-serverX", cd.pasos_rehacer())
 
     def test_pasos_enteros_una_sola_vez(self):
         rs = [cd.error("Primero", arreglo=cd.pasos_rehacer()),
