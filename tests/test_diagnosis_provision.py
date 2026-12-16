@@ -10,7 +10,7 @@ import unittest
 import falso_libvirt as fl
 from comun_diagnosis import META_DATA, NETWORK_CONFIG, USER_DATA, Claves, cd, escribir, necesita_yaml
 import test_diagnosis_salida as salida
-from test_diagnosis_acceso import LINEA, MANUAL
+from test_diagnosis_acceso import ESTADO, LINEA, MANUAL, disco_bueno
 
 RECHAZA = (255, "", "Permission denied (publickey).\n")
 FICHA = ("Ficha del nodo alu0000-server2 de la infraestructura GlusterFS (la escribe ssoo-us "
@@ -35,7 +35,8 @@ class TestMaquinaDeProvision(unittest.TestCase):
     ejecutar_main = salida.TestOpciones.ejecutar_main
 
     def nodo(self, home, nombre="server2", activo=True, ficheros=True,
-             respaldo="gluster-base.qcow2", ficha=None, es_nodo=True, a_mano_despues=False):
+             respaldo="gluster-base.qcow2", ficha=None, es_nodo=True, a_mano_despues=False,
+             ip_fija=True):
         """Un nodo del clúster como lo deja provision: su disco es copia de
         gluster-base.qcow2 (copia, a su vez, de la imagen noble), con 1024 MiB
         y 1 vCPU, sus ficheros en cloudinit-alu0000-NODO/ y ninguno suelto en
@@ -57,9 +58,13 @@ class TestMaquinaDeProvision(unittest.TestCase):
             escribir(os.path.join(carpeta, "cip-user.yaml"),
                      USER_DATA.format(clave=Claves.publica("sin_frase"))
                      + (DE_NODO if es_nodo else ""))
+            # El instance-id de provision lleva la fecha y la hora de la orden
             escribir(os.path.join(carpeta, "cip-meta.yaml"),
-                     META_DATA.replace("server1", nombre))
-            escribir(os.path.join(carpeta, "cip-net.yaml"), NETWORK_CONFIG)
+                     META_DATA.replace("server1", nombre).replace(
+                         "instance-id: alu0000-%s" % nombre,
+                         "instance-id: alu0000-%s-20261215100000" % nombre))
+            if ip_fija:
+                escribir(os.path.join(carpeta, "cip-net.yaml"), NETWORK_CONFIG)
             # Lo que provision deja en el registro de virt-install
             escribir(os.path.join(home, ".cache", "virt-manager", "virt-install.log"), LINEA % (
                 "--quiet --name alu0000-%s --ram 1024 --vcpus 1 --import --disk path=%s,"
@@ -74,7 +79,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
                                         red="alu0000-red", memoria_kib=1048576, vcpus=1))
         return silo, conn
 
-    def revisar(self, argv=("server2",), desde_otro=False, **kw):
+    def revisar(self, argv=("server2",), desde_otro=False, disco=None, **kw):
         """desde_otro: desde ~/practica, con los archivos del manual (no el silo)."""
         with tempfile.TemporaryDirectory() as tmp:
             home = os.path.realpath(tmp)
@@ -88,8 +93,43 @@ class TestMaquinaDeProvision(unittest.TestCase):
                          USER_DATA.format(clave=Claves.publica("sin_frase")))
                 escribir(os.path.join(donde, "meta-data"), META_DATA.replace("server1", "server2"))
                 escribir(os.path.join(donde, "network-config"), NETWORK_CONFIG)
+            if callable(disco):
+                disco = disco(silo)
             return self.ejecutar_en(home, donde, conn, list(argv), puerto="abierto",
-                                    ping=True, ssh=RECHAZA)
+                                    ping=True, ssh=RECHAZA, disco=disco)
+
+    @staticmethod
+    def disco_de(silo, netplan=None):
+        """Lo que guestfish lee en el disco de un nodo de provision: dos instancias
+        (la de la base y la suya) y el user-data de su carpeta."""
+        carpeta = os.path.join(silo, "cloudinit-alu0000-server2")
+        with open(os.path.join(carpeta, "cip-user.yaml"), encoding="utf-8") as f:
+            cambios = {"/var/lib/cloud/instance/user-data.txt": f.read(),
+                       "/var/lib/cloud/data/status.json": ESTADO}
+        if netplan is not None:
+            cambios["/etc/netplan/50-cloud-init.yaml"] = netplan
+        return (disco_bueno(**cambios),
+                ["alu0000-gluster-base-20261215095000", "alu0000-server2-20261215100000"], None)
+
+    @necesita_yaml
+    def test_apagado_sus_dos_instance_id_no_son_un_fallo(self):
+        _, salida, _ = self.revisar(activo=False, disco=self.disco_de)
+        self.assertNotIn("instance-id distintos", salida)
+        self.assertNotIn("D2", salida)
+
+    @necesita_yaml
+    def test_con_ip_por_dhcp(self):
+        # Encendida y sin la IP en las tablas ARP: el motivo no es un meta-data ajeno
+        _, salida, _ = self.revisar(ip_fija=False, ficha=FICHA_SUELTA, es_nodo=False)
+        self.assertNotIn("es de otra máquina", salida)
+        self.assertIn("sin IP fija", " ".join(salida.split()))
+        # Apagada: la red de su disco es la de DHCP, y no es un fallo
+        dhcp = "network:\n  version: 2\n  ethernets:\n    enp1s0:\n      dhcp4: true\n"
+        _, salida, _ = self.revisar(activo=False, ip_fija=False, ficha=FICHA_SUELTA,
+                                    es_nodo=False,
+                                    disco=lambda silo: self.disco_de(silo, dhcp))
+        self.assertNotIn("no tiene addresses", salida)
+        self.assertIn("toma su IP por DHCP", " ".join(salida.split()))
 
     @necesita_yaml
     def test_no_aconseja_la_orden_con_si(self):

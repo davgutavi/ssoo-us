@@ -307,7 +307,7 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
             origen = "%s/cip-net.yaml" % os.path.basename(carpeta)
     else:
         _, iid = _meta_del_silo(directorio)
-    if ip is None and iid == nombre:
+    if ip is None and not carpeta and iid == nombre:
         ip, origen = _ip_de_network_config(directorio), "network-config"
     if ip is None and m.encendida:
         ip, origen = ip_por_arp(dominio), "las tablas ARP del servidor"
@@ -318,7 +318,11 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
     acceso, entra = [], False
     if m.encendida:
         if ip is None:
-            if iid == nombre:
+            if carpeta:
+                motivo = ("la creó ssoo-us provision sin IP fija y no aparece en las tablas "
+                          "ARP del servidor (si acaba de arrancar, espere un minuto; ssoo-us "
+                          "provision --listar le da la que tiene)")
+            elif iid == nombre:
                 motivo = "network-config no tiene una dirección IP válida"
             elif iid:
                 motivo = "el meta-data del silo es de otra máquina (%s)" % iid

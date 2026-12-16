@@ -136,6 +136,11 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                                               "virt-install lleva --cloud-init con los "
                                               "tres archivos."),
                         seccion=sec))
+    elif len(instancias) > 1 and CONTEXTO.get("de_provision"):
+        # provision cambia el instance-id para personalizar cada copia de la base
+        rs.append(ok("cloud-init configuró la máquina con %d instance-id (%s): provision "
+                     "los cambia para personalizar cada copia"
+                     % (len(instancias), ", ".join(instancias))))
     elif len(instancias) > 1:
         rs.append(aviso("El disco se ha configurado con %d instance-id distintos" % len(instancias),
                         fallo="D2", detalle=["Instancias: %s." % ", ".join(instancias)],
@@ -247,7 +252,10 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                         "(cat ~/.ssh/id_rsa.pub)."),
                     seccion="faq-user-data"))
 
-    # La red que quedó en la máquina
+    # La red que quedó en la máquina (una de provision sin IP fija la toma por DHCP)
+    if CONTEXTO.get("de_provision") and not CONTEXTO.get("ip_fija"):
+        rs.append(ok("La máquina toma su IP por DHCP (la creó ssoo-us provision sin IP fija)"))
+        return rs
     netplan = archivos.get("/etc/netplan/50-cloud-init.yaml")
     if netplan is not None and yaml is not None:
         try:

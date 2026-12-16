@@ -119,7 +119,7 @@ def marcar_de_provision(directorio, uvus, maquina, home=None, otros=()):
     HOME tiene la última orden de esa máquina, tiene que usar esos archivos:
     la carpeta sobrevive a la máquina si se elimina con virsh, y el alumno
     puede haberla vuelto a crear a mano con el mismo nombre."""
-    for clave in ("de_provision", "orden_provision"):
+    for clave in ("de_provision", "orden_provision", "ip_fija"):
         CONTEXTO.pop(clave, None)
     if not maquina:
         return None
@@ -141,7 +141,8 @@ def marcar_de_provision(directorio, uvus, maquina, home=None, otros=()):
     else:   # Sin ficha (--no-ficha): los nodos formatean sus discos (fs_setup)
         datos = leer_bytes(os.path.join(carpeta, "cip-user.yaml")) or b""
         nodo = b"\nfs_setup:" in datos
-    CONTEXTO.update(de_provision="cluster" if nodo else "suelta", orden_provision=orden)
+    CONTEXTO.update(de_provision="cluster" if nodo else "suelta", orden_provision=orden,
+                    ip_fija=os.path.isfile(os.path.join(carpeta, "cip-net.yaml")))
     return carpeta
 
 
