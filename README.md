@@ -86,7 +86,7 @@ Las opciones más usadas:
 | `--imagen debian12` | Debian 12 en lugar de Ubuntu 24.04 |
 | `--extra-disks` | Seis discos extra de 40G (`vdb`..`vdg`) |
 | `--ssh-pass -` | Pide una contraseña para entrar también por SSH escribiéndola |
-| `--limpiar` | Si ya existe lo que se va a crear, lo elimina antes (le pregunta) |
+| `--limpiar` | Si ya existe lo que se va a crear, lo elimina (le pregunta); si hay que construir una imagen base GlusterFS, cuando la nueva está lista |
 | `--dry-run` | Comprueba todo y enseña lo que haría, **sin crear nada** |
 
 Todas las demás, en la [referencia completa](docs/provision.md#funcionamiento).
@@ -127,8 +127,9 @@ Crea la imagen base `gluster-base.qcow2` y los cuatro nodos `server1`..`server4`
 
 > ⚠️ **No borre `gluster-base.qcow2`** mientras existan los nodos: son copias suyas.
 
-Si ya tenía máquinas con esos nombres, añada `--limpiar` para que las elimine
-antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso).
+Si ya tenía máquinas con esos nombres, añada `--limpiar` para que las elimine:
+lo hace cuando la imagen base nueva está lista, así que, si no llega a estarlo,
+conserva lo que tenía. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso).
 
 <a id="examen"></a>
 ## 📝 Infraestructura de los controles de GlusterFS
@@ -137,9 +138,10 @@ antes. Más variantes en la [referencia completa](docs/provision.md#casos-de-uso
 ssoo-us provision --examen-glusterfs
 ```
 
-> ⚠️ **Esta orden elimina antes** `server1`..`server4`, la imagen base y sus
-> discos, si existen, con todo lo que haya hecho en ellos. Le enseña la lista y
-> le pregunta; si contesta que no, no toca nada.
+> ⚠️ **Esta orden elimina** `server1`..`server4`, la imagen base y sus discos,
+> si existen, con todo lo que haya hecho en ellos. Le enseña la lista y le
+> pregunta; si contesta que no, no toca nada. Los elimina cuando la imagen base
+> nueva está lista: si no llega a estarlo, conserva lo que tenía.
 
 Solo si se lo pide el profesor. Deja recién creados, desde cero, la imagen base
 `gluster-base.qcow2` y los cuatro nodos `server1`..`server4`:

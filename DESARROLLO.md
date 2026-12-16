@@ -274,8 +274,8 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 13 de `silo-red.bats`, los 11 de `espera.bats`, los 24 de
-`examen.bats`, los 13 de `marcha-atras.bats`, los 7 de `simultaneas.bats` y los 8 de
+`asistente.bats`, los 13 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
+`examen.bats`, los 15 de `marcha-atras.bats`, los 7 de `simultaneas.bats` y los 8 de
 `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -345,8 +345,9 @@ añaden sus casos. El asistente (fase 6) no se compara: es distinto a propósito
 La referencia es `ci-provision` 3.0.4: `ssoo-us provision` hace lo mismo, con
 las mismas opciones, salvo lo que se enumera aquí. En la herramienta de
 equivalencia, un caso con una diferencia deliberada lleva la opción `conocida`
-con el motivo: se muestra con «≈» y no cuenta como fallo (`-h`, `--help` y los
-casos que terminan con el error 72). Lo que `ssoo-us` hace de más se quita
+con el motivo: se muestra con «≈» y no cuenta como fallo (`-h`, `--help`, los
+casos que terminan con el error 72 y `--limpiar` con una base GlusterFS anterior,
+que la construye aparte). Lo que `ssoo-us` hace de más se quita
 antes de comparar (`sin_lo_propio`), solo con esos textos exactos: la ficha, la
 lectura de más de la lista de redes, el `domstate` de la espera, las dos
 opciones de más de cada `--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el
@@ -478,19 +479,24 @@ tests heredados.
   provisional, restos de una construcción anterior) y deja el resto en
   `o.eliminar_con_la_base`. `crear_base_gluster`, si ya existe la base
   anterior, construye en `disco_provisional(disco)` (`gluster-base.nueva.qcow2`);
-  si no, con su nombre, como siempre. Con la base apagada y sin dominio, elimina
-  lo aplazado (`eliminar_elementos`) y, si hacía falta, la renombra. Si falla
-  antes, la marcha atrás borra solo el provisional y lo anterior sigue intacto.
+  si no, directamente con su nombre. Con la base apagada y sin dominio, la saca
+  de la marcha atrás (`o.base_conservada`), elimina lo aplazado
+  (`eliminar_elementos`) y, si hacía falta, la renombra. Si falla antes, la
+  marcha atrás borra solo el provisional y lo anterior sigue intacto; si falla
+  después, la base se conserva.
   La carpeta cloud-init de la base se rehace siempre (`preparar_workdir`): su
   dominio ya no existe. A la base se la espera `WAIT_TIMEOUT_BASE` (900 s; la
   variable `CI_PROVISION_WAIT_TIMEOUT`, si se da, manda en las dos esperas).
-  El rótulo final de la marcha atrás dice si `--limpiar` llegó a eliminar algo
-  (`o.eliminado_antes`), en todos los modos. Lo comprueban `examen.bats` y
+  `eliminar_elementos` anota cada elemento en cuanto lo ha eliminado
+  (`o.eliminados_antes`) y lo quita de lo pendiente; el rótulo final de la
+  marcha atrás enumera lo eliminado y, si queda algo pendiente, dice que sigue
+  como estaba, en todos los modos. Lo comprueban `examen.bats` y
   `marcha-atras.bats`.
 - **Carga del servidor** (`carga_alta` en `espera.py`): la carga media de 5
   minutos (`/proc/loadavg`) entre los núcleos, por encima de 1,0, o la presión
   de disco (`/proc/pressure/io`, `some avg60`), por encima del 30 %. Con
-  `--gluster-cluster` se avisa antes de la confirmación (`avisar_carga`) y el
+  `--gluster-cluster` y `--examen-glusterfs` (salvo con `--dry-run`) se avisa
+  antes de la confirmación (`avisar_carga`) y el
   error 70 da las cifras (`consejo_carga`); solo avisa, nunca impide seguir. Si
   no se puede leer, no dice nada (en el Mac no hay `/proc`). Los umbrales están
   sin calibrar con datos de los servidores. Lo comprueba

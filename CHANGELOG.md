@@ -48,14 +48,15 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   con `--dry-run`) y dice cómo ver y eliminar lo que ocupa.
 - Al construir una imagen base GlusterFS (`--glusterfs`, `--gluster-cluster`
   y `--examen-glusterfs`) con `--limpiar`, lo anterior se elimina cuando la
-  base nueva está lista: si no llega a estarlo, se conserva. A la base se la
-  espera hasta 15 minutos.
+  base nueva está lista: si no llega a estarlo, se conserva.
+- A la imagen base GlusterFS se la espera hasta 15 minutos.
 - Con el servidor muy cargado, `--gluster-cluster` y `--examen-glusterfs` lo
   avisan al empezar, y el error 70 lo dice con sus cifras.
 - `--examen-glusterfs` recuerda, si los cuatro nodos ya tienen la instantánea
   `estado_inicial`, que basta revertirla para dejarlos como nuevos.
 - Si algo falla después de que `--limpiar` haya eliminado lo que había, el
-  mensaje final lo dice y pide repetir la orden.
+  mensaje final dice qué se ha eliminado y qué sigue como estaba, y pide repetir
+  la orden.
 
 `diagnosis` y `acceso`:
 
