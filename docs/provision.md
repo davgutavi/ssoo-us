@@ -632,15 +632,21 @@ virt-viewer --connect qemu+ssh://SU_USUARIO@soserver.lsi.us.es/system SU_USUARIO
 
 Todas las máquinas se crean con las actualizaciones automáticas desactivadas:
 los temporizadores `apt-daily.timer` y `apt-daily-upgrade.timer` desactivados y
-el fichero `/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones`, que hace que no
-actualicen aunque salten. Así no reinician los servicios por su cuenta (en los
-nodos GlusterFS, `glusterd`) ni cargan el servidor. El paquete
-`unattended-upgrades` sigue instalado y su servicio, activo. Para actualizar una
-máquina:
+el fichero `/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones`, con el que la
+máquina no se actualiza aunque se lancen. Así no reinician los servicios por su
+cuenta (en los nodos GlusterFS, `glusterd`) ni cargan el servidor. El paquete
+`unattended-upgrades` sigue instalado y su servicio, activo.
+
+Tampoco se refresca sola la lista de paquetes: antes de instalar uno, ejecute
+`sudo apt update` (si no, unos días después de crear la máquina `apt install`
+puede dar errores 404). Para actualizar una máquina:
 
 ```bash
 sudo apt update && sudo apt upgrade
 ```
+
+Las máquinas creadas con una versión anterior de `ssoo-us` siguen con las
+actualizaciones automáticas: para tenerlo, vuelva a crearlas.
 
 ---
 

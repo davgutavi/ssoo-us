@@ -52,20 +52,25 @@ class TestSinActualizacionesAutomaticas(unittest.TestCase):
                 self.assertEqual(lineas[i + 1:i + 5],
                                  ["    content: |"] + ["      %s" % a for a in AJUSTES_APT])
 
-    def test_los_temporizadores_en_todas(self):
+    @staticmethod
+    def runcmd(texto):
+        """Las órdenes de runcmd, sin el «  - »."""
+        lineas = texto[texto.index("runcmd:\n"):].split("\n")[1:]
+        return [l[4:] for l in lineas if l.startswith("  - ")]
+
+    def test_los_temporizadores_lo_primero_en_todas(self):
         for caso, generar in CASOS.items():
             with self.subTest(caso):
-                texto = generar()
-                runcmd = texto[texto.index("runcmd:"):]
-                self.assertIn("  - %s\n" % ORDEN_TEMPORIZADORES, runcmd)
+                self.assertEqual(self.runcmd(generar())[0], ORDEN_TEMPORIZADORES)
 
     def test_no_desinstala_ni_toca_el_servicio(self):
         for caso, generar in CASOS.items():
             with self.subTest(caso):
                 texto = generar()
-                for prohibido in ("purge", "apt-get remove", "apt remove",
-                                  "unattended-upgrades.service", "mask"):
+                for prohibido in ("purge", "apt-get remove", "apt remove", "systemctl mask"):
                     self.assertNotIn(prohibido, texto)
+                for orden in self.runcmd(texto):
+                    self.assertNotIn("unattended-upgrade", orden)
 
     @unittest.skipIf(su.yaml is None, "sin PyYAML")
     def test_el_yaml_se_lee_y_el_nodo_conserva_su_hosts(self):
