@@ -471,6 +471,30 @@ tests heredados.
   al comparar el `virsh list --all --name` y el `domblklist --inactive` de cada
   máquina del alumno.
 
+- **La base GlusterFS se construye antes de eliminar lo anterior.** Con
+  `--limpiar` y una base que construir (`base_que_se_construye`: `--glusterfs`, o
+  `--gluster-cluster` sin `--base`), `comprobar_conflictos` elimina en el momento
+  solo lo que estorba para construirla (el dominio de la base y el disco
+  provisional, restos de una construcción anterior) y deja el resto en
+  `o.eliminar_con_la_base`. `crear_base_gluster`, si ya existe la base
+  anterior, construye en `disco_provisional(disco)` (`gluster-base.nueva.qcow2`);
+  si no, con su nombre, como siempre. Con la base apagada y sin dominio, elimina
+  lo aplazado (`eliminar_elementos`) y, si hacía falta, la renombra. Si falla
+  antes, la marcha atrás borra solo el provisional y lo anterior sigue intacto.
+  La carpeta cloud-init de la base se rehace siempre (`preparar_workdir`): su
+  dominio ya no existe. A la base se la espera `WAIT_TIMEOUT_BASE` (900 s; la
+  variable `CI_PROVISION_WAIT_TIMEOUT`, si se da, manda en las dos esperas).
+  El rótulo final de la marcha atrás dice si `--limpiar` llegó a eliminar algo
+  (`o.eliminado_antes`), en todos los modos. Lo comprueban `examen.bats` y
+  `marcha-atras.bats`.
+- **Carga del servidor** (`carga_alta` en `espera.py`): la carga media de 5
+  minutos (`/proc/loadavg`) entre los núcleos, por encima de 1,0, o la presión
+  de disco (`/proc/pressure/io`, `some avg60`), por encima del 30 %. Con
+  `--gluster-cluster` se avisa antes de la confirmación (`avisar_carga`) y el
+  error 70 da las cifras (`consejo_carga`); solo avisa, nunca impide seguir. Si
+  no se puede leer, no dice nada (en el Mac no hay `/proc`). Los umbrales están
+  sin calibrar con datos de los servidores. Lo comprueba
+  `tests/test_provision_carga.py`.
 - **Topes del servidor compartido.** `validar_valores` admite `--ram` de 512 a
   4096 MB y `--vcpus` de 1 a 4 (`RAM_MB_MAXIMO`, `VCPUS_MAXIMO`; el material usa
   como mucho 2048 y 2), con el error 13. `comprobar_espacio_libre`, en

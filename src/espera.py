@@ -171,10 +171,77 @@ def maquina_lista(o, vm):
     return False
 
 
-def esperar_maquinas(o, vms):
-    """Espera hasta que todas las máquinas estén operativas o se agote
-    WAIT_TIMEOUT. True si todas terminaron. A las que se apagan o se
-    eliminan (quedan en o.paradas) no se las espera más."""
+# --- Carga del servidor --------------------------------------------------------
+#
+# Con el disco del servidor saturado, cloud-init no termina a tiempo y repetir
+# la orden falla igual. Solo se avisa: nunca impide seguir. Los umbrales están
+# sin calibrar con datos de los servidores.
+
+RUTA_LOADAVG = "/proc/loadavg"
+RUTA_PRESION_IO = "/proc/pressure/io"
+CARGA_ALTA_POR_NUCLEO = 1.0     # carga media de 5 minutos entre los núcleos
+PRESION_IO_ALTA = 30.0          # % del último minuto con alguna tarea esperando al disco
+
+
+def presion_io():
+    """El avg60 de la línea «some» de /proc/pressure/io, o None si el núcleo no
+    la da o no se puede leer."""
+    try:
+        with open(RUTA_PRESION_IO, encoding="ascii", errors="replace") as f:
+            for linea in f:
+                if linea.startswith("some "):
+                    return float(dict(c.split("=", 1) for c in linea.split()[1:])["avg60"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+def carga_alta():
+    """Si el servidor está muy cargado, cómo («carga media de 74 con 40
+    núcleos; las tareas esperan al disco el 45 % del tiempo»); si no, o si
+    no se puede medir, ""."""
+    try:
+        with open(RUTA_LOADAVG, encoding="ascii", errors="replace") as f:
+            carga = float(f.read().split()[1])
+    except (OSError, ValueError, IndexError):
+        return ""
+    nucleos = os.cpu_count()
+    if not nucleos:
+        return ""
+    presion = presion_io()
+    disco = presion is not None and presion > PRESION_IO_ALTA
+    if not disco and carga / nucleos <= CARGA_ALTA_POR_NUCLEO:
+        return ""
+    texto = "carga media de %d con %d núcleos" % (round(carga), nucleos)
+    if disco:
+        texto += "; las tareas esperan al disco el %d %% del tiempo" % round(presion)
+    return texto
+
+
+def avisar_carga():
+    """AVISO, antes de construir GlusterFS, si el servidor está muy cargado."""
+    texto = carga_alta()
+    if texto:
+        avisar("AVISO: el servidor está muy cargado (%s)." % texto)
+        avisar("       Es probable que la construcción tarde mucho o no termine a tiempo: si "
+               "puede,")
+        avisar("       hágala en otro momento.")
+
+
+def consejo_carga():
+    """El final del error 70: con el servidor muy cargado, sus cifras."""
+    texto = carga_alta()
+    if texto:
+        return "El servidor está muy cargado (%s):\nrepita la orden más tarde." % texto
+    return "Compruebe la carga del servidor (uptime) y vuelva a intentarlo."
+
+
+def esperar_maquinas(o, vms, limite=None):
+    """Espera hasta que todas las máquinas estén operativas o se agote el
+    límite (WAIT_TIMEOUT si no se da). True si todas terminaron. A las que se
+    apagan o se eliminan (quedan en o.paradas) no se las espera más."""
+    if limite is None:
+        limite = o.esperas["WAIT_TIMEOUT"]
     pendientes = list(vms)
     inicio = ahora()
     print("Esperando a que cloud-init termine de configurar %d máquina(s)." % len(pendientes))
@@ -211,11 +278,11 @@ def esperar_maquinas(o, vms):
             return not any(vm in o.paradas for vm in vms)
 
         transcurrido = ahora() - inicio
-        if transcurrido >= o.esperas["WAIT_TIMEOUT"]:
+        if transcurrido >= limite:
             limpiar_linea()
             err = sys.stderr
-            print("AVISO: no ha(n) terminado en %ds: %s" % (o.esperas["WAIT_TIMEOUT"],
-                                                         " ".join(pendientes)), file=err)
+            print("AVISO: no ha(n) terminado en %ds: %s" % (limite, " ".join(pendientes)),
+                  file=err)
             print("       Puede que siga(n) instalando paquetes. Compruebe su estado con:", file=err)
             for vm in pendientes:
                 print("         virsh domifaddr %s --source agent" % vm, file=err)

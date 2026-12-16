@@ -182,6 +182,9 @@ class Opciones:
         # validar_entorno_numerico.
         self.esperas = {
             "WAIT_TIMEOUT": env.get("CI_PROVISION_WAIT_TIMEOUT") or "300",
+            # La base GlusterFS es una sola máquina y, si no termina, hay que
+            # empezar de cero: se le espera más (la variable manda en las dos)
+            "WAIT_TIMEOUT_BASE": env.get("CI_PROVISION_WAIT_TIMEOUT") or "900",
             "POLL_SECS": env.get("CI_PROVISION_POLL_SECS") or "3",
             "GRACE_SECS": env.get("CI_PROVISION_GRACE_SECS") or "5",
             "SHUTDOWN_TIMEOUT": env.get("CI_PROVISION_SHUTDOWN_TIMEOUT") or "120",
@@ -235,6 +238,7 @@ class Opciones:
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
         self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
+        self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
 
@@ -758,12 +762,13 @@ def validar_valores(o):
 
 def validar_entorno_numerico(o):
     """Los tiempos de espera que se pueden ajustar desde el entorno."""
-    for nombre in ("WAIT_TIMEOUT", "POLL_SECS", "GRACE_SECS", "SHUTDOWN_TIMEOUT"):
+    for nombre in ("WAIT_TIMEOUT", "POLL_SECS", "GRACE_SECS", "SHUTDOWN_TIMEOUT",
+                   "WAIT_TIMEOUT_BASE"):
         valor = o.esperas[nombre]
         n = decimal(valor)
         if n is None or (nombre == "POLL_SECS" and n < 1):
             fallar(13, "La variable de entorno CI_PROVISION_%s ('%s') no es válida: debe ser "
-                       "un número de segundos." % (nombre, valor))
+                       "un número de segundos." % (nombre.replace("_BASE", ""), valor))
         o.esperas[nombre] = n
 
 
@@ -1177,8 +1182,9 @@ def revertir_cambios(o):
             avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
-    if o.examen and o.eliminado_antes:
-        avisar("  (lo que existía antes se eliminó al empezar, como se avisó: repita la orden)")
+    if o.eliminado_antes:
+        avisar("  (lo que existía antes ya se ha eliminado, como se avisó: repita la orden "
+               "para tenerlo de nuevo)")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 

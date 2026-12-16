@@ -228,9 +228,14 @@
 4	ssoo-us --examen-glusterfs y una server1 con los discos fuera del silo: no la toca ni propone otro nombre
 4	ssoo-us --examen-glusterfs con copias de otro prefijo: el remedio lo dice, y funciona
 4	ssoo-us --examen-glusterfs y falla un nodo: dice que lo anterior ya se eliminó y que repita la orden
+4	ssoo-us --examen-glusterfs repetido y la base no termina: conserva los nodos y la base de antes
+4	ssoo-us --examen-glusterfs repetido y Ctrl+C al crear la base: conserva los nodos de antes
+4	ssoo-us --examen-glusterfs repetido: elimina lo de antes con la base nueva ya lista
+4	ssoo-us --examen-glusterfs con los nodos y su instantánea: recuerda que basta revertirla
 4	ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace
 4	ssoo-us --examen-glusterfs --eliminar server1: dice que no se combinan, y no elimina nada
 3	ssoo-us con un segundo Ctrl+C mientras deshace: lo deshace todo
+3	ssoo-us --limpiar y falla después de eliminar: no dice que no se ha tocado nada
 3	ssoo-us si se cierra la terminal durante la creación: lo deshace igual
 5	ssoo-us --listar si libvirt no contesta: error 38 sin quedarse esperando
 3	ssoo-us si libvirt deja de contestar mientras deshace: conserva los discos y dice cómo eliminarlo

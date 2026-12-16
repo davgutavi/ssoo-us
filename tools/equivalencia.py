@@ -105,6 +105,9 @@ VIRT_INSTALL_LENTO = r'''mkdir -p "$BATS_TEST_TMPDIR/lento"
 printf '#!/bin/bash\nsleep 6\nexec "%s" "$@"\n' "$MOCKS_DIR/virt-install" > "$BATS_TEST_TMPDIR/lento/virt-install"
 chmod +x "$BATS_TEST_TMPDIR/lento/virt-install"; export PATH="$BATS_TEST_TMPDIR/lento:$PATH"'''
 CREAR_SERVER1 = 'programa server1 >/dev/null 2>&1'
+# Con --limpiar y una base GlusterFS anterior, ssoo-us construye la nueva aparte
+# y elimina lo anterior cuando está lista; ci-provision lo elimina al empezar
+BASE_APARTE = {"conocida": "ssoo-us construye la base aparte y elimina lo anterior con ella lista"}
 
 
 # (fase, argumentos, entorno extra, preparación en bash[, opciones])
@@ -408,7 +411,7 @@ CASOS = [
     (4, ["--no-wait", "--gluster-cluster"], {}, ""),
     (4, ["--gluster-cluster", "--imagen", "ubuntu-base", "--no-wait"], {}, ""),
     (4, ["--si", "--limpiar", "--gluster-cluster", "--no-wait"], {},
-     'programa --gluster-cluster --imagen ubuntu-base --no-wait >/dev/null 2>&1'),
+     'programa --gluster-cluster --imagen ubuntu-base --no-wait >/dev/null 2>&1', BASE_APARTE),
     (4, ["--dry-run", "--gluster-cluster"], {}, 'programa --glusterfs gluster-base >/dev/null 2>&1'),
     (4, ["--dry-run", "--prefijo", "demo", "--gluster-cluster"], {},
      'programa --prefijo demo --glusterfs gluster-base >/dev/null 2>&1'),

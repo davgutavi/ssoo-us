@@ -38,7 +38,7 @@
 # UUID (domuuid): dominios/NOMBRE/uuid, inventado la primera vez que se pide.
 # Un dominio que se elimina y se vuelve a crear tiene otro.
 #
-# Instantáneas (snapshot-create-as): dominios/NOMBRE/instantanea-INST guarda el
+# Instantáneas (snapshot-create-as y snapshot-info): dominios/NOMBRE/instantanea-INST guarda el
 # estado del dominio al tomarla. Como libvirt, undefine falla si el dominio tiene
 # instantáneas y no se le pasa --snapshots-metadata.
 
@@ -147,7 +147,7 @@ if [[ " ${MOCK_FALLA:-} " == *" $cmd "* &&
 fi
 
 case "$cmd" in
-    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as|domuuid) ;;
+    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as|snapshot-info|domuuid) ;;
     *) exec "$ORIGINAL" "$@" ;;
 esac
 
@@ -196,6 +196,12 @@ case "$cmd" in
         [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }
         cp "$S/dominios/$1/estado" "$S/dominios/$1/instantanea-$2"
         echo "Domain snapshot $2 created" ;;
+    snapshot-info)
+        # snapshot-info DOMINIO --snapshotname NOMBRE
+        [[ -f "$S/dominios/$1/instantanea-$3" ]] || {
+            echo "error: Domain snapshot not found: no domain snapshot with matching name '$3'" >&2
+            exit 1; }
+        printf 'Name:           %s\nDomain:         %s\n' "$3" "$1" ;;
     net-undefine)
         rm -f "$S/red-$1.xml" "$S/red-$1.inactiva"
         grep -vx "$1" "$S/redes.txt" > "$S/redes.tmp" || true

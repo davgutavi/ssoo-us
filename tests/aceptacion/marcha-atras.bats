@@ -222,3 +222,13 @@ salida_cortada_en() {
     ! dominio_existe "${USUARIO}-server1" || false
     [ ! -e "$SILO/server1.qcow2" ]
 }
+
+@test "ssoo-us --limpiar y falla después de eliminar: no dice que no se ha tocado nada" {
+    run bash "$SCRIPT" server1
+    assert_success
+    MOCK_VIRT_INSTALL_FALLA_EN=2 run bash "$SCRIPT" --si --limpiar server1
+    assert_failure
+    assert_output --partial "dominio ${USUARIO}-server1 eliminado"
+    assert_output --partial "lo que existía antes ya se ha eliminado"
+    refute_output --partial "nada que existiera antes"
+}

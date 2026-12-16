@@ -1556,10 +1556,54 @@ def remedio_examen(o):
             "su profesor." % (orden, orden))
 
 
+def disco_provisional(disco):
+    """Donde se construye una imagen base GlusterFS hasta que está lista
+    (gluster-base.qcow2 → gluster-base.nueva.qcow2): mientras, la anterior y lo
+    que sale de ella siguen como estaban."""
+    raiz, extension = os.path.splitext(disco)
+    return raiz + ".nueva" + extension
+
+
+def base_que_se_construye(o):
+    """(dominio, disco) de la imagen base GlusterFS que va a construir esta
+    orden, o None si no construye ninguna."""
+    if o.cluster and not o.base_opt:
+        return "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE), disco_base_cluster(o)
+    if o.glusterfs:
+        return o.vm_name, o.disco_main
+    return None
+
+
+def nodos_con_instantanea(o, dominios):
+    """--examen-glusterfs: True si existen los cuatro nodos y todos tienen la
+    instantánea estado_inicial (se pueden dejar como nuevos sin construirlos)."""
+    nodos = ["%s-%s" % (o.prefijo_dominio, host) for host in CLUSTER_NODOS]
+    return all(n in dominios and virsh_ok("snapshot-info", n, "--snapshotname",
+                                          INSTANTANEA_INICIAL) for n in nodos)
+
+
+def eliminar_elementos(o, dominios, ficheros):
+    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar)
+    y lo anota para la marcha atrás, que dice que no vuelve."""
+    if dominios or ficheros:
+        o.eliminado_antes = True
+    for d in dominios:
+        virsh("destroy", d)
+        if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
+            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
+                       "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
+        print("  ✔ dominio %s eliminado" % d)
+    for f in ficheros:
+        borrar_si_existe(f)
+        print("  ✔ disco %s eliminado" % f)
+
+
 def comprobar_conflictos(o, solo_detectar=False):
     """¿Choca lo que se va a crear (o.obj_dominios, o.obj_ficheros) con lo que
     ya existe? Sin --limpiar, error 21 con las opciones; con --limpiar, lo
-    enumera y (salvo en --dry-run) lo elimina, previa confirmación. Con
+    enumera y (salvo en --dry-run) lo elimina, previa confirmación. Si la orden
+    construye una imagen base GlusterFS, lo que no estorba para construirla se
+    elimina cuando está lista (crear_base_gluster): si falla, se conserva. Con
     solo_detectar (la pasada previa a la descarga), --limpiar solo avisa."""
     dominios, ficheros = [], []
     for d in o.obj_dominios:
@@ -1617,12 +1661,32 @@ def comprobar_conflictos(o, solo_detectar=False):
             msg += "\n     (añada --limpiar si además existen los nodos)"
         fallar(21, msg)
 
+    # Lo que estorba para construir la base nueva (el dominio con su nombre y el
+    # disco provisional, restos de una construcción anterior) se elimina ya
+    base = base_que_se_construye(o)
+    ahora_d = [d for d in dominios if not base or d == base[0]]
+    ahora_f = [f for f in ficheros if not base or f == disco_provisional(base[1])]
+    luego_d = [d for d in dominios if d not in ahora_d]
+    luego_f = [f for f in ficheros if f not in ahora_f]
+
     print("%s: se van a eliminar estos elementos (y solo estos):"
           % (OPCION_EXAMEN if o.examen else "--limpiar"))
     for d in dominios:
         print("  dominio  %s" % d)
     for f in ficheros:
         print("  disco    %s" % f)
+    if luego_d or luego_f:
+        print("  (se eliminan cuando la base nueva esté lista: si no llega a estarlo, se "
+              "conservan)")
+    if o.examen and nodos_con_instantanea(o, dominios):
+        print("Sus cuatro nodos tienen la instantánea %s. Para dejarlos como recién creados"
+              % INSTANTANEA_INICIAL)
+        print("no hace falta construirlos de nuevo: basta revertir la instantánea %s"
+              % INSTANTANEA_INICIAL)
+        print("(unos segundos; se pierde lo que haya hecho en ellos) y arrancarlos:")
+        print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
+              % (" ".join(CLUSTER_NODOS), o.prefijo_dominio, INSTANTANEA_INICIAL))
+        print("Si sigue, se eliminan y se construyen desde cero.")
     if o.examen and dominios:
         print("OJO: se pierde todo lo que haya hecho en esas máquinas (p.ej., el boletín 2).")
     if o.dry_run:
@@ -1639,16 +1703,8 @@ def comprobar_conflictos(o, solo_detectar=False):
                   "lo que ya tiene.")
         raise FinProvision(0)
 
-    o.eliminado_antes = True
-    for d in dominios:
-        virsh("destroy", d)
-        if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
-            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
-                       "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
-        print("  ✔ dominio %s eliminado" % d)
-    for f in ficheros:
-        borrar_si_existe(f)
-        print("  ✔ disco %s eliminado" % f)
+    eliminar_elementos(o, ahora_d, ahora_f)
+    o.eliminar_con_la_base = (luego_d, luego_f)
     print()
 
 
@@ -2180,10 +2236,77 @@ def maquina_lista(o, vm):
     return False
 
 
-def esperar_maquinas(o, vms):
-    """Espera hasta que todas las máquinas estén operativas o se agote
-    WAIT_TIMEOUT. True si todas terminaron. A las que se apagan o se
-    eliminan (quedan en o.paradas) no se las espera más."""
+# --- Carga del servidor --------------------------------------------------------
+#
+# Con el disco del servidor saturado, cloud-init no termina a tiempo y repetir
+# la orden falla igual. Solo se avisa: nunca impide seguir. Los umbrales están
+# sin calibrar con datos de los servidores.
+
+RUTA_LOADAVG = "/proc/loadavg"
+RUTA_PRESION_IO = "/proc/pressure/io"
+CARGA_ALTA_POR_NUCLEO = 1.0     # carga media de 5 minutos entre los núcleos
+PRESION_IO_ALTA = 30.0          # % del último minuto con alguna tarea esperando al disco
+
+
+def presion_io():
+    """El avg60 de la línea «some» de /proc/pressure/io, o None si el núcleo no
+    la da o no se puede leer."""
+    try:
+        with open(RUTA_PRESION_IO, encoding="ascii", errors="replace") as f:
+            for linea in f:
+                if linea.startswith("some "):
+                    return float(dict(c.split("=", 1) for c in linea.split()[1:])["avg60"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return None
+
+
+def carga_alta():
+    """Si el servidor está muy cargado, cómo («carga media de 74 con 40
+    núcleos; las tareas esperan al disco el 45 % del tiempo»); si no, o si
+    no se puede medir, ""."""
+    try:
+        with open(RUTA_LOADAVG, encoding="ascii", errors="replace") as f:
+            carga = float(f.read().split()[1])
+    except (OSError, ValueError, IndexError):
+        return ""
+    nucleos = os.cpu_count()
+    if not nucleos:
+        return ""
+    presion = presion_io()
+    disco = presion is not None and presion > PRESION_IO_ALTA
+    if not disco and carga / nucleos <= CARGA_ALTA_POR_NUCLEO:
+        return ""
+    texto = "carga media de %d con %d núcleos" % (round(carga), nucleos)
+    if disco:
+        texto += "; las tareas esperan al disco el %d %% del tiempo" % round(presion)
+    return texto
+
+
+def avisar_carga():
+    """AVISO, antes de construir GlusterFS, si el servidor está muy cargado."""
+    texto = carga_alta()
+    if texto:
+        avisar("AVISO: el servidor está muy cargado (%s)." % texto)
+        avisar("       Es probable que la construcción tarde mucho o no termine a tiempo: si "
+               "puede,")
+        avisar("       hágala en otro momento.")
+
+
+def consejo_carga():
+    """El final del error 70: con el servidor muy cargado, sus cifras."""
+    texto = carga_alta()
+    if texto:
+        return "El servidor está muy cargado (%s):\nrepita la orden más tarde." % texto
+    return "Compruebe la carga del servidor (uptime) y vuelva a intentarlo."
+
+
+def esperar_maquinas(o, vms, limite=None):
+    """Espera hasta que todas las máquinas estén operativas o se agote el
+    límite (WAIT_TIMEOUT si no se da). True si todas terminaron. A las que se
+    apagan o se eliminan (quedan en o.paradas) no se las espera más."""
+    if limite is None:
+        limite = o.esperas["WAIT_TIMEOUT"]
     pendientes = list(vms)
     inicio = ahora()
     print("Esperando a que cloud-init termine de configurar %d máquina(s)." % len(pendientes))
@@ -2220,11 +2343,11 @@ def esperar_maquinas(o, vms):
             return not any(vm in o.paradas for vm in vms)
 
         transcurrido = ahora() - inicio
-        if transcurrido >= o.esperas["WAIT_TIMEOUT"]:
+        if transcurrido >= limite:
             limpiar_linea()
             err = sys.stderr
-            print("AVISO: no ha(n) terminado en %ds: %s" % (o.esperas["WAIT_TIMEOUT"],
-                                                         " ".join(pendientes)), file=err)
+            print("AVISO: no ha(n) terminado en %ds: %s" % (limite, " ".join(pendientes)),
+                  file=err)
             print("       Puede que siga(n) instalando paquetes. Compruebe su estado con:", file=err)
             for vm in pendientes:
                 print("         virsh domifaddr %s --source agent" % vm, file=err)
@@ -2551,6 +2674,8 @@ def calcular_objetivos(o):
                % os.path.basename(o.disco_main))
     o.obj_dominios = [o.vm_name]
     o.obj_ficheros = [o.disco_main] + o.extras
+    if o.glusterfs:
+        o.obj_ficheros.append(disco_provisional(o.disco_main))
 
 
 def avisar_imagen_falta(o):
@@ -2966,6 +3091,7 @@ def objetivos_cluster(o):
     if not o.base_opt:
         o.obj_dominios.append("%s-%s" % (o.prefijo_dominio, CLUSTER_BASE))
         o.obj_ficheros.append(o.silo + "/" + disco_de(o, CLUSTER_BASE))
+        o.obj_ficheros.append(disco_provisional(o.silo + "/" + disco_de(o, CLUSTER_BASE)))
     for host in CLUSTER_NODOS:
         o.obj_dominios.append("%s-%s" % (o.prefijo_dominio, host))
         o.obj_ficheros.append(o.silo + "/" + disco_de(o, host))
@@ -3053,13 +3179,17 @@ def crear_base_gluster(o, vm, host, disco):
     """Base GlusterFS: crea la máquina, espera a que cloud-init termine, la
     apaga y elimina el dominio. Queda solo el disco, listo para hacer copias
     COW. Es lo que describen los apartados 2.4 a) y b) del boletín 2, y lo usan
-    tanto --glusterfs como la fase 1 de --gluster-cluster."""
-    crear_maquina(o, vm, host, "", "gluster", disco, o.base_img)
+    tanto --glusterfs como la fase 1 de --gluster-cluster. Si ya hay una base
+    con ese nombre (--limpiar la eliminará cuando esta esté lista), se construye
+    en un disco provisional; con ella lista, se elimina lo que --limpiar dejó
+    para ese momento y el disco pasa a su nombre."""
+    nueva = disco_provisional(disco) if os.path.lexists(disco) else disco
+    crear_maquina(o, vm, host, "", "gluster", nueva, o.base_img)
 
     # Para una base no vale «se da por terminada»: si no se puede consultar
     # cloud-init, se sigue esperando hasta agotar el tiempo
     o.exigir_estado_ci = True
-    lista = esperar_maquinas(o, [vm])
+    lista = esperar_maquinas(o, [vm], limite=o.esperas["WAIT_TIMEOUT_BASE"])
     o.exigir_estado_ci = False
     if vm in o.paradas:
         fallar(70, "La máquina '%s' se ha %s antes de que constara que cloud-init había\n"
@@ -3068,8 +3198,8 @@ def crear_base_gluster(o, vm, host, disco):
                % (vm, "apagado" if o.paradas[vm] == "apagada" else "eliminado"))
     if not lista:
         fallar(70, "No se ha podido confirmar que cloud-init haya terminado en '%s' en %ds.\n"
-                   "Sin esa confirmación no puede servir de base. Compruebe la carga del servidor "
-                   "y vuelva a intentarlo." % (vm, o.esperas["WAIT_TIMEOUT"]))
+                   "Sin esa confirmación no puede servir de base. %s"
+               % (vm, o.esperas["WAIT_TIMEOUT_BASE"], consejo_carga()))
 
     if o.estado_ci.get(vm) != "done":
         # Se conserva la máquina para poder examinarla
@@ -3085,15 +3215,14 @@ def crear_base_gluster(o, vm, host, disco):
                    "Cuando termine, repita el comando%s, o elimínela usted:\n"
                    "  virsh destroy %s; %s; rm %s"
                % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, orden_undefine(vm),
-                  disco))
+                  nueva))
 
     print("→ Apagando '%s'…" % vm)
     if not apagar_maquina(o, vm):
         fallar(70, "La máquina '%s' no se ha apagado en %ds.\n"
-                   "Se deshace lo creado en esta ejecución. Compruebe la carga del servidor "
-                   "(virsh list --all, uptime)\ny vuelva a intentarlo. Si el dominio siguiera "
+                   "Se deshace lo creado en esta ejecución. %s\nSi el dominio siguiera "
                    "ahí: virsh destroy %s; %s"
-               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], vm, orden_undefine(vm)))
+               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], consejo_carga(), vm, orden_undefine(vm)))
 
     # El dominio sobra: el disco se queda como respaldo de las copias
     codigo, _, errores = virsh("undefine", vm, *OPCIONES_UNDEFINE)
@@ -3101,9 +3230,24 @@ def crear_base_gluster(o, vm, host, disco):
         sys.stderr.write(errores)
         raise FalloInesperado(codigo)
     quitar_dominio_creado(o, vm)
-    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva
-    quitar_disco_creado(o, disco)
+
+    # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
+    dominios, ficheros = o.eliminar_con_la_base
+    o.eliminar_con_la_base = ([], [])
+    if dominios or ficheros:
+        print("→ Base lista; se elimina lo que había antes:")
+        eliminar_elementos(o, dominios, ficheros)
+    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva. Se
+    # anota antes de moverla: si se corta en medio, se conserva la que exista
+    if nueva != disco:
+        if os.path.lexists(disco):
+            fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
+                       "esta.\nNo se ha tocado. Compruébelo con: %s --listar"
+                   % (disco, orden_provision()))
+        o.base_conservada = disco
+        os.rename(nueva, disco)
     o.base_conservada = disco
+    quitar_disco_creado(o, nueva)
     print("✔ Base lista: %s (el dominio '%s' se ha eliminado; el disco se conserva)."
           % (os.path.basename(disco), vm))
 
@@ -3229,6 +3373,9 @@ def ejecutar_cluster(o):
     base_vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)
     base_disco = disco_base_cluster(o)
 
+    # Antes de la confirmación, para que pueda dejarlo para otro momento
+    if not o.dry_run:
+        avisar_carga()
     comprobar_conflictos(o)
     if o.dry_run:
         mostrar_plan_cluster(o)
@@ -4753,6 +4900,9 @@ class Opciones:
         # validar_entorno_numerico.
         self.esperas = {
             "WAIT_TIMEOUT": env.get("CI_PROVISION_WAIT_TIMEOUT") or "300",
+            # La base GlusterFS es una sola máquina y, si no termina, hay que
+            # empezar de cero: se le espera más (la variable manda en las dos)
+            "WAIT_TIMEOUT_BASE": env.get("CI_PROVISION_WAIT_TIMEOUT") or "900",
             "POLL_SECS": env.get("CI_PROVISION_POLL_SECS") or "3",
             "GRACE_SECS": env.get("CI_PROVISION_GRACE_SECS") or "5",
             "SHUTDOWN_TIMEOUT": env.get("CI_PROVISION_SHUTDOWN_TIMEOUT") or "120",
@@ -4806,6 +4956,7 @@ class Opciones:
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
         self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
+        self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
 
@@ -5329,12 +5480,13 @@ def validar_valores(o):
 
 def validar_entorno_numerico(o):
     """Los tiempos de espera que se pueden ajustar desde el entorno."""
-    for nombre in ("WAIT_TIMEOUT", "POLL_SECS", "GRACE_SECS", "SHUTDOWN_TIMEOUT"):
+    for nombre in ("WAIT_TIMEOUT", "POLL_SECS", "GRACE_SECS", "SHUTDOWN_TIMEOUT",
+                   "WAIT_TIMEOUT_BASE"):
         valor = o.esperas[nombre]
         n = decimal(valor)
         if n is None or (nombre == "POLL_SECS" and n < 1):
             fallar(13, "La variable de entorno CI_PROVISION_%s ('%s') no es válida: debe ser "
-                       "un número de segundos." % (nombre, valor))
+                       "un número de segundos." % (nombre.replace("_BASE", ""), valor))
         o.esperas[nombre] = n
 
 
@@ -5748,8 +5900,9 @@ def revertir_cambios(o):
             avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
-    if o.examen and o.eliminado_antes:
-        avisar("  (lo que existía antes se eliminó al empezar, como se avisó: repita la orden)")
+    if o.eliminado_antes:
+        avisar("  (lo que existía antes ya se ha eliminado, como se avisó: repita la orden "
+               "para tenerlo de nuevo)")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 

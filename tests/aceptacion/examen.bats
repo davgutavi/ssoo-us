@@ -12,10 +12,11 @@ setup() {
 }
 
 # Ficheros cloud-init, fichas, discos y órdenes de virt-install que ha dejado una
-# orden, sin lo que cambia en cada ejecución
+# orden, sin lo que cambia en cada ejecución (si ya había una base, la nueva se
+# construye en gluster-base.nueva.qcow2 y luego pasa a gluster-base.qcow2)
 huella() {
     ( cd "$SILO" && ls && cat cloudinit-*/* ) | grep -v "instance-id"
-    grep "^virt-install" "$MOCK_STATE/log"
+    grep "^virt-install" "$MOCK_STATE/log" | sed 's/gluster-base\.nueva\.qcow2/gluster-base.qcow2/'
 }
 
 @test "ssoo-us --examen-glusterfs: cuatro nodos con siete discos, tres formateados" {
@@ -383,8 +384,78 @@ huella() {
     assert_failure
     assert_output --partial "disco $SILO/gluster-base.qcow2 eliminado"
     refute_output --partial "OJO: se pierde"
-    assert_output --partial "lo que existía antes se eliminó al empezar"
+    assert_output --partial "lo que existía antes ya se ha eliminado"
     refute_output --partial "nada que existiera antes"
+}
+
+# Lo que hay en el silo y en libvirt, para ver que no ha cambiado. Sin la
+# carpeta cloud-init de la base, que se rehace siempre (su dominio ya no existe)
+estado_previo() {
+    ( cd "$SILO" && ls -l --time-style=+%s 2>/dev/null || ls -lT ) |
+        grep -v -e "^total" -e "cloudinit-.*gluster-base"
+    ls "$MOCK_STATE/dominios" "$MOCK_STATE"/dominios/*/
+}
+
+@test "ssoo-us --examen-glusterfs repetido y la base no termina: conserva los nodos y la base de antes" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    local antes
+    antes="$(estado_previo)"
+    export CI_PROVISION_WAIT_TIMEOUT=3
+    MOCK_CI_RUNNING=100000 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 70
+    assert_output --partial "No se ha podido confirmar que cloud-init haya terminado en '${USUARIO}-gluster-base' en 3s"
+    refute_output --partial "dominio ${USUARIO}-server1 eliminado"
+    assert_output --partial "(nada que existiera antes de ejecutar el script se ha tocado)"
+    refute_output --partial "ya se ha eliminado"
+    [ "$(estado_previo)" = "$antes" ]
+    [ -e "$MOCK_STATE/dominios/${USUARIO}-server1/instantanea-estado_inicial" ]
+}
+
+@test "ssoo-us --examen-glusterfs repetido y Ctrl+C al crear la base: conserva los nodos de antes" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    local antes
+    antes="$(estado_previo)"
+    MOCK_SENAL="virt-install:INT" run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 130
+    assert_output --partial "(nada que existiera antes de ejecutar el script se ha tocado)"
+    [ "$(estado_previo)" = "$antes" ]
+}
+
+@test "ssoo-us --examen-glusterfs repetido: elimina lo de antes con la base nueva ya lista" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    : > "$MOCK_STATE/log"
+    run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "se eliminan cuando la base nueva esté lista"
+    # La base se construye antes de eliminar nada
+    local base nodo
+    base="$(grep -n "^virt-install.*--name ${USUARIO}-gluster-base " "$MOCK_STATE/log" | cut -d: -f1)"
+    nodo="$(grep -n "^virsh undefine ${USUARIO}-server1 " "$MOCK_STATE/log" | head -1 | cut -d: -f1)"
+    [ -n "$base" ] && [ -n "$nodo" ] && [ "$base" -lt "$nodo" ]
+    # Y queda donde estaba, con los nodos sobre ella
+    [ -e "$SILO/gluster-base.qcow2" ]
+    run ls "$SILO"
+    refute_output --partial "nueva"
+    run qemu-img info "$SILO/server1.qcow2"
+    assert_output --partial "backing file: gluster-base.qcow2"
+}
+
+@test "ssoo-us --examen-glusterfs con los nodos y su instantánea: recuerda que basta revertirla" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    refute_output --partial "basta revertir"
+    run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    assert_output --partial "basta revertir la instantánea estado_inicial"
+    assert_output --partial "for n in server1 server2 server3 server4; do virsh snapshot-revert ${USUARIO}-\$n estado_inicial; done"
+    # Si a uno le falta, no
+    rm "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial"
+    run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_success
+    refute_output --partial "basta revertir"
 }
 
 @test "ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace" {

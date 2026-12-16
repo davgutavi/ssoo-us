@@ -57,6 +57,7 @@ def objetivos_cluster(o):
     if not o.base_opt:
         o.obj_dominios.append("%s-%s" % (o.prefijo_dominio, CLUSTER_BASE))
         o.obj_ficheros.append(o.silo + "/" + disco_de(o, CLUSTER_BASE))
+        o.obj_ficheros.append(disco_provisional(o.silo + "/" + disco_de(o, CLUSTER_BASE)))
     for host in CLUSTER_NODOS:
         o.obj_dominios.append("%s-%s" % (o.prefijo_dominio, host))
         o.obj_ficheros.append(o.silo + "/" + disco_de(o, host))
@@ -144,13 +145,17 @@ def crear_base_gluster(o, vm, host, disco):
     """Base GlusterFS: crea la máquina, espera a que cloud-init termine, la
     apaga y elimina el dominio. Queda solo el disco, listo para hacer copias
     COW. Es lo que describen los apartados 2.4 a) y b) del boletín 2, y lo usan
-    tanto --glusterfs como la fase 1 de --gluster-cluster."""
-    crear_maquina(o, vm, host, "", "gluster", disco, o.base_img)
+    tanto --glusterfs como la fase 1 de --gluster-cluster. Si ya hay una base
+    con ese nombre (--limpiar la eliminará cuando esta esté lista), se construye
+    en un disco provisional; con ella lista, se elimina lo que --limpiar dejó
+    para ese momento y el disco pasa a su nombre."""
+    nueva = disco_provisional(disco) if os.path.lexists(disco) else disco
+    crear_maquina(o, vm, host, "", "gluster", nueva, o.base_img)
 
     # Para una base no vale «se da por terminada»: si no se puede consultar
     # cloud-init, se sigue esperando hasta agotar el tiempo
     o.exigir_estado_ci = True
-    lista = esperar_maquinas(o, [vm])
+    lista = esperar_maquinas(o, [vm], limite=o.esperas["WAIT_TIMEOUT_BASE"])
     o.exigir_estado_ci = False
     if vm in o.paradas:
         fallar(70, "La máquina '%s' se ha %s antes de que constara que cloud-init había\n"
@@ -159,8 +164,8 @@ def crear_base_gluster(o, vm, host, disco):
                % (vm, "apagado" if o.paradas[vm] == "apagada" else "eliminado"))
     if not lista:
         fallar(70, "No se ha podido confirmar que cloud-init haya terminado en '%s' en %ds.\n"
-                   "Sin esa confirmación no puede servir de base. Compruebe la carga del servidor "
-                   "y vuelva a intentarlo." % (vm, o.esperas["WAIT_TIMEOUT"]))
+                   "Sin esa confirmación no puede servir de base. %s"
+               % (vm, o.esperas["WAIT_TIMEOUT_BASE"], consejo_carga()))
 
     if o.estado_ci.get(vm) != "done":
         # Se conserva la máquina para poder examinarla
@@ -176,15 +181,14 @@ def crear_base_gluster(o, vm, host, disco):
                    "Cuando termine, repita el comando%s, o elimínela usted:\n"
                    "  virsh destroy %s; %s; rm %s"
                % (vm, acceso, "" if o.examen else " añadiendo --limpiar", vm, orden_undefine(vm),
-                  disco))
+                  nueva))
 
     print("→ Apagando '%s'…" % vm)
     if not apagar_maquina(o, vm):
         fallar(70, "La máquina '%s' no se ha apagado en %ds.\n"
-                   "Se deshace lo creado en esta ejecución. Compruebe la carga del servidor "
-                   "(virsh list --all, uptime)\ny vuelva a intentarlo. Si el dominio siguiera "
+                   "Se deshace lo creado en esta ejecución. %s\nSi el dominio siguiera "
                    "ahí: virsh destroy %s; %s"
-               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], vm, orden_undefine(vm)))
+               % (vm, o.esperas["SHUTDOWN_TIMEOUT"], consejo_carga(), vm, orden_undefine(vm)))
 
     # El dominio sobra: el disco se queda como respaldo de las copias
     codigo, _, errores = virsh("undefine", vm, *OPCIONES_UNDEFINE)
@@ -192,9 +196,24 @@ def crear_base_gluster(o, vm, host, disco):
         sys.stderr.write(errores)
         raise FalloInesperado(codigo)
     quitar_dominio_creado(o, vm)
-    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva
-    quitar_disco_creado(o, disco)
+
+    # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
+    dominios, ficheros = o.eliminar_con_la_base
+    o.eliminar_con_la_base = ([], [])
+    if dominios or ficheros:
+        print("→ Base lista; se elimina lo que había antes:")
+        eliminar_elementos(o, dominios, ficheros)
+    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva. Se
+    # anota antes de moverla: si se corta en medio, se conserva la que exista
+    if nueva != disco:
+        if os.path.lexists(disco):
+            fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
+                       "esta.\nNo se ha tocado. Compruébelo con: %s --listar"
+                   % (disco, orden_provision()))
+        o.base_conservada = disco
+        os.rename(nueva, disco)
     o.base_conservada = disco
+    quitar_disco_creado(o, nueva)
     print("✔ Base lista: %s (el dominio '%s' se ha eliminado; el disco se conserva)."
           % (os.path.basename(disco), vm))
 
@@ -320,6 +339,9 @@ def ejecutar_cluster(o):
     base_vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)
     base_disco = disco_base_cluster(o)
 
+    # Antes de la confirmación, para que pueda dejarlo para otro momento
+    if not o.dry_run:
+        avisar_carga()
     comprobar_conflictos(o)
     if o.dry_run:
         mostrar_plan_cluster(o)

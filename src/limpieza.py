@@ -127,10 +127,54 @@ def remedio_examen(o):
             "su profesor." % (orden, orden))
 
 
+def disco_provisional(disco):
+    """Donde se construye una imagen base GlusterFS hasta que está lista
+    (gluster-base.qcow2 → gluster-base.nueva.qcow2): mientras, la anterior y lo
+    que sale de ella siguen como estaban."""
+    raiz, extension = os.path.splitext(disco)
+    return raiz + ".nueva" + extension
+
+
+def base_que_se_construye(o):
+    """(dominio, disco) de la imagen base GlusterFS que va a construir esta
+    orden, o None si no construye ninguna."""
+    if o.cluster and not o.base_opt:
+        return "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE), disco_base_cluster(o)
+    if o.glusterfs:
+        return o.vm_name, o.disco_main
+    return None
+
+
+def nodos_con_instantanea(o, dominios):
+    """--examen-glusterfs: True si existen los cuatro nodos y todos tienen la
+    instantánea estado_inicial (se pueden dejar como nuevos sin construirlos)."""
+    nodos = ["%s-%s" % (o.prefijo_dominio, host) for host in CLUSTER_NODOS]
+    return all(n in dominios and virsh_ok("snapshot-info", n, "--snapshotname",
+                                          INSTANTANEA_INICIAL) for n in nodos)
+
+
+def eliminar_elementos(o, dominios, ficheros):
+    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar)
+    y lo anota para la marcha atrás, que dice que no vuelve."""
+    if dominios or ficheros:
+        o.eliminado_antes = True
+    for d in dominios:
+        virsh("destroy", d)
+        if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
+            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
+                       "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
+        print("  ✔ dominio %s eliminado" % d)
+    for f in ficheros:
+        borrar_si_existe(f)
+        print("  ✔ disco %s eliminado" % f)
+
+
 def comprobar_conflictos(o, solo_detectar=False):
     """¿Choca lo que se va a crear (o.obj_dominios, o.obj_ficheros) con lo que
     ya existe? Sin --limpiar, error 21 con las opciones; con --limpiar, lo
-    enumera y (salvo en --dry-run) lo elimina, previa confirmación. Con
+    enumera y (salvo en --dry-run) lo elimina, previa confirmación. Si la orden
+    construye una imagen base GlusterFS, lo que no estorba para construirla se
+    elimina cuando está lista (crear_base_gluster): si falla, se conserva. Con
     solo_detectar (la pasada previa a la descarga), --limpiar solo avisa."""
     dominios, ficheros = [], []
     for d in o.obj_dominios:
@@ -188,12 +232,32 @@ def comprobar_conflictos(o, solo_detectar=False):
             msg += "\n     (añada --limpiar si además existen los nodos)"
         fallar(21, msg)
 
+    # Lo que estorba para construir la base nueva (el dominio con su nombre y el
+    # disco provisional, restos de una construcción anterior) se elimina ya
+    base = base_que_se_construye(o)
+    ahora_d = [d for d in dominios if not base or d == base[0]]
+    ahora_f = [f for f in ficheros if not base or f == disco_provisional(base[1])]
+    luego_d = [d for d in dominios if d not in ahora_d]
+    luego_f = [f for f in ficheros if f not in ahora_f]
+
     print("%s: se van a eliminar estos elementos (y solo estos):"
           % (OPCION_EXAMEN if o.examen else "--limpiar"))
     for d in dominios:
         print("  dominio  %s" % d)
     for f in ficheros:
         print("  disco    %s" % f)
+    if luego_d or luego_f:
+        print("  (se eliminan cuando la base nueva esté lista: si no llega a estarlo, se "
+              "conservan)")
+    if o.examen and nodos_con_instantanea(o, dominios):
+        print("Sus cuatro nodos tienen la instantánea %s. Para dejarlos como recién creados"
+              % INSTANTANEA_INICIAL)
+        print("no hace falta construirlos de nuevo: basta revertir la instantánea %s"
+              % INSTANTANEA_INICIAL)
+        print("(unos segundos; se pierde lo que haya hecho en ellos) y arrancarlos:")
+        print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
+              % (" ".join(CLUSTER_NODOS), o.prefijo_dominio, INSTANTANEA_INICIAL))
+        print("Si sigue, se eliminan y se construyen desde cero.")
     if o.examen and dominios:
         print("OJO: se pierde todo lo que haya hecho en esas máquinas (p.ej., el boletín 2).")
     if o.dry_run:
@@ -210,16 +274,8 @@ def comprobar_conflictos(o, solo_detectar=False):
                   "lo que ya tiene.")
         raise FinProvision(0)
 
-    o.eliminado_antes = True
-    for d in dominios:
-        virsh("destroy", d)
-        if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
-            fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
-                       "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
-        print("  ✔ dominio %s eliminado" % d)
-    for f in ficheros:
-        borrar_si_existe(f)
-        print("  ✔ disco %s eliminado" % f)
+    eliminar_elementos(o, ahora_d, ahora_f)
+    o.eliminar_con_la_base = (luego_d, luego_f)
     print()
 
 

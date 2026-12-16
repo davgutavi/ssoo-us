@@ -47,6 +47,8 @@ def calcular_objetivos(o):
                % os.path.basename(o.disco_main))
     o.obj_dominios = [o.vm_name]
     o.obj_ficheros = [o.disco_main] + o.extras
+    if o.glusterfs:
+        o.obj_ficheros.append(disco_provisional(o.disco_main))
 
 
 def avisar_imagen_falta(o):

@@ -262,6 +262,12 @@ cualquier otra máquina del servidor, o es la imagen base de otras copias, no lo
 borra: se detiene y se lo explica. Tampoco toca una máquina que se llame como
 las suyas pero tenga sus discos fuera de su silo (puede ser de otro usuario).
 
+Si la orden construye una imagen base GlusterFS (`--glusterfs`, o
+`--gluster-cluster` sin `--base`), lo que hay que eliminar lo elimina cuando la
+base nueva está lista (si ya tiene una, la nueva se construye aparte, en
+`gluster-base.nueva.qcow2`, y al final pasa a llamarse como la anterior). Si la construcción falla o la corta, lo que tenía sigue como
+estaba.
+
 Con una IP fija, comprueba también que no la tenga ya otra de sus máquinas y que
 no responda nada en ella.
 
@@ -473,20 +479,26 @@ asistente.
 
 **Qué hace, en este orden:**
 
-1. **Elimina lo que ya tenga** de esta infraestructura: las máquinas
-   `SU_USUARIO-server1`..`SU_USUARIO-server4`, sus discos (`server1.qcow2`,
-   `server1-vdb.qcow2`...), la imagen base `gluster-base.qcow2`, sus ficheros
-   cloud-init y sus fichas. **Se pierde todo lo que haya hecho en esas
-   máquinas** (por ejemplo, el boletín 2). Antes le enseña la lista exacta de lo
-   que va a eliminar y le pregunta; si contesta que no, no crea ni elimina nada.
-   Nunca toca otras máquinas ni otros ficheros de su silo.
-2. **Construye la imagen base** `gluster-base.qcow2`, como en el
-   [boletín 2](#caso-cluster): Ubuntu 24.04 con `glusterfs-server` instalado y
-   `glusterd` habilitado.
-3. **Crea los cuatro nodos** (a `server4` le instala además Podman) y espera a
+1. **Le enseña lo que va a eliminar** de esta infraestructura y le pregunta: las
+   máquinas `SU_USUARIO-server1`..`SU_USUARIO-server4`, sus discos
+   (`server1.qcow2`, `server1-vdb.qcow2`...), la imagen base `gluster-base.qcow2`,
+   sus ficheros cloud-init y sus fichas. **Se pierde todo lo que haya hecho en
+   esas máquinas** (por ejemplo, el boletín 2). Si contesta que no, no crea ni
+   elimina nada. Nunca toca otras máquinas ni otros ficheros de su silo. Si los
+   cuatro nodos tienen ya la instantánea `estado_inicial`, le recuerda que para
+   dejarlos como nuevos basta revertirla (ver abajo). Si el servidor está muy
+   cargado, se lo avisa antes de preguntar: es probable que no dé tiempo.
+2. **Construye la imagen base**, como en el [boletín 2](#caso-cluster): Ubuntu
+   24.04 con `glusterfs-server` instalado y `glusterd` habilitado. Si ya tiene
+   una, construye la nueva aparte (`gluster-base.nueva.qcow2`). La espera hasta
+   15 minutos.
+3. **Con la base lista, elimina lo anterior** y la base pasa a llamarse
+   `gluster-base.qcow2`. Si la base no llega a estar lista (por ejemplo, con el
+   servidor muy cargado), no elimina nada: lo que tenía sigue como estaba.
+4. **Crea los cuatro nodos** (a `server4` le instala además Podman) y espera a
    que terminen de configurarse. Después
    los apaga y los vuelve a arrancar, para que usen su configuración definitiva.
-4. **Los apaga y toma de cada uno la instantánea `estado_inicial`**, con la
+5. **Los apaga y toma de cada uno la instantánea `estado_inicial`**, con la
    máquina apagada. **Los deja apagados.**
 
 **La infraestructura que queda:**
@@ -693,7 +705,7 @@ esos directorios los puede borrar cuando quiera.
 | **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml SU_USUARIO-red` |
 | **44** | Tiene varias redes virtuales | Indique cuál con `--red` |
 | **45** | Su red virtual está inactiva | `virsh net-start SU_USUARIO-red` |
-| **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Reintentar; revisar la carga del servidor. Si se repite, avisar al profesor |
+| **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Lo que tenía antes se conserva. Si el mensaje dice que el servidor está muy cargado, repita la orden más tarde; si no, reinténtelo. Si se repite, avise a su profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísela con `virsh console`; después repita con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
 | **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Siga los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje le da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
 | **130** | La ha interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
