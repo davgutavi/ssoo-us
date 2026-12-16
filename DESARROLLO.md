@@ -147,11 +147,11 @@ algo que no sea de lectura). Vienen de los de `ci-diagnosis` 1.1.0; además:
   Python.
 - `test_diagnosis_cruzado.py`: lo que genera `provision` (máquina suelta, con
   `--ssh-pass`, con `--extra-disks`, GlusterFS y nodo del clúster) no da ningún
-  ERROR en `diagnosis`. No es que `diagnosis` revise máquinas de `provision`:
-  `diagnosis` es para la creación manual (manual, sección 5.4), y busca los
-  archivos en el silo (`user-data`, `meta-data`, `network-config`), no en el
-  `cloudinit-<máquina>/` de `provision`. El test comprueba que los dos siguen
-  las mismas convenciones (usuario, clave, interfaz, DNS, `routes:`).
+  ERROR al revisarlo contra el manual (los archivos del silo: `user-data`,
+  `meta-data`, `network-config`). Comprueba que los dos siguen las mismas
+  convenciones (usuario, clave, interfaz, DNS, `routes:`). Cómo revisa
+  `diagnosis` una máquina de `provision` (con los archivos de su
+  `cloudinit-<máquina>/`) lo comprueba `test_diagnosis_provision.py`.
 
 Los de `acceso` son `tests/test_acceso_maquina.py`: con libvirt y el agente QEMU
 simulados, comprueban el diagnóstico y los pasos que da por grupos: la máquina,
@@ -274,8 +274,8 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 10 de `silo-red.bats`, los 9 de `espera.bats`, los 23 de
-`examen.bats`, los 5 de `marcha-atras.bats`, los 6 de `simultaneas.bats` y los 8 de
+`asistente.bats`, los 13 de `silo-red.bats`, los 11 de `espera.bats`, los 24 de
+`examen.bats`, los 13 de `marcha-atras.bats`, los 7 de `simultaneas.bats` y los 8 de
 `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -351,7 +351,10 @@ antes de comparar (`sin_lo_propio`), solo con esos textos exactos: la ficha, la
 lectura de más de la lista de redes, el `domstate` de la espera, las dos
 opciones de más de cada `--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el
 `domblklist` del deshacer, las opciones de más de `undefine` y el «(espere a
-que termine)» del aviso de la marcha atrás (cada uno, en su apartado).
+que termine)» del aviso de la marcha atrás (cada uno, en su apartado). Las
+lecturas de la comprobación de la imagen cloud usada (el `virsh list --all
+--name` y el `domblklist --inactive` de cada máquina del alumno) no se quitan:
+salen como diferencia en los casos que usan la imagen del silo.
 
 #### El asistente
 
@@ -815,20 +818,28 @@ en el apartado siguiente).
   eso dice «si no se la ha dado ya».
 
 - **Las máquinas de `provision`, como tales** (`marcar_de_provision`, en
-  `diagnosis_textos.py`). Una máquina es de `provision` si el silo tiene
-  `cloudinit-DOMINIO/` con algún `cip-*.yaml`, un nombre que el manual no usa;
-  es un nodo del clúster si su ficha (`MAQUINA-ficha.txt`) lo dice o, sin
-  ficha, si están las carpetas de los cuatro nodos. En ellas no se comparan con
+  `diagnosis_textos.py`). Una máquina es de `provision` si el directorio
+  revisado o el silo del alumno (`silo_del_alumno`) tiene `cloudinit-DOMINIO/`
+  con algún `cip-*.yaml`, un nombre que el manual no usa, y la última orden de
+  `virt-install` de esa máquina en el registro, si la hay, usa esos archivos: la
+  carpeta sobrevive a `virsh undefine`, y la máquina puede haberse vuelto a
+  crear a mano con el mismo nombre. Es un nodo del clúster si su ficha
+  (`MAQUINA-ficha.txt`) lo dice o, sin ficha, si su `cip-user.yaml` formatea
+  discos (`fs_setup:`, que solo llevan los nodos). En ellas no se comparan con
   el manual el disco (B3: vale cualquier qcow2, sea cual sea su respaldo y su
   tamaño, porque `provision` parte de la imagen noble, de `gluster-base.qcow2` o
   de la de `--base`), la RAM ni las vCPU, ni la orden de `virt-install`; los
   archivos de cloud-init se buscan en su carpeta, y de ahí salen también la IP
-  y el instance-id. Lo demás (estado, red, IP, puerto 22, SSH, el disco por
-  dentro) se revisa igual. `pasos_rehacer` no da en ellas los pasos del manual
-  (`virsh undefine --remove-all-storage` y crearla desde la imagen noble
-  romperían un nodo), sino la orden de su ficha con `--limpiar`, y en un nodo
-  avisa de que rehace los cuatro; con `--antes`, tampoco se aconseja borrar su
-  disco ni eliminarla a mano. Tests en `test_diagnosis_provision.py`.
+  (sin `cip-net.yaml`, la toma por DHCP: solo de las tablas ARP) y el
+  instance-id. En el disco por dentro, varios instance-id no son el D2 (los
+  cambia `provision` para personalizar cada copia), y sin IP fija la red es la
+  de DHCP. Lo demás (estado, red, puerto 22, SSH, la clave y el user-data
+  aplicados) se revisa igual. `pasos_rehacer` no da en ellas los pasos del
+  manual (`virsh undefine --remove-all-storage` y crearla desde la imagen noble
+  romperían un nodo), sino la orden de su ficha con `--limpiar` y sin `--si`
+  (para que se confirme antes de eliminar), y en un nodo avisa de que rehace los
+  cuatro; con `--antes`, tampoco se aconseja borrar su disco ni eliminarla a
+  mano. Tests en `test_diagnosis_provision.py`.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 
@@ -1054,8 +1065,9 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), el 72 (creada, pero sin
-  confirmar la configuración) y el 141 (la salida cortada), que son de
+  45, 70 y 71), más el 24 (otra ejecución en el silo), el 36 (la imagen cloud
+  del silo ya se ha usado como disco), el 72 (creada, pero sin confirmar la
+  configuración) y el 141 (la salida cortada), que son de
   `ssoo-us` (ver las diferencias deliberadas); los de
   `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`

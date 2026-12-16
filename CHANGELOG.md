@@ -36,10 +36,11 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   demás usuarios del servidor (`--ssh-pass -` la pide por teclado).
 - `virsh` y `qemu-img info` tienen límite de tiempo.
 - **Error 36** si la imagen cloud del silo ya se ha usado como disco de una
-  máquina (tiene instantáneas, depende de otra imagen, no mide lo que la
-  publicada o es el disco de una máquina): sobre ella cloud-init no llegaría a
-  terminar. Para antes de crear nada, no toca la imagen y dice cómo apartarla
-  para que se descargue una limpia.
+  máquina (es el disco de una máquina suya o la tiene abierta una encendida,
+  tiene instantáneas, depende de otra imagen o la han agrandado): sobre ella
+  cloud-init no llegaría a terminar. Para antes de crear nada (también con
+  `--dry-run`) y no toca la imagen. Si no es el disco de ninguna máquina, da el
+  `mv` para apartarla y que se descargue una limpia.
 
 `diagnosis` y `acceso`:
 
@@ -52,10 +53,11 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   código 2.
 - `acceso` aconseja también `ssoo-us provision --listar` para ver la IP.
 - `diagnosis` reconoce las máquinas creadas con `ssoo-us provision`, también
-  los nodos del clúster GlusterFS, y lo dice en la cabecera. Su disco, sus
-  archivos de cloud-init, su RAM y su orden de `virt-install` no se comparan
-  con el manual, y para rehacer una da la orden de `provision` con `--limpiar`
-  (en un nodo, avisando de que rehace los cuatro).
+  los nodos del clúster GlusterFS (si ya existe, lo dice en la cabecera). Su
+  disco, sus archivos de cloud-init, su RAM, sus vCPU y su orden de
+  `virt-install` no se comparan con el manual, y para rehacer una da la orden
+  de `provision` con `--limpiar` y sin `--si` (en un nodo, avisando de que
+  rehace los cuatro).
 
 Instalación (`tools/instalar.sh`): ejecuta Python con `-I`, sin leer variables
 ni módulos del entorno de quien instala, y solo instala copias que nadie más
