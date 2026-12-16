@@ -7,7 +7,7 @@ Todo sobre `ssoo-us provision`. Para empezar basta con el [README](../README.md)
 1. [Requisitos previos](#requisitos)
 2. [Funcionamiento](#funcionamiento): parámetros, opciones, asistente, `--limpiar`, ver y eliminar
 3. [Casos de uso](#casos-de-uso)
-4. [Accesos configurados](#accesos)
+4. [Accesos configurados](#accesos) y [actualizaciones](#actualizaciones)
 5. [Archivos generados](#archivos)
 6. [Códigos de error](#codigos)
 7. [Opciones avanzadas](#opciones-avanzadas)
@@ -627,6 +627,8 @@ virt-viewer --connect qemu+ssh://SU_USUARIO@soserver.lsi.us.es/system SU_USUARIO
 > ```
 > No use `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
 > consola en lugar del editor.
+
+<a id="actualizaciones"></a>
 
 ## Actualizaciones
 

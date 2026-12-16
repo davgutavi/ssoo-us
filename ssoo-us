@@ -1074,6 +1074,10 @@ AJUSTES_SIN_ACTUALIZACIONES = ('APT::Periodic::Enable "0";',
                                'APT::Periodic::Update-Package-Lists "0";',
                                'APT::Periodic::Unattended-Upgrade "0";')
 ORDEN_SIN_ACTUALIZACIONES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
+# Si apt-daily arrancó antes de que estuviera el fichero, sigue descargando
+# listas (y con el bloqueo de apt): se para. apt-daily-upgrade, no: pararlo a
+# mitad podría cortar dpkg, y si arrancó con el fichero ya puesto no hace nada.
+ORDEN_PARAR_LISTAS = "systemctl stop apt-daily.service"
 
 # DNS_DE_LA_US e INTERFAZ_VM están en base.py: diagnosis comprueba lo mismo
 
@@ -1237,7 +1241,7 @@ def yaml_paquetes_y_ficheros(o, modo, host):
 
 def yaml_runcmd(o, modo):
     # Lo primero: cuanto antes, menos ocasión de que salte un temporizador
-    l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES]
+    l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES, "  - %s" % ORDEN_PARAR_LISTAS]
     if modo == "nodo":
         l.append("  - mkdir -p %s" % " ".join(CLUSTER_MONTAJES))
         for unidad, montaje in zip(o.unidades_cluster, CLUSTER_MONTAJES):

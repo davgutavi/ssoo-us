@@ -13,6 +13,9 @@ AJUSTES_APT = ['APT::Periodic::Enable "0";',
                'APT::Periodic::Update-Package-Lists "0";',
                'APT::Periodic::Unattended-Upgrade "0";']
 ORDEN_TEMPORIZADORES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
+# Solo apt-daily.service (descarga listas); apt-daily-upgrade.service, no:
+# pararlo a mitad podría cortar dpkg
+ORDEN_PARAR_LISTAS = "systemctl stop apt-daily.service"
 
 
 def user_data(*argv, modo="normal", host="server1", ip=""):
@@ -61,7 +64,14 @@ class TestSinActualizacionesAutomaticas(unittest.TestCase):
     def test_los_temporizadores_lo_primero_en_todas(self):
         for caso, generar in CASOS.items():
             with self.subTest(caso):
-                self.assertEqual(self.runcmd(generar())[0], ORDEN_TEMPORIZADORES)
+                self.assertEqual(self.runcmd(generar())[:2],
+                                 [ORDEN_TEMPORIZADORES, ORDEN_PARAR_LISTAS])
+
+    def test_no_para_la_actualizacion_en_marcha(self):
+        for caso, generar in CASOS.items():
+            with self.subTest(caso):
+                for orden in self.runcmd(generar()):
+                    self.assertNotIn("apt-daily-upgrade.service", orden)
 
     def test_no_desinstala_ni_toca_el_servicio(self):
         for caso, generar in CASOS.items():

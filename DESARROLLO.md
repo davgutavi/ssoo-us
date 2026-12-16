@@ -505,8 +505,10 @@ tests heredados.
   user-data escribe `FICHERO_SIN_ACTUALIZACIONES`
   (`/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones`, con
   `APT::Periodic::Enable`, `Update-Package-Lists` y `Unattended-Upgrade` a
-  "0") en `write_files`, y la primera orden de `runcmd` desactiva
-  `apt-daily.timer` y `apt-daily-upgrade.timer`. Al actualizarse, los paquetes
+  "0") en `write_files`, y las dos primeras órdenes de `runcmd` desactivan
+  `apt-daily.timer` y `apt-daily-upgrade.timer` y paran `apt-daily.service`,
+  por si arrancó antes de que estuviera el fichero (`apt-daily-upgrade.service`
+  no se para: cortarlo a mitad podría dejar dpkg a medias). Al actualizarse, los paquetes
   reinician sus servicios, y la unidad de `glusterd` deja de arrancarlo tras
   seis arranques en una hora; además, muchas máquinas actualizándose a la vez
   cargan el disco del servidor. El fichero se llama `99…` para leerse después
