@@ -69,7 +69,6 @@ def orden_virt_install(uvus=None, maquina=None):
 # los pasos a mano del manual (virsh undefine --remove-all-storage y crearla
 # desde la imagen noble) romperían un nodo del clúster.
 
-NODOS_CLUSTER = ("server1", "server2", "server3", "server4")
 ARCHIVOS_PROVISION = (("user-data", "cip-user.yaml"), ("meta-data", "cip-meta.yaml"),
                       ("network-config", "cip-net.yaml"))
 MARCA_FICHA_PROVISION = "(la escribe ssoo-us provision)"
@@ -110,33 +109,52 @@ def ficha_de_provision(directorio, maquina):
     return lineas[0], None
 
 
-def marcar_de_provision(directorio, uvus, maquina):
+def marcar_de_provision(directorio, uvus, maquina, home=None, otros=()):
     """Anota en CONTEXTO si la máquina la creó provision («cluster», si es un nodo
     del clúster GlusterFS, o «suelta») y la orden de su ficha. Devuelve la
-    carpeta de sus archivos de cloud-init, o None."""
+    carpeta de sus archivos de cloud-init, o None.
+
+    La carpeta se busca en el directorio revisado y en OTROS (el silo del
+    alumno, si se revisa otro directorio). Si el registro de virt-install de
+    HOME tiene la última orden de esa máquina, tiene que usar esos archivos:
+    la carpeta sobrevive a la máquina si se elimina con virsh, y el alumno
+    puede haberla vuelto a crear a mano con el mismo nombre."""
     for clave in ("de_provision", "orden_provision"):
         CONTEXTO.pop(clave, None)
     if not maquina:
         return None
-    carpeta = carpeta_de_provision(directorio, "%s-%s" % (uvus, maquina))
+    nombre = "%s-%s" % (uvus, maquina)
+    carpeta = None
+    for donde in [directorio] + [d for d in otros if d]:
+        carpeta = carpeta_de_provision(donde, nombre)
+        if carpeta:
+            break
     if carpeta is None:
         return None
-    primera, orden = ficha_de_provision(directorio, maquina)
+    if home is not None:
+        intento = ultimo_intento(home, nombre)
+        if intento is not None and "cloudinit-%s/cip-" % nombre not in " ".join(intento.palabras):
+            return None
+    primera, orden = ficha_de_provision(os.path.dirname(carpeta), maquina)
     if primera is not None:
         nodo = primera.startswith("Ficha del nodo ")
-    else:   # Sin ficha (--no-ficha): un nodo, si están las carpetas de los cuatro
-        nodo = maquina in NODOS_CLUSTER and all(
-            carpeta_de_provision(directorio, "%s-%s" % (uvus, n)) for n in NODOS_CLUSTER)
+    else:   # Sin ficha (--no-ficha): los nodos formatean sus discos (fs_setup)
+        datos = leer_bytes(os.path.join(carpeta, "cip-user.yaml")) or b""
+        nodo = b"\nfs_setup:" in datos
     CONTEXTO.update(de_provision="cluster" if nodo else "suelta", orden_provision=orden)
     return carpeta
 
 
 def _orden_con_limpiar(orden):
-    if "--limpiar" in orden.split():
-        return orden
-    if " provision " in orden + " ":
-        return orden.replace(" provision", " provision --limpiar", 1)
-    return orden + " --limpiar"
+    """La orden de la ficha, con --limpiar y sin --si: --limpiar elimina, y se
+    tiene que poder confirmar antes."""
+    palabras = [p for p in orden.split() if p != "--si"]
+    if "--limpiar" not in palabras:
+        if "provision" in palabras:
+            palabras.insert(palabras.index("provision") + 1, "--limpiar")
+        else:
+            palabras.append("--limpiar")
+    return " ".join(palabras)
 
 
 def pasos_rehacer_provision(maquina):

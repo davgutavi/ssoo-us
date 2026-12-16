@@ -10,12 +10,18 @@ import unittest
 import falso_libvirt as fl
 from comun_diagnosis import META_DATA, NETWORK_CONFIG, USER_DATA, Claves, cd, escribir, necesita_yaml
 import test_diagnosis_salida as salida
-from test_diagnosis_acceso import LINEA
+from test_diagnosis_acceso import LINEA, MANUAL
 
 RECHAZA = (255, "", "Permission denied (publickey).\n")
 FICHA = ("Ficha del nodo alu0000-server2 de la infraestructura GlusterFS (la escribe ssoo-us "
          "provision)\nCreada el 15-12-2026 a las 10:00 con:\n  ssoo-us provision "
          "--gluster-cluster --discos-nodo 3\nSi su IP es por DHCP...\n")
+FICHA_EXAMEN = FICHA.replace("--gluster-cluster --discos-nodo 3", "--si --examen-glusterfs")
+FICHA_SUELTA = ("Ficha de la máquina alu0000-server2 (la escribe ssoo-us provision)\n"
+                "Creada el 15-12-2026 a las 10:00 con:\n  ssoo-us provision --si server2 "
+                "192.168.7.2\n")
+# Lo que añade provision al user-data de un nodo: sus discos en xfs
+DE_NODO = "fs_setup:\n  - device: /dev/vdb\n    filesystem: xfs\n"
 
 
 def qemu_img(*args):
@@ -29,7 +35,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
     ejecutar_main = salida.TestOpciones.ejecutar_main
 
     def nodo(self, home, nombre="server2", activo=True, ficheros=True,
-             respaldo="gluster-base.qcow2", ficha=None):
+             respaldo="gluster-base.qcow2", ficha=None, es_nodo=True, a_mano_despues=False):
         """Un nodo del clúster como lo deja provision: su disco es copia de
         gluster-base.qcow2 (copia, a su vez, de la imagen noble), con 1024 MiB
         y 1 vCPU, sus ficheros en cloudinit-alu0000-NODO/ y ninguno suelto en
@@ -49,7 +55,8 @@ class TestMaquinaDeProvision(unittest.TestCase):
             carpeta = os.path.join(silo, "cloudinit-alu0000-%s" % nombre)
             os.mkdir(carpeta, 0o700)
             escribir(os.path.join(carpeta, "cip-user.yaml"),
-                     USER_DATA.format(clave=Claves.publica("sin_frase")))
+                     USER_DATA.format(clave=Claves.publica("sin_frase"))
+                     + (DE_NODO if es_nodo else ""))
             escribir(os.path.join(carpeta, "cip-meta.yaml"),
                      META_DATA.replace("server1", nombre))
             escribir(os.path.join(carpeta, "cip-net.yaml"), NETWORK_CONFIG)
@@ -59,20 +66,62 @@ class TestMaquinaDeProvision(unittest.TestCase):
                 "format=qcow2,bus=virtio --os-variant ubuntu24.04 --network network=alu0000-red "
                 "--cloud-init user-data=%s/cip-user.yaml,meta-data=%s/cip-meta.yaml,"
                 "network-config=%s/cip-net.yaml --graphics spice --noautoconsole"
-                % (nombre, disco, carpeta, carpeta, carpeta)))
+                % (nombre, disco, carpeta, carpeta, carpeta))
+                + (LINEA % MANUAL.replace("server1", nombre) if a_mano_despues else ""))
         if ficha:
             escribir(os.path.join(silo, "%s-ficha.txt" % nombre), ficha)
         conn.dominios.append(fl.Dominio("alu0000-%s" % nombre, [disco], activo=activo,
                                         red="alu0000-red", memoria_kib=1048576, vcpus=1))
         return silo, conn
 
-    def revisar(self, argv=("server2",), **kw):
+    def revisar(self, argv=("server2",), desde_otro=False, **kw):
+        """desde_otro: desde ~/practica, con los archivos del manual (no el silo)."""
         with tempfile.TemporaryDirectory() as tmp:
             home = os.path.realpath(tmp)
             os.makedirs(os.path.join(home, ".cache", "virt-manager"))
             silo, conn = self.nodo(home, **kw)
-            return self.ejecutar_en(home, silo, conn, list(argv), puerto="abierto",
+            donde = silo
+            if desde_otro:
+                donde = os.path.join(home, "practica")
+                os.mkdir(donde)
+                escribir(os.path.join(donde, "user-data"),
+                         USER_DATA.format(clave=Claves.publica("sin_frase")))
+                escribir(os.path.join(donde, "meta-data"), META_DATA.replace("server1", "server2"))
+                escribir(os.path.join(donde, "network-config"), NETWORK_CONFIG)
+            return self.ejecutar_en(home, donde, conn, list(argv), puerto="abierto",
                                     ping=True, ssh=RECHAZA)
+
+    @necesita_yaml
+    def test_no_aconseja_la_orden_con_si(self):
+        # --limpiar elimina los cuatro nodos: se tiene que poder confirmar antes
+        _, salida, _ = self.revisar(respaldo=None, ficha=FICHA_EXAMEN)
+        self.assertIn("ssoo-us provision --limpiar --examen-glusterfs", salida)
+        self.assertNotIn("--si", salida)
+        _, salida, _ = self.revisar(respaldo=None, ficha=FICHA_SUELTA, es_nodo=False)
+        self.assertIn("ssoo-us provision --limpiar server2 192.168.7.2", salida)
+        self.assertNotIn("--si", salida)
+
+    @necesita_yaml
+    def test_si_despues_la_creo_a_mano_se_revisa_como_del_manual(self):
+        # La carpeta sobrevive a virsh undefine; la última orden es la del manual
+        _, salida, _ = self.revisar(a_mano_despues=True)
+        self.assertNotIn("creada con ssoo-us provision", salida)
+        self.assertIn("No existe el archivo user-data", salida)
+
+    @necesita_yaml
+    def test_sin_ficha_un_nodo_se_reconoce_por_su_cloud_init(self):
+        _, salida, _ = self.revisar(respaldo=None)
+        self.assertIn("los cuatro nodos", " ".join(salida.split()))
+        _, salida, _ = self.revisar(respaldo=None, es_nodo=False)
+        self.assertNotIn("--gluster-cluster", salida)
+        self.assertNotIn("los cuatro nodos", " ".join(salida.split()))
+
+    @necesita_yaml
+    def test_antes_desde_otro_directorio_tampoco_aconseja_eliminarla(self):
+        _, salida, _ = self.revisar(argv=("server2", "--antes"), desde_otro=True, ficha=FICHA)
+        self.assertIn("Ya existe la máquina alu0000-server2", salida)
+        self.assertNotIn("--remove-all-storage", salida)
+        self.assertIn("--limpiar --gluster-cluster", salida)
 
     @necesita_yaml
     def test_un_nodo_no_da_los_fallos_del_manual(self):

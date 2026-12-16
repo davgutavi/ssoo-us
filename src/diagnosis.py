@@ -216,7 +216,8 @@ def diagnosticar_antes(uvus, home, directorio, maquina, conn=None, silos=None, a
         informe.bloque("Red", res_red)
     res_archivos, maquina, ip = diagnosticar_archivos(uvus, directorio, maquina, clave, red)
     CONTEXTO.update(maquina=maquina, ip=ip)
-    marcar_de_provision(directorio, uvus, maquina)
+    marcar_de_provision(directorio, uvus, maquina, home,
+                        [silo_del_alumno(silos or [], uvus, home, actual or directorio)])
     if conn is not None:
         informe.bloque("Imagen y disco", comprobar_imagen_y_disco(directorio, maquina))
     informe.bloque("Archivos de cloud-init", res_archivos)
@@ -290,7 +291,11 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
     m = Maquina(dominio)
     res_claves, clave = comprobar_claves(home)
     res_red, red = comprobar_red(conn, uvus)
-    carpeta = marcar_de_provision(directorio, uvus, maquina)
+    try:
+        silo = silo_del_alumno(leer_silos(conn), uvus, home, directorio)
+    except Exception:
+        silo = None     # sin la lista de silos, solo se busca en el directorio revisado
+    carpeta = marcar_de_provision(directorio, uvus, maquina, home, [silo])
 
     # La IP: la indicada, la de network-config si es de esta máquina, o la de ARP.
     # En una máquina de provision, la de sus archivos, que son solo suyos.
