@@ -5,7 +5,4 @@
 # SSOO_US y SSOO_US_PYTHON los fija helpers.bash; sin ellos, el ssoo-us de
 # este repositorio con el python3 del PATH.
 aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-# helpers.bash y los mocks de descarga crean la imagen noble de mentira con 3 GiB,
-# no con los 3,5 de la publicada: que provision no la tome por usada
-export SSOO_US_TAM_IMAGEN_NOBLE="${SSOO_US_TAM_IMAGEN_NOBLE:-3221225472}"
 exec "${SSOO_US_PYTHON:-python3}" "${SSOO_US:-$aqui/../../ssoo-us}" provision "$@"

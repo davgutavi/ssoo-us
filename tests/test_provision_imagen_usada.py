@@ -24,9 +24,6 @@ class TestImagenCloudUsada(unittest.TestCase):
     def setUp(self):
         self.s = Silo("server1")
         self.imagen = self.s.ruta(su.IMAGEN_NOBLE)
-        self.entorno = mock.patch.dict(os.environ, {"SSOO_US_TAM_IMAGEN_NOBLE": ""})
-        self.entorno.start()
-        self.addCleanup(self.entorno.stop)
 
     def comprobar(self, dominios=None):
         with libvirt_simulado(dominios or {}):
@@ -66,9 +63,38 @@ class TestImagenCloudUsada(unittest.TestCase):
         self.assertIn("alu0000-vieja", mensaje)
         self.assertNotIn("mv ", mensaje, "renombrarla dejaría sin disco a esa máquina")
 
-    def test_en_las_pruebas_el_tamano_se_puede_cambiar(self):
-        qemu_img("create", "-q", "-f", "qcow2", self.imagen, "3G")
-        with mock.patch.dict(os.environ, {"SSOO_US_TAM_IMAGEN_NOBLE": str(3 * 1024 ** 3)}):
+    def test_si_cambia_la_publicada_sirve(self):
+        # La que se descarga puede cambiar de tamaño de una compilación a otra:
+        # si se tomara por usada, apartarla y descargarla no lo arreglaría
+        for tam in ("3G", "4G", "3758096385"):
+            qemu_img("create", "-q", "-f", "qcow2", self.imagen, tam)
+            self.comprobar()
+            os.remove(self.imagen)
+
+    def test_es_el_disco_de_la_maquina_que_se_va_a_rehacer(self):
+        self.s = Silo("--limpiar", "server1")
+        su.calcular_objetivos(self.s.o)     # alu0000-server1 es objetivo de esta orden
+        self.imagen = self.s.ruta(su.IMAGEN_NOBLE)
+        qemu_img("create", "-q", "-f", "qcow2", self.imagen, TAM_NOBLE)
+        self.assertIn("alu0000-server1", self.no_sirve(
+            {"alu0000-server1": ("shut off", [self.imagen])}))
+
+    def test_la_tiene_abierta_una_maquina_encendida(self):
+        qemu_img("create", "-q", "-f", "qcow2", self.imagen, TAM_NOBLE)
+        real = su.qemu_img_info
+
+        def bloqueada(orden, ruta):
+            # Sin -U, qemu-img no puede abrir una imagen que tiene abierta una máquina
+            if "-U" not in orden:
+                return 1, "", 'qemu-img: Could not open: Failed to get shared "write" lock\n'
+            return real(orden, ruta)
+        with mock.patch.object(su, "qemu_img_info", bloqueada):
+            self.assertIn("una máquina encendida", self.no_sirve())
+
+    def test_la_recien_descargada_no_se_comprueba(self):
+        def descargar(o):
+            qemu_img("create", "-q", "-f", "qcow2", o.base_img, "40G")
+        with mock.patch.object(su, "descargar_imagen_base", side_effect=descargar):
             self.comprobar()
 
     def test_debian_sin_comprobar_el_tamano(self):

@@ -788,12 +788,8 @@ def comprobar_imagen_base(o):
 
 def tam_publicado(imagen):
     """Tamaño virtual de la imagen cloud tal como se descarga, o None si no se
-    comprueba (solo el de noble está en el manual). En los tests de aceptación,
-    que crean imágenes de mentira de otro tamaño, SSOO_US_TAM_IMAGEN_NOBLE."""
-    if imagen != "noble":
-        return None
-    valor = os.environ.get("SSOO_US_TAM_IMAGEN_NOBLE", "")
-    return int(valor) if valor.isdigit() else TAM_IMAGEN_BASE
+    comprueba (solo el de noble está en el manual)."""
+    return TAM_IMAGEN_BASE if imagen == "noble" else None
 
 
 def gib(n):
@@ -811,10 +807,28 @@ def por_que_esta_usada(o, info):
         motivos.append("tiene instantáneas (%s)" % ", ".join(instantaneas))
     if info.get("backing-filename"):
         motivos.append("depende de otra imagen (%s)" % info["backing-filename"])
-    esperado, virtual = tam_publicado(o.imagen), info.get("virtual-size")
-    if esperado and isinstance(virtual, int) and virtual != esperado:
-        motivos.append("mide %s GiB, y la que se descarga, %s GiB" % (gib(virtual), gib(esperado)))
+    # Solo si la han agrandado mucho (qemu-img resize, para usarla como disco):
+    # la que se descarga puede cambiar de tamaño de una compilación a otra, y
+    # entonces todas las del silo serían «usadas» y la descarga no lo arreglaría
+    publicado, virtual = tam_publicado(o.imagen), info.get("virtual-size")
+    if publicado and isinstance(virtual, int) and virtual > 2 * publicado:
+        motivos.append("la han agrandado: mide %s GiB, y la que se descarga, unos %s GiB"
+                       % (gib(virtual), gib(publicado)))
     return motivos
+
+
+def maquina_con_la_imagen(o):
+    """La máquina del alumno (también las que esta orden va a rehacer) que usa la
+    imagen como disco, o None. Solo las suyas: mirar las de todo el servidor
+    costaría una orden de virsh por máquina. Si una encendida de otro nombre la
+    tiene abierta, la detecta el bloqueo de qemu-img."""
+    imagen = os.path.realpath(o.base_img)
+    prefijos = tuple(sorted({o.usuario + "-", o.prefijo_dominio + "-"}))
+    for d in dominios_del_servidor():
+        if d.startswith(prefijos) and any(os.path.realpath(f) == imagen
+                                          for f in discos_persistentes(d)):
+            return d
+    return None
 
 
 def comprobar_imagen_sin_usar(o):
@@ -822,13 +836,18 @@ def comprobar_imagen_sin_usar(o):
     máquina: cloud-init no llegaría a terminar sobre un sistema ya configurado,
     y la espera se agotaría una y otra vez. No se toca la imagen: es del alumno."""
     nombre = os.path.basename(o.base_img)
-    cargar_dominios_vecinos(o)
-    maquina = o.disco_usado_por.get(o.base_img)
-    if maquina:
-        fallar(36, "La imagen %s es el disco de la máquina '%s' (aunque esté apagada), así que\n"
-                   "ya no es la que se descargó: sobre ella, cloud-init no llegaría a terminar en las\n"
-                   "máquinas nuevas. Si la renombra, '%s' no arrancará. Elimine antes esa máquina\n"
-                   "o avise a su profesor." % (nombre, maquina, maquina))
+    maquina = maquina_con_la_imagen(o)
+    if maquina is None and qemu_info(o.base_img, forzar=False) is None:
+        _, salida, errores = qemu_img_info(["qemu-img", "info", o.base_img], o.base_img)
+        if "lock" in (salida + errores).lower():
+            maquina = ""
+    if maquina is not None:
+        quien = ("la máquina '%s' (aunque esté apagada)" % maquina if maquina else
+                 "una máquina encendida, que la tiene abierta")
+        fallar(36, "La imagen %s es el disco de %s, así que ya no es\n"
+                   "la que se descargó: sobre ella, cloud-init no llegaría a terminar en las máquinas\n"
+                   "nuevas, y si la renombra esa máquina no arrancará. Elimine antes esa máquina,\n"
+                   "aparte la imagen y repita la orden, o avise a su profesor." % (nombre, quien))
     info = qemu_info(o.base_img)
     motivos = por_que_esta_usada(o, info) if isinstance(info, dict) else []
     if motivos:

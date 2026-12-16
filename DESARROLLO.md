@@ -442,18 +442,27 @@ tests heredados.
   una máquina directamente sobre la imagen descargada, esta lleva dentro un
   sistema ya configurado: cloud-init no llega a terminar en lo que se construye
   sobre ella, y la espera se agota (en la base GlusterFS, el error 70) una y otra
-  vez. `comprobar_imagen_sin_usar` (en `imagenes.py`), con la imagen que ya
-  estaba en el silo (no con la recién descargada), para antes de crear nada si
-  es el disco de una máquina del servidor, si tiene instantáneas o respaldo, o
-  si su tamaño virtual no es el publicado (solo en noble: 3,5 GiB,
-  `TAM_IMAGEN_BASE`, el mismo que comprueba `diagnosis`). No la toca: el mensaje
-  da el `mv` para apartarla con el sufijo `-usada.img` (que `--eliminar-todo` no
-  considera, porque no es un `.qcow2`), salvo si es el disco de una máquina, que
-  dejaría de arrancar. Los tests de aceptación crean la imagen noble de mentira
-  con 3 GiB: el envoltorio `ssoo-us-provision` y `tools/equivalencia.py` lo dicen
-  con `SSOO_US_TAM_IMAGEN_NOBLE`. Lo comprueban
+  vez. `comprobar_imagen_sin_usar` (en `imagenes.py`) mira la imagen que ya
+  estaba en el silo (no la recién descargada) y se detiene antes de crear nada,
+  también con `--dry-run`, si:
+  - es el disco de una máquina del alumno (`maquina_con_la_imagen`: las que
+    empiezan por su usuario o su `--prefijo`, también las que esta orden va a
+    rehacer con `--limpiar`, que no eliminaría la imagen). Mirar las de todo el
+    servidor costaría una orden de `virsh` por máquina; una encendida de otro
+    nombre que la tenga abierta la detecta el bloqueo de `qemu-img info` sin `-U`;
+  - tiene instantáneas o depende de otra imagen;
+  - (solo en noble) mide más del doble que la publicada (`TAM_IMAGEN_BASE`, 3,5
+    GiB): la han agrandado para usarla como disco. No se exige el tamaño exacto
+    porque la que se descarga puede cambiar de una compilación a otra, y entonces
+    todas las del silo se tomarían por usadas sin que la descarga lo arreglara.
+
+  No toca la imagen: el mensaje da el `mv` para apartarla con el sufijo
+  `-usada.img` (que `--eliminar-todo` no considera, porque no es un `.qcow2`),
+  salvo si es el disco de una máquina, que dejaría de arrancar. Lo comprueban
   `tests/test_provision_imagen_usada.py` y un test de `silo-red.bats`; en
-  `ci-provision` no hay nada equivalente.
+  `ci-provision` no hay nada equivalente, así que `tools/equivalencia.py` ve de
+  más el `virsh list --all --name` y el `domblklist --inactive` de cada máquina
+  del alumno.
 
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
