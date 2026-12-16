@@ -17,6 +17,20 @@
 # obsoleta (p.ej. 'chpasswd: list:' o 'ssh-authorized-keys') termina en
 # 'degraded done', que el script trata como error.
 
+# Sin actualizaciones automáticas, en todas las máquinas: al actualizarse,
+# los paquetes reinician sus servicios (en los nodos, glusterd, hasta agotar
+# sus arranques por hora), y muchas máquinas actualizándose a la vez cargan el
+# disco del servidor. Un fichero de apt propio (manda sobre 20auto-upgrades, que
+# se lee antes, y sigue ahí aunque se purgue el paquete) hace que apt-daily y
+# apt-daily-upgrade no hagan nada, y sus temporizadores se desactivan. No se
+# desinstala unattended-upgrades ni se toca su servicio: el manual los usa en
+# sus ejercicios.
+FICHERO_SIN_ACTUALIZACIONES = "/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones"
+AJUSTES_SIN_ACTUALIZACIONES = ('APT::Periodic::Enable "0";',
+                               'APT::Periodic::Update-Package-Lists "0";',
+                               'APT::Periodic::Unattended-Upgrade "0";')
+ORDEN_SIN_ACTUALIZACIONES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
+
 # DNS_DE_LA_US e INTERFAZ_VM están en base.py: diagnosis comprueba lo mismo
 
 
@@ -127,8 +141,16 @@ def yaml_usuarios(o):
     return l
 
 
+def yaml_fichero_sin_actualizaciones():
+    """La entrada de write_files con la configuración de apt que desactiva las
+    actualizaciones automáticas."""
+    return (["  - path: %s" % FICHERO_SIN_ACTUALIZACIONES, "    content: |"]
+            + ["      %s" % a for a in AJUSTES_SIN_ACTUALIZACIONES])
+
+
 def yaml_paquetes_y_ficheros(o, modo, host):
-    """Paquetes y, en los nodos, /etc/hosts y discos xfs."""
+    """Paquetes, la configuración de apt sin actualizaciones automáticas y, en
+    los nodos, /etc/hosts y discos xfs."""
     if modo in ("normal", "gluster"):
         l = ["package_update: true", "packages:", "  - qemu-guest-agent"]
         if modo == "gluster":
@@ -136,7 +158,7 @@ def yaml_paquetes_y_ficheros(o, modo, host):
             # Necesario para que los nodos del clúster puedan formatear sus
             # discos en xfs en el primer arranque
             l.append("  - xfsprogs")
-        return l
+        return l + ["write_files:"] + yaml_fichero_sin_actualizaciones()
     if modo != "nodo":
         return []
     if o.examen and host == NODO_PODMAN:
@@ -154,6 +176,9 @@ def yaml_paquetes_y_ficheros(o, modo, host):
     l += ["      %s %s" % (ip, nodo) for ip, nodo in zip(o.cluster_ips, CLUSTER_NODOS)]
     l += ["      ::1 localhost ip6-localhost ip6-loopback", "      ff02::1 ip6-allnodes",
           "      ff02::2 ip6-allrouters"]
+    # También en los nodos, aunque la base ya lo tenga: pueden salir de una
+    # base construida sin él (--base)
+    l += yaml_fichero_sin_actualizaciones()
     # Discos vdb, vdc y vdd formateados en xfs. Deben estar conectados desde el
     # primer arranque: por eso se pasan a virt-install en vez de añadirlos
     # después. El montaje va en runcmd (ver yaml_runcmd) para que las líneas de
@@ -167,7 +192,8 @@ def yaml_paquetes_y_ficheros(o, modo, host):
 
 
 def yaml_runcmd(o, modo):
-    l = ["runcmd:"]
+    # Lo primero: cuanto antes, menos ocasión de que salte un temporizador
+    l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES]
     if modo == "nodo":
         l.append("  - mkdir -p %s" % " ".join(CLUSTER_MONTAJES))
         for unidad, montaje in zip(o.unidades_cluster, CLUSTER_MONTAJES):

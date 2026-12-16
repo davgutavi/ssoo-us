@@ -628,6 +628,20 @@ virt-viewer --connect qemu+ssh://SU_USUARIO@soserver.lsi.us.es/system SU_USUARIO
 > No use `Ctrl+X`: es la que cierra `nano` y, dentro de la consola, cerraría la
 > consola en lugar del editor.
 
+## Actualizaciones
+
+Todas las máquinas se crean con las actualizaciones automáticas desactivadas:
+los temporizadores `apt-daily.timer` y `apt-daily-upgrade.timer` desactivados y
+el fichero `/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones`, que hace que no
+actualicen aunque salten. Así no reinician los servicios por su cuenta (en los
+nodos GlusterFS, `glusterd`) ni cargan el servidor. El paquete
+`unattended-upgrades` sigue instalado y su servicio, activo. Para actualizar una
+máquina:
+
+```bash
+sudo apt update && sudo apt upgrade
+```
+
 ---
 
 <a id="archivos"></a>

@@ -501,6 +501,20 @@ tests heredados.
   no se puede leer, no dice nada (en el Mac no hay `/proc`). Los umbrales están
   sin calibrar con datos de los servidores. Lo comprueba
   `tests/test_provision_carga.py`.
+- **Sin actualizaciones automáticas** (`cloudinit.py`). En todos los modos, el
+  user-data escribe `FICHERO_SIN_ACTUALIZACIONES`
+  (`/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones`, con
+  `APT::Periodic::Enable`, `Update-Package-Lists` y `Unattended-Upgrade` a
+  "0") en `write_files`, y la primera orden de `runcmd` desactiva
+  `apt-daily.timer` y `apt-daily-upgrade.timer`. Al actualizarse, los paquetes
+  reinician sus servicios, y la unidad de `glusterd` deja de arrancarlo tras
+  seis arranques en una hora; además, muchas máquinas actualizándose a la vez
+  cargan el disco del servidor. El fichero se llama `99…` para leerse después
+  de `20auto-upgrades` y es propio, así que sigue ahí aunque se purgue el
+  paquete. No se desinstala `unattended-upgrades` ni se toca su servicio: el
+  material los usa en sus ejercicios. Los nodos lo llevan también, por si salen
+  de una base construida sin él. Lo comprueba
+  `tests/test_provision_actualizaciones.py`.
 - **Topes del servidor compartido.** `validar_valores` admite `--ram` de 512 a
   4096 MB y `--vcpus` de 1 a 4 (`RAM_MB_MAXIMO`, `VCPUS_MAXIMO`; el material usa
   como mucho 2048 y 2), con el error 13. `comprobar_espacio_libre`, en

@@ -54,6 +54,10 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   avisan al empezar, y el error 70 lo dice con sus cifras.
 - `--examen-glusterfs` recuerda, si los cuatro nodos ya tienen la instantánea
   `estado_inicial`, que basta revertirla para dejarlos como nuevos.
+- Todas las máquinas se crean con las actualizaciones automáticas desactivadas
+  (los temporizadores `apt-daily` y un fichero de configuración de apt); se
+  actualizan con `sudo apt update && sudo apt upgrade`. El paquete
+  `unattended-upgrades` sigue instalado.
 - Si algo falla después de que `--limpiar` haya eliminado lo que había, el
   mensaje final dice qué se ha eliminado y qué sigue como estaba, y pide repetir
   la orden.

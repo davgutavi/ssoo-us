@@ -47,7 +47,9 @@ tienen:
 
 - usuario `administrador` con la clave pública SSH de su cuenta y `sudo` sin contraseña;
 - usuario `root` con contraseña `s1st3mas`, **solo para la consola**;
-- consola gráfica, `qemu-guest-agent` y zona horaria `Europe/Madrid`.
+- consola gráfica, `qemu-guest-agent` y zona horaria `Europe/Madrid`;
+- las actualizaciones automáticas desactivadas: para actualizar, `sudo apt update &&
+  sudo apt upgrade`.
 
 <a id="antes"></a>
 ## 📌 Antes de empezar
