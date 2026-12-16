@@ -197,23 +197,23 @@ def crear_base_gluster(o, vm, host, disco):
         raise FalloInesperado(codigo)
     quitar_dominio_creado(o, vm)
 
+    # A partir de aquí la base ya vale: si falla lo siguiente (también al
+    # eliminar lo anterior), se conserva
+    quitar_disco_creado(o, nueva)
+    o.base_conservada = nueva
+
     # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
     dominios, ficheros = o.eliminar_con_la_base
-    o.eliminar_con_la_base = ([], [])
     if dominios or ficheros:
         print("→ Base lista; se elimina lo que había antes:")
-        eliminar_elementos(o, dominios, ficheros)
-    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva. Se
-    # anota antes de moverla: si se corta en medio, se conserva la que exista
+        eliminar_elementos(o, list(dominios), list(ficheros))
     if nueva != disco:
         if os.path.lexists(disco):
             fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
                        "esta.\nNo se ha tocado. Compruébelo con: %s --listar"
                    % (disco, orden_provision()))
-        o.base_conservada = disco
         os.rename(nueva, disco)
-    o.base_conservada = disco
-    quitar_disco_creado(o, nueva)
+        o.base_conservada = disco
     print("✔ Base lista: %s (el dominio '%s' se ha eliminado; el disco se conserva)."
           % (os.path.basename(disco), vm))
 

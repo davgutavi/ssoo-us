@@ -237,7 +237,7 @@ class Opciones:
         self.discos_creados = []
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
-        self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
+        self.eliminados_antes = []    # lo que existía y ya ha eliminado (--limpiar)
         self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
@@ -1131,10 +1131,12 @@ def conservar_ficheros_de(o, dudosos):
 
 
 def revertir_cambios(o):
-    if not o.dominios_creados and not o.discos_creados:
+    hay_creados = o.dominios_creados or o.discos_creados
+    if not hay_creados and not o.base_conservada and not o.eliminados_antes:
         return
     avisar()
-    avisar("Deshaciendo lo que se había creado en esta ejecución (espere a que termine):")
+    if hay_creados:
+        avisar("Deshaciendo lo que se había creado en esta ejecución (espere a que termine):")
     libvirt_contesta = True
     # Las que pueden seguir definidas: sus discos no se borran
     dudosos = []
@@ -1182,9 +1184,13 @@ def revertir_cambios(o):
             avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
-    if o.eliminado_antes:
-        avisar("  (lo que existía antes ya se ha eliminado, como se avisó: repita la orden "
-               "para tenerlo de nuevo)")
+    if o.eliminados_antes:
+        avisar("  Como se avisó, ya se ha eliminado lo que existía antes (no se recupera):")
+        for elemento in o.eliminados_antes:
+            avisar("    %s" % elemento)
+        if any(o.eliminar_con_la_base):
+            avisar("  Lo demás que existía antes sigue como estaba.")
+        avisar("  Repita la orden para crearlo de nuevo, desde cero.")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 

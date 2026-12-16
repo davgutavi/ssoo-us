@@ -384,7 +384,8 @@ huella() {
     assert_failure
     assert_output --partial "disco $SILO/gluster-base.qcow2 eliminado"
     refute_output --partial "OJO: se pierde"
-    assert_output --partial "lo que existía antes ya se ha eliminado"
+    assert_output --partial "ya se ha eliminado lo que existía antes (no se recupera):"
+    assert_output --partial "Repita la orden para crearlo de nuevo, desde cero."
     refute_output --partial "nada que existiera antes"
 }
 
@@ -443,6 +444,64 @@ estado_previo() {
     assert_output --partial "backing file: gluster-base.qcow2"
 }
 
+@test "ssoo-us --examen-glusterfs repetido y falla al eliminar lo de antes: conserva la base nueva y dice qué eliminó" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    MOCK_FALLA="undefine" MOCK_FALLA_DE="${USUARIO}-server2" \
+        run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 21
+    # La base nueva ya estaba terminada: no se deshace
+    [ -e "$SILO/gluster-base.nueva.qcow2" ]
+    assert_output --partial "la imagen base gluster-base.nueva.qcow2 ya estaba terminada y se conserva"
+    # Dice qué se ha eliminado y qué sigue
+    assert_output --partial "ya se ha eliminado lo que existía antes (no se recupera):"
+    assert_output --partial "    dominio ${USUARIO}-server1"
+    refute_output --partial "    dominio ${USUARIO}-server2"
+    assert_output --partial "Lo demás que existía antes sigue como estaba."
+    dominio_existe "${USUARIO}-server3"
+    [ -e "$SILO/gluster-base.qcow2" ]
+}
+
+@test "ssoo-us --examen-glusterfs repetido y Ctrl+C al empezar a eliminar lo de antes: no dice que lo haya eliminado" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    MOCK_SENAL="destroy:INT" run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 130
+    refute_output --partial "ya se ha eliminado"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/gluster-base.nueva.qcow2" ]
+}
+
+@test "ssoo-us --examen-glusterfs tras un error 71, y la base no termina: dice que solo eliminó la base que falló" {
+    run bash "$SCRIPT" --examen-glusterfs </dev/null
+    assert_success
+    MOCK_CI_RESULT_DE="${USUARIO}-gluster-base:error" run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 71
+    CI_PROVISION_WAIT_TIMEOUT=3 MOCK_CI_RUNNING=100000 \
+        run bash "$SCRIPT" --si --examen-glusterfs </dev/null
+    assert_failure 70
+    assert_output --partial "    dominio ${USUARIO}-gluster-base"
+    assert_output --partial "    disco $SILO/gluster-base.nueva.qcow2"
+    refute_output --partial "    dominio ${USUARIO}-server1"
+    assert_output --partial "Lo demás que existía antes sigue como estaba."
+    dominio_existe "${USUARIO}-server1"
+}
+
+@test "ssoo-us --gluster-cluster con un disco provisional de la base que sobra: error 21, y con --limpiar lo elimina" {
+    run bash "$SCRIPT" --gluster-cluster --no-wait </dev/null
+    assert_success
+    # Lo que queda si la orden anterior se cortó sin poder deshacer (kill -9)
+    qemu-img create -f qcow2 "$SILO/gluster-base.nueva.qcow2" 1G >/dev/null
+    run bash "$SCRIPT" --gluster-cluster --no-wait </dev/null
+    assert_failure 21
+    assert_output --partial "disco    $SILO/gluster-base.nueva.qcow2"
+    run bash "$SCRIPT" --si --limpiar --gluster-cluster --no-wait </dev/null
+    assert_success
+    assert_output --partial "disco $SILO/gluster-base.nueva.qcow2 eliminado"
+    [ -e "$SILO/gluster-base.qcow2" ]
+    [ ! -e "$SILO/gluster-base.nueva.qcow2" ]
+}
+
 @test "ssoo-us --examen-glusterfs con los nodos y su instantánea: recuerda que basta revertirla" {
     run bash "$SCRIPT" --examen-glusterfs </dev/null
     assert_success
@@ -451,6 +510,7 @@ estado_previo() {
     assert_success
     assert_output --partial "basta revertir la instantánea estado_inicial"
     assert_output --partial "for n in server1 server2 server3 server4; do virsh snapshot-revert ${USUARIO}-\$n estado_inicial; done"
+    assert_output --partial "for n in server1 server2 server3 server4; do virsh start ${USUARIO}-\$n; done"
     # Si a uno le falta, no
     rm "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial"
     run bash "$SCRIPT" --si --examen-glusterfs </dev/null

@@ -231,6 +231,10 @@
 4	ssoo-us --examen-glusterfs repetido y la base no termina: conserva los nodos y la base de antes
 4	ssoo-us --examen-glusterfs repetido y Ctrl+C al crear la base: conserva los nodos de antes
 4	ssoo-us --examen-glusterfs repetido: elimina lo de antes con la base nueva ya lista
+4	ssoo-us --examen-glusterfs repetido y falla al eliminar lo de antes: conserva la base nueva y dice qué eliminó
+4	ssoo-us --examen-glusterfs repetido y Ctrl+C al empezar a eliminar lo de antes: no dice que lo haya eliminado
+4	ssoo-us --examen-glusterfs tras un error 71, y la base no termina: dice que solo eliminó la base que falló
+4	ssoo-us --gluster-cluster con un disco provisional de la base que sobra: error 21, y con --limpiar lo elimina
 4	ssoo-us --examen-glusterfs con los nodos y su instantánea: recuerda que basta revertirla
 4	ssoo-us --examen-glusterfs y falla cloud-init en la base: error 71, y repetir la misma orden la rehace
 4	ssoo-us --examen-glusterfs --eliminar server1: dice que no se combinan, y no elimina nada
@@ -269,3 +273,4 @@
 4	ssoo-us --gluster-cluster elimina la definición de la imagen base aunque tenga estado guardado
 3	ssoo-us cloud-init termina con errores: quita el medio, da el resumen y la ficha, y error 72
 3	ssoo-us con --no-wait, o si no se puede consultar cloud-init y se da por terminada: 0
+4	ssoo-us --glusterfs --limpiar y la base no termina: conserva la imagen base anterior

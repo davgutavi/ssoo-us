@@ -154,18 +154,25 @@ def nodos_con_instantanea(o, dominios):
 
 
 def eliminar_elementos(o, dominios, ficheros):
-    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar)
-    y lo anota para la marcha atrás, que dice que no vuelve."""
-    if dominios or ficheros:
-        o.eliminado_antes = True
-    for d in dominios:
+    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar).
+    Anota cada elemento en cuanto está eliminado (o.eliminados_antes) y lo
+    quita de lo pendiente (o.eliminar_con_la_base): la marcha atrás dice qué
+    se ha eliminado y qué sigue como estaba."""
+    pendientes_d, pendientes_f = o.eliminar_con_la_base
+    for d in list(dominios):
         virsh("destroy", d)
         if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
             fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
                        "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
+        o.eliminados_antes.append("dominio %s" % d)
+        if d in pendientes_d:
+            pendientes_d.remove(d)
         print("  ✔ dominio %s eliminado" % d)
-    for f in ficheros:
+    for f in list(ficheros):
         borrar_si_existe(f)
+        o.eliminados_antes.append("disco %s" % f)
+        if f in pendientes_f:
+            pendientes_f.remove(f)
         print("  ✔ disco %s eliminado" % f)
 
 
@@ -257,6 +264,8 @@ def comprobar_conflictos(o, solo_detectar=False):
         print("(unos segundos; se pierde lo que haya hecho en ellos) y arrancarlos:")
         print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
               % (" ".join(CLUSTER_NODOS), o.prefijo_dominio, INSTANTANEA_INICIAL))
+        print("  for n in %s; do virsh start %s-$n; done"
+              % (" ".join(CLUSTER_NODOS), o.prefijo_dominio))
         print("Si sigue, se eliminan y se construyen desde cero.")
     if o.examen and dominios:
         print("OJO: se pierde todo lo que haya hecho en esas máquinas (p.ej., el boletín 2).")
@@ -274,8 +283,8 @@ def comprobar_conflictos(o, solo_detectar=False):
                   "lo que ya tiene.")
         raise FinProvision(0)
 
-    eliminar_elementos(o, ahora_d, ahora_f)
     o.eliminar_con_la_base = (luego_d, luego_f)
+    eliminar_elementos(o, ahora_d, ahora_f)
     print()
 
 

@@ -95,6 +95,22 @@ class TestEsperaDeLaBase(unittest.TestCase):
     def test_el_70_sin_carga_alta_no_la_menciona(self):
         self.assertNotIn("muy cargado", self.base_sin_terminar(""))
 
+    def test_si_no_se_apaga_el_70_da_la_carga(self):
+        s = Silo("--gluster-cluster")
+        s.o.estado_ci["alu0000-gluster-base"] = "done"
+        with mock.patch.multiple(su, crear_maquina=mock.DEFAULT,
+                                 esperar_maquinas=mock.Mock(return_value=True),
+                                 apagar_maquina=mock.Mock(return_value=False),
+                                 carga_alta=mock.Mock(return_value="carga media de 74 con 40 núcleos")), \
+                mock.patch("sys.stdout"):
+            with self.assertRaises(su.ErrorProvision) as c:
+                su.crear_base_gluster(s.o, "alu0000-gluster-base", "gluster-base",
+                                      s.ruta("gluster-base.qcow2"))
+        self.assertEqual(c.exception.codigo, 70)
+        mensaje = " ".join(str(c.exception).split())
+        self.assertIn("no se ha apagado", mensaje)
+        self.assertIn("muy cargado (carga media de 74 con 40 núcleos)", mensaje)
+
 
 class TestLimiteDeLaEspera(unittest.TestCase):
 
@@ -120,6 +136,30 @@ class TestAvisoAlEmpezar(unittest.TestCase):
         self.assertIn("AVISO: el servidor está muy cargado (carga media de 74 con 40 núcleos)",
                       texto)
         self.assertIn("en otro momento", texto)
+
+    def cluster_hasta_la_confirmacion(self, *opciones):
+        """Qué se llama, y en qué orden, al empezar --gluster-cluster (se para
+        en comprobar_conflictos)."""
+        s = Silo("--gluster-cluster", *opciones)
+        llamadas = []
+
+        class Parada(Exception):
+            pass
+
+        def conflictos(o):
+            llamadas.append("conflictos")
+            raise Parada
+        with mock.patch.multiple(su, avisar_carga=lambda: llamadas.append("carga"),
+                                 comprobar_conflictos=conflictos):
+            with self.assertRaises(Parada):
+                su.ejecutar_cluster(s.o)
+        return llamadas
+
+    def test_el_cluster_avisa_de_la_carga_antes_de_la_confirmacion(self):
+        self.assertEqual(self.cluster_hasta_la_confirmacion(), ["carga", "conflictos"])
+
+    def test_con_dry_run_no_mide_la_carga(self):
+        self.assertEqual(self.cluster_hasta_la_confirmacion("--dry-run"), ["conflictos"])
 
     def test_sin_carga_alta_calla(self):
         with mock.patch.object(su, "carga_alta", return_value=""), \

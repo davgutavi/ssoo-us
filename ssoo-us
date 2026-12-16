@@ -1583,18 +1583,25 @@ def nodos_con_instantanea(o, dominios):
 
 
 def eliminar_elementos(o, dominios, ficheros):
-    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar)
-    y lo anota para la marcha atrás, que dice que no vuelve."""
-    if dominios or ficheros:
-        o.eliminado_antes = True
-    for d in dominios:
+    """Elimina lo que ya ha aceptado eliminar comprobar_conflictos (--limpiar).
+    Anota cada elemento en cuanto está eliminado (o.eliminados_antes) y lo
+    quita de lo pendiente (o.eliminar_con_la_base): la marcha atrás dice qué
+    se ha eliminado y qué sigue como estaba."""
+    pendientes_d, pendientes_f = o.eliminar_con_la_base
+    for d in list(dominios):
         virsh("destroy", d)
         if not virsh_ok("undefine", d, *OPCIONES_UNDEFINE):
             fallar(21, "No se ha podido eliminar el dominio '%s'. Inténtelo a mano:\n"
                        "  virsh destroy %s; %s" % (d, d, orden_undefine(d)))
+        o.eliminados_antes.append("dominio %s" % d)
+        if d in pendientes_d:
+            pendientes_d.remove(d)
         print("  ✔ dominio %s eliminado" % d)
-    for f in ficheros:
+    for f in list(ficheros):
         borrar_si_existe(f)
+        o.eliminados_antes.append("disco %s" % f)
+        if f in pendientes_f:
+            pendientes_f.remove(f)
         print("  ✔ disco %s eliminado" % f)
 
 
@@ -1686,6 +1693,8 @@ def comprobar_conflictos(o, solo_detectar=False):
         print("(unos segundos; se pierde lo que haya hecho en ellos) y arrancarlos:")
         print("  for n in %s; do virsh snapshot-revert %s-$n %s; done"
               % (" ".join(CLUSTER_NODOS), o.prefijo_dominio, INSTANTANEA_INICIAL))
+        print("  for n in %s; do virsh start %s-$n; done"
+              % (" ".join(CLUSTER_NODOS), o.prefijo_dominio))
         print("Si sigue, se eliminan y se construyen desde cero.")
     if o.examen and dominios:
         print("OJO: se pierde todo lo que haya hecho en esas máquinas (p.ej., el boletín 2).")
@@ -1703,8 +1712,8 @@ def comprobar_conflictos(o, solo_detectar=False):
                   "lo que ya tiene.")
         raise FinProvision(0)
 
-    eliminar_elementos(o, ahora_d, ahora_f)
     o.eliminar_con_la_base = (luego_d, luego_f)
+    eliminar_elementos(o, ahora_d, ahora_f)
     print()
 
 
@@ -3231,23 +3240,23 @@ def crear_base_gluster(o, vm, host, disco):
         raise FalloInesperado(codigo)
     quitar_dominio_creado(o, vm)
 
+    # A partir de aquí la base ya vale: si falla lo siguiente (también al
+    # eliminar lo anterior), se conserva
+    quitar_disco_creado(o, nueva)
+    o.base_conservada = nueva
+
     # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
     dominios, ficheros = o.eliminar_con_la_base
-    o.eliminar_con_la_base = ([], [])
     if dominios or ficheros:
         print("→ Base lista; se elimina lo que había antes:")
-        eliminar_elementos(o, dominios, ficheros)
-    # A partir de aquí la base ya vale: si falla lo siguiente, se conserva. Se
-    # anota antes de moverla: si se corta en medio, se conserva la que exista
+        eliminar_elementos(o, list(dominios), list(ficheros))
     if nueva != disco:
         if os.path.lexists(disco):
             fallar(21, "El disco %s ya existe: lo ha creado otra orden mientras se ejecutaba "
                        "esta.\nNo se ha tocado. Compruébelo con: %s --listar"
                    % (disco, orden_provision()))
-        o.base_conservada = disco
         os.rename(nueva, disco)
-    o.base_conservada = disco
-    quitar_disco_creado(o, nueva)
+        o.base_conservada = disco
     print("✔ Base lista: %s (el dominio '%s' se ha eliminado; el disco se conserva)."
           % (os.path.basename(disco), vm))
 
@@ -4955,7 +4964,7 @@ class Opciones:
         self.discos_creados = []
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
-        self.eliminado_antes = False  # ha eliminado algo que existía (--limpiar)
+        self.eliminados_antes = []    # lo que existía y ya ha eliminado (--limpiar)
         self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
@@ -5849,10 +5858,12 @@ def conservar_ficheros_de(o, dudosos):
 
 
 def revertir_cambios(o):
-    if not o.dominios_creados and not o.discos_creados:
+    hay_creados = o.dominios_creados or o.discos_creados
+    if not hay_creados and not o.base_conservada and not o.eliminados_antes:
         return
     avisar()
-    avisar("Deshaciendo lo que se había creado en esta ejecución (espere a que termine):")
+    if hay_creados:
+        avisar("Deshaciendo lo que se había creado en esta ejecución (espere a que termine):")
     libvirt_contesta = True
     # Las que pueden seguir definidas: sus discos no se borran
     dudosos = []
@@ -5900,9 +5911,13 @@ def revertir_cambios(o):
             avisar("    al repetir la orden se elimina y se vuelve a construir")
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
-    if o.eliminado_antes:
-        avisar("  (lo que existía antes ya se ha eliminado, como se avisó: repita la orden "
-               "para tenerlo de nuevo)")
+    if o.eliminados_antes:
+        avisar("  Como se avisó, ya se ha eliminado lo que existía antes (no se recupera):")
+        for elemento in o.eliminados_antes:
+            avisar("    %s" % elemento)
+        if any(o.eliminar_con_la_base):
+            avisar("  Lo demás que existía antes sigue como estaba.")
+        avisar("  Repita la orden para crearlo de nuevo, desde cero.")
     else:
         avisar("  (nada que existiera antes de ejecutar el script se ha tocado)")
 

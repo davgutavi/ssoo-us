@@ -229,6 +229,28 @@ salida_cortada_en() {
     MOCK_VIRT_INSTALL_FALLA_EN=2 run bash "$SCRIPT" --si --limpiar server1
     assert_failure
     assert_output --partial "dominio ${USUARIO}-server1 eliminado"
-    assert_output --partial "lo que existía antes ya se ha eliminado"
+    assert_output --partial "ya se ha eliminado lo que existía antes (no se recupera):"
+    assert_output --partial "    dominio ${USUARIO}-server1"
+    assert_output --partial "    disco $SILO/server1.qcow2"
+    assert_output --partial "Repita la orden para crearlo de nuevo, desde cero."
     refute_output --partial "nada que existiera antes"
+}
+
+@test "ssoo-us --glusterfs --limpiar y la base no termina: conserva la imagen base anterior" {
+    run bash "$SCRIPT" --glusterfs gluster-base </dev/null
+    assert_success
+    local antes
+    antes="$(cksum < "$SILO/gluster-base.qcow2")"
+    CI_PROVISION_WAIT_TIMEOUT=3 MOCK_CI_RUNNING=100000 \
+        run bash "$SCRIPT" --si --limpiar --glusterfs gluster-base </dev/null
+    assert_failure 70
+    assert_output --partial "(nada que existiera antes de ejecutar el script se ha tocado)"
+    [ "$(cksum < "$SILO/gluster-base.qcow2")" = "$antes" ]
+    [ ! -e "$SILO/gluster-base.nueva.qcow2" ]
+    # Si termina, la nueva ocupa el sitio de la anterior
+    run bash "$SCRIPT" --si --limpiar --glusterfs gluster-base </dev/null
+    assert_success
+    assert_output --partial "disco $SILO/gluster-base.qcow2 eliminado"
+    [ -e "$SILO/gluster-base.qcow2" ]
+    [ ! -e "$SILO/gluster-base.nueva.qcow2" ]
 }
