@@ -351,10 +351,14 @@ antes de comparar (`sin_lo_propio`), solo con esos textos exactos: la ficha, la
 lectura de más de la lista de redes, el `domstate` de la espera, las dos
 opciones de más de cada `--disk`, el aviso de `--ssh-pass CONTRASEÑA`, el
 `domblklist` del deshacer, las opciones de más de `undefine` y el «(espere a
-que termine)» del aviso de la marcha atrás (cada uno, en su apartado). Las
-lecturas de la comprobación de la imagen cloud usada (el `virsh list --all
---name` y el `domblklist --inactive` de cada máquina del alumno) no se quitan:
-salen como diferencia en los casos que usan la imagen del silo.
+que termine)» del aviso de la marcha atrás (cada uno, en su apartado). También
+se quitan el bloqueo del silo (`.ssoo-us.lock`, el del error 24) y las
+lecturas que hace de más (`LECTURAS_DE_MAS`): el `dominfo` antes de
+`virt-install` y el `domuuid` después (otra orden pudo crear la misma máquina a
+la vez), el `dominfo` de la marcha atrás y el `virsh list --all --name` y los
+`domblklist --inactive` de la comprobación de la imagen cloud usada. Estas solo
+se quitan si, sin ellas, quedan las mismas llamadas que hace `ci-provision` y en
+el mismo orden (`sin_lecturas_de_mas`).
 
 #### El asistente
 
@@ -463,9 +467,9 @@ tests heredados.
   `-usada.img` (que `--eliminar-todo` no considera, porque no es un `.qcow2`),
   salvo si es el disco de una máquina, que dejaría de arrancar. Lo comprueban
   `tests/test_provision_imagen_usada.py` y un test de `silo-red.bats`; en
-  `ci-provision` no hay nada equivalente, así que `tools/equivalencia.py` ve de
-  más el `virsh list --all --name` y el `domblklist --inactive` de cada máquina
-  del alumno.
+  `ci-provision` no hay nada equivalente, así que `tools/equivalencia.py` quita
+  al comparar el `virsh list --all --name` y el `domblklist --inactive` de cada
+  máquina del alumno.
 
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).

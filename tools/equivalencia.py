@@ -615,6 +615,17 @@ AVISO_CONTRASENA = (
 # El registro de cada ejecución (~/.cache/ssoo-us/provision.log)
 CARPETA_DEL_REGISTRO = ".cache/ssoo-us"
 
+# El bloqueo del silo: una sola ejecución a la vez por silo (error 24)
+BLOQUEO = ".ssoo-us.lock"
+
+# Lecturas que ssoo-us hace de más (DESARROLLO.md): si la máquina la ha creado
+# otra orden a la vez (dominfo antes de virt-install, domuuid después), qué
+# definió esta ejecución antes de deshacer (dominfo) y si la imagen cloud del
+# silo es el disco de una máquina del alumno (list y domblklist). Solo leen: se
+# quitan si, sin ellas, quedan las mismas llamadas y en el mismo orden.
+LECTURAS_DE_MAS = re.compile(
+    r"virsh (?:list --all --name|dominfo \S+|domuuid \S+|domblklist \S+ --inactive)")
+
 
 def es_del_registro(fichero):
     return fichero in (".cache", CARPETA_DEL_REGISTRO) \
@@ -642,9 +653,23 @@ def sacar_referencia(destino):
     return None
 
 
+def sin_lecturas_de_mas(a, b):
+    """El registro B sin las LECTURAS_DE_MAS que no están en A: recorre B y se
+    salta una de ellas solo si no es la siguiente llamada de A. Si lo demás de
+    B no es A, devuelve B tal cual (la diferencia se ve entera)."""
+    la, quedan = a.splitlines(True), []
+    for linea in b.splitlines(True):
+        if len(quedan) < len(la) and linea == la[len(quedan)]:
+            quedan.append(linea)
+        elif not LECTURAS_DE_MAS.fullmatch(linea.rstrip("\n")):
+            return b
+    return "".join(quedan) if quedan == la else b
+
+
 def sin_lo_propio(b, ea, eb):
     """(b, eb) de ssoo-us sin lo que añade a propósito."""
-    eb = {k: v for k, v in eb.items() if k in ea or not es_del_registro(k)}
+    eb = {k: v for k, v in eb.items() if k in ea or not (
+        es_del_registro(k) or os.path.basename(k) == BLOQUEO)}
     b = (b[0], b[1].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"),
          b[2].replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata"))
     eb = {k: v.replace(OPCIONES_DE_UNDEFINE, " --snapshots-metadata") for k, v in eb.items()}
@@ -664,6 +689,7 @@ def sin_lo_propio(b, ea, eb):
         de_mas = eb[REGISTRO].count("virsh domblklist ") - ea[REGISTRO].count("virsh domblklist ")
         if de_mas > 0:
             eb[REGISTRO] = DISCOS_EN_EL_DESHACER.sub(r"\1", eb[REGISTRO], count=de_mas)
+        eb[REGISTRO] = sin_lecturas_de_mas(ea[REGISTRO], eb[REGISTRO])
     return b, eb
 
 

@@ -30,6 +30,41 @@ class TestLoPropio(unittest.TestCase):
         _, eb = equivalencia.sin_lo_propio((0, "", ""), ea, eb)
         self.assertEqual(eb[".cache"], "0o700")
 
+    def test_quita_el_bloqueo_del_silo(self):
+        ea = {"imagenesMV": "0o755"}
+        eb = {"imagenesMV": "0o755", "imagenesMV/.ssoo-us.lock": "0o600 (texto)"}
+        _, eb = equivalencia.sin_lo_propio((0, "", ""), ea, eb)
+        self.assertEqual(eb, ea)
+        # Si ci-provision también lo tuviera, se compara
+        ea = dict(ea, **{"imagenesMV/.ssoo-us.lock": "0o644 (texto)"})
+        _, eb = equivalencia.sin_lo_propio((0, "", ""), ea, dict(eb, **{
+            "imagenesMV/.ssoo-us.lock": "0o600 (texto)"}))
+        self.assertEqual(eb["imagenesMV/.ssoo-us.lock"], "0o600 (texto)")
+
+    def comparar_registros(self, a, b):
+        r = equivalencia.REGISTRO
+        _, eb = equivalencia.sin_lo_propio((0, "", ""), {r: a}, {r: b})
+        return eb[r]
+
+    def test_quita_las_lecturas_de_mas(self):
+        a = "virsh net-info r\nvirt-install --name u-s1\nvirsh start u-s1\n"
+        b = ("virsh net-info r\nvirsh list --all --name\nvirsh domblklist u-vieja --inactive\n"
+             "virsh dominfo u-s1\nvirt-install --name u-s1\nvirsh domuuid u-s1\n"
+             "virsh start u-s1\n")
+        self.assertEqual(self.comparar_registros(a, b), a)
+
+    def test_no_quita_lo_que_cambia_ni_lo_que_falta(self):
+        a = "virsh dominfo u-s1\nvirsh start u-s1\n"
+        # Otra orden que cambia algo sale como diferencia
+        b = "virsh dominfo u-s1\nvirsh destroy u-s1\nvirsh start u-s1\n"
+        self.assertEqual(self.comparar_registros(a, b), b)
+        # Y una que hace ci-provision y no ssoo-us, aunque sea de lectura
+        b = "virsh start u-s1\n"
+        self.assertEqual(self.comparar_registros(a, b), b)
+        # Con otro orden, tampoco
+        b = "virsh start u-s1\nvirsh dominfo u-s1\n"
+        self.assertNotEqual(self.comparar_registros(a, b), a)
+
     def test_solo_la_carpeta_del_registro(self):
         self.assertTrue(equivalencia.es_del_registro(".cache/ssoo-us/provision.log.1"))
         self.assertFalse(equivalencia.es_del_registro(".cache/ssoo-usX"))
