@@ -1,7 +1,7 @@
 """Las máquinas que crea provision tienen desactivadas las actualizaciones
 automáticas: un fichero de configuración de apt propio y los temporizadores
 apt-daily desactivados. El paquete unattended-upgrades y su servicio se dejan
-como están (el manual los usa en dos ejercicios)."""
+como están."""
 
 import unittest
 
@@ -13,9 +13,6 @@ AJUSTES_APT = ['APT::Periodic::Enable "0";',
                'APT::Periodic::Update-Package-Lists "0";',
                'APT::Periodic::Unattended-Upgrade "0";']
 ORDEN_TEMPORIZADORES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
-# Solo apt-daily.service (descarga listas); apt-daily-upgrade.service, no:
-# pararlo a mitad podría cortar dpkg
-ORDEN_PARAR_LISTAS = "systemctl stop apt-daily.service"
 
 
 def user_data(*argv, modo="normal", host="server1", ip=""):
@@ -64,14 +61,15 @@ class TestSinActualizacionesAutomaticas(unittest.TestCase):
     def test_los_temporizadores_lo_primero_en_todas(self):
         for caso, generar in CASOS.items():
             with self.subTest(caso):
-                self.assertEqual(self.runcmd(generar())[:2],
-                                 [ORDEN_TEMPORIZADORES, ORDEN_PARAR_LISTAS])
+                self.assertEqual(self.runcmd(generar())[0], ORDEN_TEMPORIZADORES)
 
-    def test_no_para_la_actualizacion_en_marcha(self):
+    def test_ninguna_otra_orden_toca_apt_daily(self):
+        # Ni los servicios (con o sin «.service»): parar apt-daily-upgrade a
+        # mitad podría dejar dpkg a medias
         for caso, generar in CASOS.items():
             with self.subTest(caso):
-                for orden in self.runcmd(generar()):
-                    self.assertNotIn("apt-daily-upgrade.service", orden)
+                for orden in self.runcmd(generar())[1:]:
+                    self.assertNotIn("apt-daily", orden)
 
     def test_no_desinstala_ni_toca_el_servicio(self):
         for caso, generar in CASOS.items():

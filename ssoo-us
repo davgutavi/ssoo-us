@@ -1066,18 +1066,16 @@ def crear_disco_vacio(o, ruta, tam):
 # sus arranques por hora), y muchas máquinas actualizándose a la vez cargan el
 # disco del servidor. Un fichero de apt propio (manda sobre 20auto-upgrades, que
 # se lee antes, y sigue ahí aunque se purgue el paquete) hace que apt-daily y
-# apt-daily-upgrade no hagan nada, y sus temporizadores se desactivan. No se
-# desinstala unattended-upgrades ni se toca su servicio: el manual los usa en
-# sus ejercicios.
+# apt-daily-upgrade no hagan nada, y sus temporizadores se desactivan. No hay
+# carrera en el primer arranque: el fichero lo escribe cloud-init.service, que va
+# antes de sysinit.target (y de los temporizadores), y cloud-final.service va
+# antes de apt-daily.service. No se desinstala unattended-upgrades ni se toca su
+# servicio: basta con lo anterior, y el paquete queda como en cualquier Ubuntu.
 FICHERO_SIN_ACTUALIZACIONES = "/etc/apt/apt.conf.d/99ssoo-us-sin-actualizaciones"
 AJUSTES_SIN_ACTUALIZACIONES = ('APT::Periodic::Enable "0";',
                                'APT::Periodic::Update-Package-Lists "0";',
                                'APT::Periodic::Unattended-Upgrade "0";')
 ORDEN_SIN_ACTUALIZACIONES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
-# Si apt-daily arrancó antes de que estuviera el fichero, sigue descargando
-# listas (y con el bloqueo de apt): se para. apt-daily-upgrade, no: pararlo a
-# mitad podría cortar dpkg, y si arrancó con el fichero ya puesto no hace nada.
-ORDEN_PARAR_LISTAS = "systemctl stop apt-daily.service"
 
 # DNS_DE_LA_US e INTERFAZ_VM están en base.py: diagnosis comprueba lo mismo
 
@@ -1241,7 +1239,7 @@ def yaml_paquetes_y_ficheros(o, modo, host):
 
 def yaml_runcmd(o, modo):
     # Lo primero: cuanto antes, menos ocasión de que salte un temporizador
-    l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES, "  - %s" % ORDEN_PARAR_LISTAS]
+    l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES]
     if modo == "nodo":
         l.append("  - mkdir -p %s" % " ".join(CLUSTER_MONTAJES))
         for unidad, montaje in zip(o.unidades_cluster, CLUSTER_MONTAJES):
