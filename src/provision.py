@@ -709,13 +709,13 @@ def validar_valores(o):
         ram, vcpus = o.ram_opt or str(RAM_MB_DEFECTO), o.vcpus_opt or str(VCPUS_DEFECTO)
     n = decimal(ram)
     if n is None or not RAM_MB_MINIMO <= n <= RAM_MB_MAXIMO:
-        fallar(13, "La memoria RAM '%s' no es válida. Debe ser un número de MB entre %d y %d "
-                   "(el servidor\nes de todos)." % (ram, RAM_MB_MINIMO, RAM_MB_MAXIMO))
+        fallar(13, "La memoria RAM '%s' no es válida. Debe ser un número de MB entre %d y %d\n"
+                   "(el servidor es de todos)." % (ram, RAM_MB_MINIMO, RAM_MB_MAXIMO))
     o.ram_mb = n
     n = decimal(vcpus)
     if n is None or not 1 <= n <= VCPUS_MAXIMO:
-        fallar(13, "El número de vCPUs '%s' no es válido. Debe ser un número entre 1 y %d (el "
-                   "servidor es\nde todos)." % (vcpus, VCPUS_MAXIMO))
+        fallar(13, "El número de vCPUs '%s' no es válido. Debe ser un número entre 1 y %d\n"
+                   "(el servidor es de todos)." % (vcpus, VCPUS_MAXIMO))
     o.vcpus = n
 
     # ${TAM_DISCO^^} con LC_ALL=C: solo pasa a mayúsculas las letras ASCII
@@ -847,6 +847,14 @@ def validar_entorno(o):
     comprobar_tam_disco(o)
 
 
+def espacio_legible(n):
+    """Bytes → «1,9 GiB» o, por debajo de 1 GiB, «512 MB», redondeando hacia
+    abajo: lo que queda nunca parece llegar a lo que se pide."""
+    if n < 1024 ** 3:
+        return "%d MB" % (n // 1024 ** 2)
+    return ("%d,%d GiB" % divmod(n * 10 // 1024 ** 3, 10)).replace(",0 ", " ")
+
+
 def comprobar_espacio_libre(o):
     """Error 32 si al sistema de ficheros del silo le quedan menos de
     ESPACIO_LIBRE_MINIMO: la descarga o qemu-img fallarían a mitad con un error
@@ -856,11 +864,15 @@ def comprobar_espacio_libre(o):
     except OSError:
         return
     if libre < ESPACIO_LIBRE_MINIMO:
-        fallar(32, "Al silo (%s) le quedan %s GiB libres, y hacen falta al menos %s para "
-                   "descargar\nla imagen y crear los discos. No se ha creado nada. Vea lo que "
-                   "tiene con:\n  %s --listar\ny elimine las máquinas o los discos que no use; "
-                   "si no es suyo lo que ocupa\nel espacio, avise a su profesor."
-                   % (o.silo, gib(libre), gib(ESPACIO_LIBRE_MINIMO), orden_provision()))
+        orden = orden_provision()
+        fallar(32, "En el disco del servidor donde está su silo (%s), que comparte con los\n"
+                   "demás usuarios, quedan %s libres, y hacen falta al menos %s GiB para "
+                   "descargar\nla imagen y crear los discos. No se ha creado ninguna máquina "
+                   "ni ningún disco.\nVea sus máquinas y sus discos con:\n  %s --listar\n"
+                   "y elimine los que no use (también la máquina que vaya a rehacer con "
+                   "--limpiar):\n  %s --eliminar MAQUINA\nSi con eso no basta, avise a su "
+                   "profesor." % (o.silo, espacio_legible(libre),
+                                  gib(ESPACIO_LIBRE_MINIMO), orden, orden))
 
 
 def minusculas_c(texto):

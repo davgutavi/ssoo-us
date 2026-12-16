@@ -476,9 +476,16 @@ tests heredados.
   como mucho 2048 y 2), con el error 13. `comprobar_espacio_libre`, en
   `validar_entorno` justo antes de la imagen base, da el error 32 si al sistema
   de ficheros del silo le quedan menos de 2 GiB (`ESPACIO_LIBRE_MINIMO`), también
-  con `--dry-run`; si no se puede medir, sigue. No se limita el número de
-  máquinas (el clúster ya son cinco) ni `--tam` (los qcow2 crecen con el uso).
-  Lo comprueba `tests/test_provision_recursos.py`.
+  con `--dry-run`; si no se puede medir, sigue. Va antes de lo que elimina
+  `--limpiar`, así que con el disco casi lleno hay que eliminar antes la máquina
+  que se va a rehacer (el mensaje lo dice). Mide el sistema de ficheros
+  (`shutil.disk_usage`), no la cuota de cada usuario: si el servidor la tuviera,
+  no la vería. Lo libre se da redondeado hacia abajo (`espacio_legible`). Con
+  `--glusterfs --imagen ubuntu-base` el disco es una copia completa, que puede
+  pasar de 2 GiB. No se limita el número de máquinas (el clúster ya son cinco)
+  ni `--tam` (los qcow2 crecen con el uso). Lo comprueba
+  `tests/test_provision_recursos.py`; los tests de aceptación y
+  `tools/equivalencia.py` miden el disco real del ordenador que los lanza.
 
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
@@ -1078,9 +1085,10 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), el 32 (sin espacio en el silo), el 36 (la imagen cloud
-  del silo ya se ha usado como disco), el 72 (creada, pero sin confirmar la
-  configuración) y el 141 (la salida cortada), que son de
+  45, 70 y 71), más el 24 (otra ejecución en el silo), el 32 (sin espacio en
+  el silo), el 36 (la imagen cloud del silo ya se ha usado como disco), el 72
+  (creada, pero sin confirmar la configuración) y el 141 (la salida cortada),
+  que son de
   `ssoo-us` (ver las diferencias deliberadas); los de
   `diagnosis` y `acceso`, 0, 1 y 2 (los de `ci-diagnosis`),
   más el 130 con Ctrl+C. `ssoo-us`

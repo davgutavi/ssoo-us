@@ -43,9 +43,9 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   `mv` para apartarla y que se descargue una limpia.
 - `--ram` admite como mucho 4096 MB y `--vcpus`, como mucho 4 (error 13): el
   servidor es de todos.
-- **Error 32** si al silo le quedan menos de 2 GiB libres: se detiene antes de
-  descargar la imagen o crear discos (también con `--dry-run`) y dice cómo ver
-  lo que ocupa.
+- **Error 32** si en el disco del servidor donde está el silo quedan menos de
+  2 GiB libres: se detiene antes de descargar la imagen o crear discos (también
+  con `--dry-run`) y dice cómo ver y eliminar lo que ocupa.
 
 `diagnosis` y `acceso`:
 
