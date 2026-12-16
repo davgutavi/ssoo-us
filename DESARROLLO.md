@@ -471,6 +471,15 @@ tests heredados.
   al comparar el `virsh list --all --name` y el `domblklist --inactive` de cada
   máquina del alumno.
 
+- **Topes del servidor compartido.** `validar_valores` admite `--ram` de 512 a
+  4096 MB y `--vcpus` de 1 a 4 (`RAM_MB_MAXIMO`, `VCPUS_MAXIMO`; el material usa
+  como mucho 2048 y 2), con el error 13. `comprobar_espacio_libre`, en
+  `validar_entorno` justo antes de la imagen base, da el error 32 si al sistema
+  de ficheros del silo le quedan menos de 2 GiB (`ESPACIO_LIBRE_MINIMO`), también
+  con `--dry-run`; si no se puede medir, sigue. No se limita el número de
+  máquinas (el clúster ya son cinco) ni `--tam` (los qcow2 crecen con el uso).
+  Lo comprueba `tests/test_provision_recursos.py`.
+
 - **Discos con `discard=unmap,detect_zeroes=unmap`.** Cada `--disk` de
   `virt-install` lleva las dos opciones (`construir_comando`, en `maquina.py`).
   Sin `detect_zeroes`, QEMU guarda en el qcow2 como datos los bloques de ceros
@@ -1069,7 +1078,7 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   hash; aquí se recorren ordenadas. Solo se nota en el orden de varios motivos
   de «es la imagen base de…» en un mismo mensaje (`filtrar_borrables`).
 - **Códigos de salida.** Los de `provision` son los de `ci-provision.sh` (10 a
-  45, 70 y 71), más el 24 (otra ejecución en el silo), el 36 (la imagen cloud
+  45, 70 y 71), más el 24 (otra ejecución en el silo), el 32 (sin espacio en el silo), el 36 (la imagen cloud
   del silo ya se ha usado como disco), el 72 (creada, pero sin confirmar la
   configuración) y el 141 (la salida cortada), que son de
   `ssoo-us` (ver las diferencias deliberadas); los de

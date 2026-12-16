@@ -35,6 +35,11 @@ PAQUETE_PODMAN = "podman"
 RAM_MB_DEFECTO = 2048
 VCPUS_DEFECTO = 2
 RAM_MB_MINIMO = 512
+# Topes por máquina: el servidor es de todos (el material usa como mucho 2048 y 2)
+RAM_MB_MAXIMO = 4096
+VCPUS_MAXIMO = 4
+# Espacio libre que tiene que quedar en el silo antes de descargar o crear discos
+ESPACIO_LIBRE_MINIMO = 2 * 1024 ** 3
 
 # Opciones que llevan valor
 OPCIONES_CON_VALOR = ("--red", "--disco", "--base", "--tam", "--ram", "--vcpus", "--ssh-pass",
@@ -343,8 +348,10 @@ Opciones:
   --disco NOMBRE       Nombre del disco principal (por defecto MAQUINA.qcow2)
   --tam TAMAÑO         Tamaño del disco principal (por defecto {tam_defecto}, o el de la
                        imagen de partida si es mayor: ubuntu-base tiene 64G)
-  --ram MB             Memoria (por defecto {ram}; en el clúster, {ram_cluster} por nodo)
-  --vcpus N            vCPUs (por defecto {vcpus}; en el clúster, {vcpus_cluster} por nodo)
+  --ram MB             Memoria (por defecto {ram}; en el clúster, {ram_cluster} por nodo;
+                       como mucho {ram_max})
+  --vcpus N            vCPUs (por defecto {vcpus}; en el clúster, {vcpus_cluster} por nodo;
+                       como mucho {vcpus_max})
   --ssh-pass CONTRASEÑA
                        Da esa contraseña a 'administrador' y permite entrar por SSH
                        escribiéndola (sin --ssh-pass, por SSH solo se entra con su
@@ -407,6 +414,7 @@ def texto_ayuda(o):
         max_discos_nodo=len(UNIDADES_POSIBLES_NODO), ip_inicial=CLUSTER_IP_INICIAL,
         ip_final=CLUSTER_IP_INICIAL + len(CLUSTER_NODOS) - 1, tam_defecto=TAM_DISCO_DEFECTO,
         ram=RAM_MB_DEFECTO, ram_cluster=CLUSTER_RAM_MB, vcpus=VCPUS_DEFECTO,
+        ram_max=RAM_MB_MAXIMO, vcpus_max=VCPUS_MAXIMO,
         vcpus_cluster=CLUSTER_VCPUS, pubkey=o.pubkey_path, pass_consola=PASS_CONSOLA)
 
 
@@ -700,14 +708,14 @@ def validar_valores(o):
     else:
         ram, vcpus = o.ram_opt or str(RAM_MB_DEFECTO), o.vcpus_opt or str(VCPUS_DEFECTO)
     n = decimal(ram)
-    if n is None or n < RAM_MB_MINIMO:
-        fallar(13, "La memoria RAM '%s' no es válida. Debe ser un número de MB igual o mayor "
-                   "que %d." % (ram, RAM_MB_MINIMO))
+    if n is None or not RAM_MB_MINIMO <= n <= RAM_MB_MAXIMO:
+        fallar(13, "La memoria RAM '%s' no es válida. Debe ser un número de MB entre %d y %d "
+                   "(el servidor\nes de todos)." % (ram, RAM_MB_MINIMO, RAM_MB_MAXIMO))
     o.ram_mb = n
     n = decimal(vcpus)
-    if n is None or n < 1:
-        fallar(13, "El número de vCPUs '%s' no es válido. Debe ser un número igual o mayor "
-                   "que 1." % vcpus)
+    if n is None or not 1 <= n <= VCPUS_MAXIMO:
+        fallar(13, "El número de vCPUs '%s' no es válido. Debe ser un número entre 1 y %d (el "
+                   "servidor es\nde todos)." % (vcpus, VCPUS_MAXIMO))
     o.vcpus = n
 
     # ${TAM_DISCO^^} con LC_ALL=C: solo pasa a mayúsculas las letras ASCII
@@ -832,9 +840,27 @@ def validar_entorno(o):
         comprobar_ip_en_uso(o, o.ip, o.vm_name)
 
     # La imagen base, en último lugar: si falta hay que descargarla, y no
-    # tiene sentido hacerlo para fallar después por un dato mal escrito
+    # tiene sentido hacerlo para fallar después por un dato mal escrito.
+    # Antes, que quede sitio para ella y para los discos
+    comprobar_espacio_libre(o)
     comprobar_imagen_base(o)
     comprobar_tam_disco(o)
+
+
+def comprobar_espacio_libre(o):
+    """Error 32 si al sistema de ficheros del silo le quedan menos de
+    ESPACIO_LIBRE_MINIMO: la descarga o qemu-img fallarían a mitad con un error
+    que no dice la causa. Si no se puede medir, se sigue."""
+    try:
+        libre = shutil.disk_usage(o.silo).free
+    except OSError:
+        return
+    if libre < ESPACIO_LIBRE_MINIMO:
+        fallar(32, "Al silo (%s) le quedan %s GiB libres, y hacen falta al menos %s para "
+                   "descargar\nla imagen y crear los discos. No se ha creado nada. Vea lo que "
+                   "tiene con:\n  %s --listar\ny elimine las máquinas o los discos que no use; "
+                   "si no es suyo lo que ocupa\nel espacio, avise a su profesor."
+                   % (o.silo, gib(libre), gib(ESPACIO_LIBRE_MINIMO), orden_provision()))
 
 
 def minusculas_c(texto):

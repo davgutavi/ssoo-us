@@ -671,7 +671,7 @@ esos directorios los puede borrar cuando quiera.
 | **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revise la sintaxis: `MAQUINA [IP]` |
 | **11** | Falta el valor de una opción, o está vacío | Escríbalo después de la opción, separado por un espacio |
 | **12** | Opción desconocida, obsoleta o escrita con `=` | Consulte `-h`; las opciones van separadas de su valor por un espacio |
-| **13** | RAM, vCPUs, `--discos-nodo` o `--ip-inicial` no válidos | Números; mínimo 512 MB y 1 vCPU; de 3 a 7 discos por nodo; IP inicial de 2 a 250 |
+| **13** | RAM, vCPUs, `--discos-nodo` o `--ip-inicial` no válidos | Números; de 512 a 4096 MB y de 1 a 4 vCPU; de 3 a 7 discos por nodo; IP inicial de 2 a 250 |
 | **14** | Contraseña con caracteres no ASCII | Sin tildes ni `ñ`: no podría teclearla en la consola |
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
@@ -682,6 +682,7 @@ esos directorios los puede borrar cuando quiera.
 | **24** | Hay otra ejecución suya de `ssoo-us provision` creando o eliminando máquinas en su silo | Espere a que termine y vuelva a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
 | **30** | No existe el silo (y no ha querido que lo cree, o no hay terminal para preguntarle), o no se puede escribir en él | Crear `$HOME/imagenesMV` y mapearlo en el hipervisor |
 | **31** | No existe la clave pública (y no ha querido que la cree, o no hay terminal para preguntarle), o el fichero no contiene una sola clave | `ssh-keygen`; con la privada y sin la pública, `ssh-keygen -y -f ~/.ssh/id_rsa > ~/.ssh/id_rsa.pub` |
+| **32** | Al silo le quedan menos de 2 GiB libres: no hay sitio para descargar la imagen y crear los discos | Ver lo que tiene con `--listar` y eliminar las máquinas o los discos que no use; si no es suyo lo que ocupa el espacio, avisar al profesor |
 | **36** | La imagen cloud del silo ya se ha usado como disco de una máquina (es el disco de una máquina suya o la tiene abierta una encendida, tiene instantáneas, depende de otra imagen o la han agrandado): sobre ella, cloud-init no llegaría a terminar | Apartarla con otro nombre, sin borrarla, con el `mv` que da el mensaje, y repetir la orden: se descarga una limpia. Si es el disco de una máquina, eliminar antes esa máquina o avisar al profesor |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
 | **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta a tiempo | Si libvirt no contesta, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
@@ -717,8 +718,8 @@ No las necesita en los [casos de uso](#casos-de-uso).
 | `--tam TAMAÑO` | Tamaño del disco principal (por defecto `40G`, o el de la imagen de partida si es mayor) |
 | `--discos-nodo N` | Discos extra por nodo del clúster, de 3 a 7 (por defecto 3; con 7, como `crea-entorno.sh`) |
 | `--ip-inicial N` | IP del primer nodo del clúster: `.N`, `.N+1`… (por defecto 10). Solo si el DHCP de su red ocupa las `.10`–`.13`; se le dice qué número usar |
-| `--ram MB` | Memoria (por defecto 2048; en el clúster, 1024 por nodo) |
-| `--vcpus N` | vCPUs (por defecto 2; en el clúster, 1 por nodo) |
+| `--ram MB` | Memoria (por defecto 2048; en el clúster, 1024 por nodo; como mucho 4096) |
+| `--vcpus N` | vCPUs (por defecto 2; en el clúster, 1 por nodo; como mucho 4) |
 
 ### `--dry-run`
 
