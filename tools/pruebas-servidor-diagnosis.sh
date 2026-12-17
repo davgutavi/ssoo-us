@@ -123,6 +123,11 @@ limpiar() {
     VM="$USUARIO-server2" eliminar_vm 2>/dev/null
     [[ -f "$HOME/.ssh/id_rsa" ]] && chmod 600 "$HOME/.ssh/id_rsa"
     chmod "$MODO_HOME" "$HOME"
+    # Los archivos que A.5 copia fuera del silo, si se cortó a medias
+    if [[ "${ARCHIVOS_EN_HOME:-0}" == 1 ]]; then
+        rm -f -- "$HOME/user-data" "$HOME/meta-data" "$HOME/network-config"
+        rm -rf -- "$HOME/pruebas-b2"
+    fi
     [[ -f "$T/$BASE" && ! -f "$SILO/$BASE" ]] && mv "$T/$BASE" "$SILO/$BASE"
     [[ -n "$AGENTE_PID" ]] && kill "$AGENTE_PID" 2>/dev/null
     (cd "$SILO" && rm -f -- user-data meta-data network-config ./*.yaml ./*~ \
@@ -370,11 +375,27 @@ FIN
 
     titulo "A.5 Directorio y permisos (B2, B8)"
     preparar_bien
+    # Sin archivos de cloud-init en el directorio actual, se revisa el silo
     ejecuta "$HOME" server1
-    espera "trabajando en el home" 'Está en su directorio personal, no en su silo'
-    mkdir -p "$HOME/pruebas-b2"
-    ejecuta "$HOME/pruebas-b2" server1
-    espera "trabajando en un directorio que no es silo" 'no es un silo'
+    espera "en el home sin archivos: revisa el silo" 'Se revisa ~/imagenesMV \(usted está en ~\)'
+    espera "y lo encuentra bien" '/imagenesMV es su silo'
+    # Con los archivos fuera del silo, el B2. No se pisa nada que ya hubiera
+    if [[ -e "$HOME/user-data" || -e "$HOME/meta-data" || -e "$HOME/network-config" \
+          || -e "$HOME/pruebas-b2" ]]; then
+        ko "trabajando en el home: ya hay archivos de cloud-init o pruebas-b2 en el home (no se tocan)"
+    else
+        ARCHIVOS_EN_HOME=1
+        cp "$SILO/user-data" "$SILO/meta-data" "$SILO/network-config" "$HOME/"
+        ejecuta "$HOME" server1
+        espera "trabajando en el home" 'Está en su directorio personal, no en su silo'
+        rm -f -- "$HOME/user-data" "$HOME/meta-data" "$HOME/network-config"
+        mkdir "$HOME/pruebas-b2"
+        cp "$SILO/user-data" "$SILO/meta-data" "$SILO/network-config" "$HOME/pruebas-b2/"
+        ejecuta "$HOME/pruebas-b2" server1
+        espera "trabajando en un directorio que no es silo" 'no es un silo'
+        rm -rf -- "$HOME/pruebas-b2"
+        ARCHIVOS_EN_HOME=0
+    fi
     chmod 700 "$HOME"
     ejecuta "$SILO" server1
     espera "home cerrado (700): libvirt-qemu no llega" 'libvirt-qemu no puede atravesar .*\[B8\]'
