@@ -6,6 +6,10 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
 
 ## Sin publicar
 
+Nada por ahora.
+
+## 1.8.0 (2026-12-17)
+
 `provision`:
 
 - Trata al alumno de usted, como `diagnosis`, `acceso` y el manual. En la
