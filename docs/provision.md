@@ -647,6 +647,11 @@ puede dar errores 404). Para actualizar una máquina:
 sudo apt update && sudo apt upgrade
 ```
 
+En la imagen base GlusterFS y en los nodos, además, `glusterd` no tiene límite
+de reinicios (fichero `/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf`):
+al actualizar, cada paquete que toca una de sus bibliotecas lo reinicia, y con el
+límite de Ubuntu (seis veces por hora) se quedaría parado.
+
 Las máquinas creadas con una versión anterior de `ssoo-us` siguen con las
 actualizaciones automáticas: para tenerlo, vuelva a crearlas.
 

@@ -60,6 +60,9 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
   `sudo apt update && sudo apt upgrade`. El paquete `unattended-upgrades` sigue
   instalado. Las máquinas que ya existían no cambian: para tenerlo, vuelva a
   crearlas.
+- En la imagen base GlusterFS y en los nodos, `glusterd` no tiene límite de
+  reinicios: al actualizar a mano, los paquetes que tocan sus bibliotecas lo
+  reinician y sigue en marcha.
 - Si algo falla después de que `--limpiar` haya eliminado lo que había, el
   mensaje final dice qué se ha eliminado y qué sigue como estaba, y pide repetir
   la orden.

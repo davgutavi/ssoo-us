@@ -509,15 +509,23 @@ tests heredados.
   `apt-daily.timer` y `apt-daily-upgrade.timer`. En el primer arranque el
   fichero llega antes que cualquier `apt-daily`: lo escribe
   `cloud-init.service`, que va antes de `sysinit.target`, y
-  `cloud-final.service` va antes de `apt-daily.service`. Al actualizarse, los paquetes
-  reinician sus servicios, y la unidad de `glusterd` deja de arrancarlo tras
-  seis arranques en una hora; además, muchas máquinas actualizándose a la vez
-  cargan el disco del servidor. El fichero se llama `99…` para leerse después
-  de `20auto-upgrades` y es propio, así que sigue ahí aunque se purgue el
-  paquete. No se desinstala `unattended-upgrades` ni se toca su servicio: el
-  material los usa en sus ejercicios. Los nodos lo llevan también, por si salen
-  de una base construida sin él. Lo comprueba
-  `tests/test_provision_actualizaciones.py`.
+  `cloud-final.service` va antes de `apt-daily.service`. Al actualizarse, los
+  paquetes reinician sus servicios, y la unidad de `glusterd` deja de arrancarlo
+  tras seis arranques en una hora; además, muchas máquinas actualizándose a la
+  vez cargan el disco del servidor. El fichero se llama `99…` para leerse
+  después de `20auto-upgrades` y es propio, así que sigue ahí aunque se purgue
+  el paquete. No se desinstala `unattended-upgrades` ni se toca su servicio:
+  basta con lo anterior. Los nodos lo llevan también, por si salen de una base
+  construida sin él. Lo comprueba `tests/test_provision_actualizaciones.py`.
+- **`glusterd` sin límite de arranques** (`cloudinit.py`). En la base GlusterFS
+  y en los nodos, el user-data escribe además `DROPIN_GLUSTERD`
+  (`/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf`, con
+  `StartLimitIntervalSec=0` en `[Unit]`): un `apt upgrade` hecho a mano
+  reinicia `glusterd` (con `needrestart`) en cada tanda que toca una de sus
+  bibliotecas, y con el límite de la unidad de Ubuntu (seis arranques por
+  hora) se quedaría parado. `write_files` va antes de la instalación de los
+  paquetes, que recarga systemd; en un nodo que sale de una base sin él, vale
+  desde el reinicio en frío del final. Las máquinas normales no lo llevan.
 - **Topes del servidor compartido.** `validar_valores` admite `--ram` de 512 a
   4096 MB y `--vcpus` de 1 a 4 (`RAM_MB_MAXIMO`, `VCPUS_MAXIMO`; el material usa
   como mucho 2048 y 2), con el error 13. `comprobar_espacio_libre`, en

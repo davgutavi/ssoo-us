@@ -13,6 +13,10 @@ AJUSTES_APT = ['APT::Periodic::Enable "0";',
                'APT::Periodic::Update-Package-Lists "0";',
                'APT::Periodic::Unattended-Upgrade "0";']
 ORDEN_TEMPORIZADORES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
+DROPIN_GLUSTERD = "/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf"
+AJUSTES_GLUSTERD = ["[Unit]", "StartLimitIntervalSec=0"]
+CASOS_GLUSTERFS = ("base glusterfs", "base glusterfs ubuntu-base", "nodo",
+                   "nodo del examen con podman")
 
 
 def user_data(*argv, modo="normal", host="server1", ip=""):
@@ -100,6 +104,37 @@ class TestSinActualizacionesAutomaticas(unittest.TestCase):
                                                 "systemctl start qemu-guest-agent",
                                                 "truncate -s 0 /etc/machine-id")]
         self.assertEqual(posiciones, sorted(posiciones))
+
+
+class TestGlusterdSinLimiteDeArranques(unittest.TestCase):
+    """En la base GlusterFS y en los nodos, glusterd sin límite de arranques: una
+    actualización a mano (apt upgrade) lo reinicia en cada tanda que toca una de
+    sus bibliotecas, y con el límite de la unidad de Ubuntu (6 por hora) se
+    quedaría parado."""
+
+    def test_el_dropin_en_la_base_y_en_los_nodos(self):
+        for caso in CASOS_GLUSTERFS:
+            with self.subTest(caso):
+                lineas = CASOS[caso]().split("\n")
+                self.assertEqual(lineas.count("write_files:"), 1)
+                i = lineas.index("  - path: %s" % DROPIN_GLUSTERD)
+                self.assertEqual(lineas[i + 1:i + 4],
+                                 ["    content: |"] + ["      %s" % a for a in AJUSTES_GLUSTERD])
+
+    def test_no_en_las_maquinas_normales(self):
+        for caso in set(CASOS) - set(CASOS_GLUSTERFS):
+            with self.subTest(caso):
+                self.assertNotIn("glusterd.service.d", CASOS[caso]())
+
+    @unittest.skipIf(su.yaml is None, "sin PyYAML")
+    def test_el_yaml_se_lee(self):
+        for caso in CASOS_GLUSTERFS:
+            with self.subTest(caso):
+                datos = su.yaml.safe_load(CASOS[caso]())
+                rutas = [f["path"] for f in datos["write_files"]]
+                fichero = datos["write_files"][rutas.index(DROPIN_GLUSTERD)]
+                self.assertEqual(fichero["content"], "\n".join(AJUSTES_GLUSTERD) + "\n")
+                self.assertIn(FICHERO_APT, rutas)
 
 
 if __name__ == "__main__":

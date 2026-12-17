@@ -1077,6 +1077,17 @@ AJUSTES_SIN_ACTUALIZACIONES = ('APT::Periodic::Enable "0";',
                                'APT::Periodic::Unattended-Upgrade "0";')
 ORDEN_SIN_ACTUALIZACIONES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
 
+# glusterd sin límite de arranques, en la base GlusterFS y en los nodos. La
+# unidad de Ubuntu permite 6 arranques por hora (StartLimitBurst=6,
+# StartLimitIntervalSec=1h), y al actualizar, needrestart reinicia glusterd en
+# cada tanda que toca una de sus bibliotecas: un apt upgrade a mano (que no
+# evita lo anterior) lo deja parado al séptimo. Se escribe antes de instalar los
+# paquetes (write_files va en una fase anterior), y la instalación de
+# glusterfs-server recarga systemd; en un nodo que sale de una base sin él, vale
+# desde el reinicio en frío del final.
+DROPIN_GLUSTERD = "/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf"
+AJUSTES_GLUSTERD = ("[Unit]", "StartLimitIntervalSec=0")
+
 # DNS_DE_LA_US e INTERFAZ_VM están en base.py: diagnosis comprueba lo mismo
 
 
@@ -1194,6 +1205,12 @@ def yaml_fichero_sin_actualizaciones():
             + ["      %s" % a for a in AJUSTES_SIN_ACTUALIZACIONES])
 
 
+def yaml_dropin_glusterd():
+    """La entrada de write_files que quita el límite de arranques de glusterd."""
+    return (["  - path: %s" % DROPIN_GLUSTERD, "    content: |"]
+            + ["      %s" % a for a in AJUSTES_GLUSTERD])
+
+
 def yaml_paquetes_y_ficheros(o, modo, host):
     """Paquetes, la configuración de apt sin actualizaciones automáticas y, en
     los nodos, /etc/hosts y discos xfs."""
@@ -1204,6 +1221,7 @@ def yaml_paquetes_y_ficheros(o, modo, host):
             # Necesario para que los nodos del clúster puedan formatear sus
             # discos en xfs en el primer arranque
             l.append("  - xfsprogs")
+            return l + ["write_files:"] + yaml_fichero_sin_actualizaciones() + yaml_dropin_glusterd()
         return l + ["write_files:"] + yaml_fichero_sin_actualizaciones()
     if modo != "nodo":
         return []
@@ -1222,9 +1240,9 @@ def yaml_paquetes_y_ficheros(o, modo, host):
     l += ["      %s %s" % (ip, nodo) for ip, nodo in zip(o.cluster_ips, CLUSTER_NODOS)]
     l += ["      ::1 localhost ip6-localhost ip6-loopback", "      ff02::1 ip6-allnodes",
           "      ff02::2 ip6-allrouters"]
-    # También en los nodos, aunque la base ya lo tenga: pueden salir de una
-    # base construida sin él (--base)
-    l += yaml_fichero_sin_actualizaciones()
+    # También en los nodos, aunque la base ya los tenga: pueden salir de una
+    # base construida sin ellos (--base)
+    l += yaml_fichero_sin_actualizaciones() + yaml_dropin_glusterd()
     # Discos vdb, vdc y vdd formateados en xfs. Deben estar conectados desde el
     # primer arranque: por eso se pasan a virt-install en vez de añadirlos
     # después. El montaje va en runcmd (ver yaml_runcmd) para que las líneas de
