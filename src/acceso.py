@@ -57,7 +57,7 @@ def analizar_argumentos_acceso(argv):
             try:
                 opciones["ip"] = ipaddress.ip_address(valor)
             except ValueError:
-                raise ErrorDeUso("«%s» no es una dirección IP." % valor)
+                raise ErrorDeUso(error_de_ip(valor))
         elif a.startswith("-"):
             raise ErrorDeUso("opción desconocida: %s." % a)
         elif opciones["maquina"] is None:

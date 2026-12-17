@@ -31,6 +31,19 @@ class ErrorDeUso(Exception):
     pass
 
 
+def error_de_ip(valor):
+    """El error de una --ip que no vale; con la máscara (192.168.7.9/24, como sale
+    en network-config), se pide quitarla."""
+    sin_mascara = valor.split("/", 1)[0]
+    if "/" in valor:
+        try:
+            ipaddress.ip_address(sin_mascara)
+            return "«%s» lleva la máscara: escriba la IP sin la máscara: %s." % (valor, sin_mascara)
+        except ValueError:
+            pass
+    return "«%s» no es una dirección IP." % valor
+
+
 def analizar_argumentos(argv):
     opciones = {"maquina": None, "modo": None, "ip": None,
                 "ayuda": False, "version": False, "depurar": False}
@@ -58,7 +71,7 @@ def analizar_argumentos(argv):
             try:
                 opciones["ip"] = ipaddress.ip_address(valor)
             except ValueError:
-                raise ErrorDeUso("«%s» no es una dirección IP." % valor)
+                raise ErrorDeUso(error_de_ip(valor))
         elif a.startswith("-"):
             raise ErrorDeUso("opción desconocida: %s (las opciones empiezan por "
                              "dos guiones)." % a)

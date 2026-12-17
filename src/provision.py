@@ -45,6 +45,16 @@ ESPACIO_LIBRE_MINIMO = 2 * 1024 ** 3
 OPCIONES_CON_VALOR = ("--red", "--disco", "--base", "--tam", "--ram", "--vcpus", "--ssh-pass",
                       "--prefijo", "--imagen", "--discos-nodo", "--ip-inicial")
 
+OPCIONES_SIN_VALOR = ("--extra-disks", "--glusterfs", "--gluster-cluster", OPCION_EXAMEN,
+                      "--limpiar", "--dry-run", "--no-wait", "--no-root", "--no-virt-viewer",
+                      "--no-ficha", "--si", "--listar", "--eliminar", "--eliminar-todo",
+                      "--menu", "--version", "-h", "--help")
+OPCIONES_PROVISION = OPCIONES_SIN_VALOR + OPCIONES_CON_VALOR
+# Las rayas que deja copiar una orden de un PDF o de un documento en lugar de «--»
+RAYAS_OPCION = "\u2010\u2011\u2012\u2013\u2014\u2015\u2212"
+# El hueco del usuario en la documentación, copiado tal cual (SU_USUARIO-server1)
+HUECO_USUARIO_RE = re.compile(r"(su[_-]?)?(usuario|uvus)[_-]", re.IGNORECASE)
+
 # Nombre corto de máquina, prefijo, red, disco: solo ASCII (como en bash con LC_ALL=C)
 NOMBRE_CORTO_RE = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?")
 NOMBRE_FICHERO_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -297,7 +307,7 @@ Opciones:
   --imagen IMAGEN      Imagen de partida:
                          noble        Ubuntu 24.04, {imagen_noble} (por defecto,
                                       también para la base GlusterFS)
-                         debian12     Debian 12, {imagen_debian} (la del boletín 1)
+                         debian12     Debian 12, {imagen_debian}
                          ubuntu-base  la imagen del boletín 1 de {compartido};
                                       solo para la base GlusterFS, como en la construcción
                                       manual del boletín 2
@@ -397,7 +407,7 @@ En todas las máquinas:
 
 Ejemplos (XXX es el tercer número de su red virtual; lo ve en el resumen de --dry-run):
   {orden} server1                                    # Ubuntu 24.04 con DHCP
-  {orden} --imagen debian12 server1 192.168.XXX.2    # SERVER1 del boletín 1 (Debian 12)
+  {orden} --imagen debian12 server1 192.168.XXX.2    # Debian 12 en lugar de Ubuntu
   {orden} --extra-disks server1 192.168.XXX.2        # SERVER1 del boletín 2, epígrafe 2.1
   {orden} --gluster-cluster                          # infraestructura del boletín 2, epígrafe 2.4
   {orden} --glusterfs gluster-base                   # solo la imagen base GlusterFS
@@ -500,18 +510,32 @@ def analizar_opciones(o, argv):
         elif a == "--":
             o.args += argv[i + 1:]
             break
+        elif a[:1] in RAYAS_OPCION or (a[:1] == "-" and a[1:2] in RAYAS_OPCION):
+            fallar(12, "'%s' empieza por una raya, no por dos guiones: pasa al copiar\n"
+                       "la orden de un PDF o de un documento. Escriba los dos guiones a mano: %s"
+                   % (a, "--" + a.lstrip(RAYAS_OPCION + "-")))
         elif a.startswith("--") and "=" in a:
             nombre, valor = a.split("=", 1)
             fallar(12, "La opción '%s' se escribe con un espacio, no con '=': %s %s"
                    % (nombre, nombre, valor))
+        elif a.lstrip("-") == "ayuda":
+            fallar(12, "Opción desconocida '%s': la ayuda se pide con -h (o --help)." % a)
         elif a.startswith("-"):
-            fallar(12, "Opción desconocida '%s'. Consulte la ayuda con -h." % a)
+            fallar(12, "Opción desconocida '%s'.%s Consulte la ayuda con -h."
+                   % (a, sugerir_opcion(a)))
         else:
             o.args.append(a)
         i += 1
 
     if o.ssh_pass == "-" and not o.examen:   # con --examen-glusterfs no se admite
         o.ssh_pass = leer_contrasena()
+
+
+def sugerir_opcion(a):
+    """« ¿Quería decir --extra-disks?» para una opción mal escrita que se parece
+    a una de verdad, o nada."""
+    parecida = difflib.get_close_matches(a, OPCIONES_PROVISION, n=1, cutoff=0.75)
+    return " ¿Quería decir %s?" % parecida[0] if parecida else ""
 
 
 def avisar_contrasena_en_la_orden(o):
@@ -641,10 +665,16 @@ def validar_nombre_corto(o, m):
     prefijo) delante, que lo antepone el script: 'usuario-server1' daría
     'usuario-usuario-server1', que nadie quiere."""
     pref = o.prefijo_opt or o.usuario
+    hueco = HUECO_USUARIO_RE.match(m)
+    if hueco:
+        fallar(20, "El nombre de máquina '%s' empieza por '%s': en la documentación\n"
+                   "es un hueco que se sustituye por su usuario, y aquí no hace falta, porque\n"
+                   "'%s-' lo antepone el script. Indique solo el nombre corto (p.ej. '%s')."
+               % (m, hueco.group(0)[:-1], pref, m[hueco.end():] or "server1"))
     if NOMBRE_CORTO_RE.fullmatch(m) is None or len(m) > 63:
         fallar(20, "El nombre de máquina '%s' no es válido.\n"
                    "Solo letras, números y guiones, empezando por letra o número (p.ej. "
-                   "server1, gluster-base)." % m)
+                   "server1, gluster-base),\ny sin su usuario delante." % m)
     if m.lower().startswith(pref.lower() + "-"):
         # ${m#"${m%%-*}-"}: lo que hay tras el primer guion
         fallar(20, "El nombre de máquina '%s' ya empieza por '%s-': el dominio sería '%s-%s'.\n"
@@ -677,6 +707,13 @@ def validar_maquina(o):
     """MAQUINA e IP de una máquina suelta (o de la base con --glusterfs) y las
     opciones que no casan con ellas."""
     orden = orden_provision()
+    if o.ssh_pass_en_la_orden and (not o.args or re.fullmatch(r"[0-9.]+(/[0-9]+)?", o.args[0])):
+        # --ssh-pass server1 [IP]: la contraseña se ha quedado con el nombre. No se
+        # repite lo que se tomó como contraseña: podría ser una de verdad
+        fallar(10, "Falta el nombre de la máquina: lo que escribió justo después de "
+                   "--ssh-pass se ha tomado\ncomo la contraseña. Escriba la contraseña "
+                   "y después el nombre, o use '--ssh-pass -'\npara escribirla por teclado "
+                   "(sin que se vea): %s --ssh-pass - server1" % orden)
     if not o.args:
         fallar(10, "Falta el nombre de la máquina.\n"
                    "Uso: %s [opciones] MAQUINA [IP]      (p.ej. %s server1)\n"
@@ -980,6 +1017,10 @@ def remedio_ip(o):
 def validar_ip_fija(o, ip):
     """Valida una IP fija contra la configuración real de la red."""
     red = o.red
+    if "/" in ip and ipv4_valida(ip.split("/", 1)[0]):
+        fallar(41, "La IP '%s' lleva la máscara: escríbala sin la máscara, solo %s.\n"
+                   "La máscara ya la toma el script de la red '%s' (/%d)."
+               % (ip, ip.split("/", 1)[0], red.nombre, red.prefijo))
     if not ipv4_valida(ip):
         fallar(41, "La IP '%s' no es una dirección IPv4 válida (cuatro números de 0 a 255 "
                    "separados por puntos).\nPasarela : %s\nIPs libres para asignación fija:\n"

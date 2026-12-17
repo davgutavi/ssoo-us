@@ -714,14 +714,14 @@ esos directorios los puede borrar cuando quiera.
 |--------|-------------|-----------|
 | **1** (u otro que no esté en esta tabla) | La herramienta, o una orden que lanza (`virt-install`, `qemu-img`, `cp`), ha terminado de forma inesperada | Avise a su profesor con la orden que ha usado y el fichero `~/.cache/ssoo-us/provision.log` |
 | **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulte `ssoo-us -h` |
-| **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud | Revise la sintaxis: `MAQUINA [IP]` |
+| **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud. También si falta el nombre porque `--ssh-pass` se ha quedado con él como contraseña | Revise la sintaxis: `MAQUINA [IP]`; para escribir la contraseña por teclado, `--ssh-pass -` |
 | **11** | Falta el valor de una opción, o está vacío | Escríbalo después de la opción, separado por un espacio |
-| **12** | Opción desconocida, obsoleta o escrita con `=` | Consulte `-h`; las opciones van separadas de su valor por un espacio |
+| **12** | Opción desconocida, obsoleta, escrita con `=` o con una raya (`—`) en lugar de dos guiones, como pasa al copiarla de un PDF. Si se parece a una opción de verdad, el mensaje la propone | Consulte `-h`; las opciones van separadas de su valor por un espacio y empiezan por dos guiones escritos a mano |
 | **13** | RAM, vCPUs, `--discos-nodo` o `--ip-inicial` no válidos | Números; de 512 a 4096 MB y de 1 a 4 vCPU; de 3 a 7 discos por nodo; IP inicial de 2 a 250 |
 | **14** | Contraseña con caracteres no ASCII | Sin tildes ni `ñ`: no podría teclearla en la consola |
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
-| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido | Solo letras, números y guiones; sin su usuario delante |
+| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido, o copiado de la documentación con el hueco (`SU_USUARIO-server1`) | Solo letras, números y guiones; sin su usuario delante |
 | **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o use `--limpiar` (con `--examen-glusterfs` ya va incluido) |
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Compruebe el nombre con `--listar`, o siga lo que dice el mensaje |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútelo desde una terminal, o añada `--si` si de verdad quiere hacerlo sin preguntas |
@@ -734,7 +734,7 @@ esos directorios los puede borrar cuando quiera.
 | **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt o libvirt (o `qemu-img`) no contesta a tiempo | Si libvirt no contesta, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
 | **39** | La imagen indicada con `--base` no existe, no es un `qcow2`, le falta la imagen de la que es copia o es el disco de una máquina; o no está `/home/ssoo-shared/ubuntu-base.qcow2` (con `--imagen ubuntu-base`) | Revise el nombre; debe estar en el silo. Sin ubuntu-base, use la imagen por defecto |
 | **40** | No se encuentra su red virtual (y no ha querido que la cree, o no hay terminal para preguntarle), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créela con el nombre `SU_USUARIO-red`, o use `--red` |
-| **41** | IP no válida o fuera de su red | El mensaje indica las IPs libres de su red |
+| **41** | IP no válida, con la máscara (`/24`) o fuera de su red | El mensaje indica las IPs libres de su red |
 | **42** | IP ocupada: por el DHCP, por una reserva, por otra de sus máquinas o por algo que ya responde en ella | El mensaje indica las IPs libres de su red (y, en el clúster, qué `--ip-inicial` usar) |
 | **43** | No se puede interpretar la red | Revisar `virsh net-dumpxml SU_USUARIO-red` |
 | **44** | Tiene varias redes virtuales | Indique cuál con `--red` |

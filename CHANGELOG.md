@@ -6,7 +6,23 @@ la da `ssoo-us --version`. Cómo está hecha cada cosa, en
 
 ## Sin publicar
 
-Nada por ahora.
+Mensajes de error más claros para las equivocaciones habituales:
+
+- Una opción copiada de un PDF, con una raya (`—extra-disks`) en lugar de dos
+  guiones, se explica y se da escrita bien (error 12).
+- Una opción mal escrita propone la parecida (`--extra-disk`: «¿Quería decir
+  --extra-disks?»), y `--ayuda` remite a `-h` (error 12).
+- Una opción de `provision` escrita sin el subcomando (`ssoo-us --extra-disks
+  server1`) propone la orden con `provision`.
+- Un nombre copiado con el hueco de la documentación (`SU_USUARIO-server1`)
+  explica que solo va el nombre corto (error 20).
+- Si `--ssh-pass` se queda con el nombre de la máquina como contraseña, se dice
+  así y se propone `--ssh-pass -`, sin repetir lo que se tomó como contraseña
+  (error 10).
+- Una IP con la máscara (`192.168.XXX.2/24`) pide escribirla sin ella: en
+  `provision` (error 41) y en `--ip` de `diagnosis` y `acceso`.
+- La ayuda presenta `--imagen debian12` como Debian 12 en lugar de Ubuntu, sin
+  asociarla a ningún boletín.
 
 ## 1.8.0 (2026-12-17)
 

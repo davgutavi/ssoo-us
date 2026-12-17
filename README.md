@@ -17,7 +17,8 @@
 | 🩺 **Revisar** una máquina que ha construido **a mano** y saber qué falla | `ssoo-us diagnosis` |
 | 🔑 **Entrar**: saber por qué no puede entrar por `ssh` en una de sus máquinas | `ssoo-us acceso` |
 
-Todas tienen su ayuda con `-h` (por ejemplo, `ssoo-us acceso -h`).
+Todas tienen su ayuda con `-h` (por ejemplo, `ssoo-us acceso -h`). Se ejecutan
+con su usuario, sin `sudo`: no hace falta, y en el servidor no lo tiene.
 
 ## 📑 Índice
 

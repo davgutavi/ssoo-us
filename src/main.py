@@ -107,6 +107,11 @@ def main(argv=None):
         problema = "subcomando desconocido: %s" % primero
     print("%s: %s (los subcomandos son: %s)." % (PROGRAMA, problema, ", ".join(SUBCOMANDOS)),
           file=sys.stderr)
+    if primero in OPCIONES_PROVISION:
+        # ssoo-us --extra-disks server1: falta «provision»
+        print("¿Quería decir: %s?"
+              % " ".join([nombre_programa(), "provision"] + [shlex.quote(a) for a in argv]),
+              file=sys.stderr)
     print("Consulte la ayuda con: %s -h" % nombre_programa(), file=sys.stderr)
     return 2
 
