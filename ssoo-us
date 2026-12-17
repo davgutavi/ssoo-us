@@ -1062,10 +1062,10 @@ def crear_disco_vacio(o, ruta, tam):
 # 'degraded done', que el script trata como error.
 
 # Sin actualizaciones automáticas, en todas las máquinas: al actualizarse,
-# los paquetes reinician sus servicios (en los nodos, glusterd, hasta agotar
-# sus arranques por hora), y muchas máquinas actualizándose a la vez cargan el
-# disco del servidor. Un fichero de apt propio (manda sobre 20auto-upgrades, que
-# se lee antes, y sigue ahí aunque se purgue el paquete) hace que apt-daily y
+# los paquetes reinician sus servicios por su cuenta (en los nodos, glusterd), y
+# muchas máquinas actualizándose a la vez cargan el disco del servidor. Un
+# fichero de apt propio (manda sobre 20auto-upgrades, que se lee antes, y sigue
+# ahí aunque se purgue el paquete) hace que apt-daily y
 # apt-daily-upgrade no hagan nada, y sus temporizadores se desactivan. No hay
 # carrera en el primer arranque: el fichero lo escribe cloud-init.service, que va
 # antes de sysinit.target (y de los temporizadores), y cloud-final.service va
@@ -1077,16 +1077,18 @@ AJUSTES_SIN_ACTUALIZACIONES = ('APT::Periodic::Enable "0";',
                                'APT::Periodic::Unattended-Upgrade "0";')
 ORDEN_SIN_ACTUALIZACIONES = "systemctl disable --now apt-daily.timer apt-daily-upgrade.timer"
 
-# glusterd sin límite de arranques, en la base GlusterFS y en los nodos. La
+# glusterd sin límite de reinicios, en la base GlusterFS y en los nodos. La
 # unidad de Ubuntu permite 6 arranques por hora (StartLimitBurst=6,
 # StartLimitIntervalSec=1h), y al actualizar, needrestart reinicia glusterd en
-# cada tanda que toca una de sus bibliotecas: un apt upgrade a mano (que no
-# evita lo anterior) lo deja parado al séptimo. Se escribe antes de instalar los
-# paquetes (write_files va en una fase anterior), y la instalación de
-# glusterfs-server recarga systemd; en un nodo que sale de una base sin él, vale
-# desde el reinicio en frío del final.
+# cada tanda que toca una de sus bibliotecas: un apt upgrade a mano (que la
+# configuración de apt de arriba no impide) lo deja parado al séptimo. Si
+# glusterd falla de verdad, la unidad lo reintenta cada RestartSec (60 s).
 DROPIN_GLUSTERD = "/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf"
 AJUSTES_GLUSTERD = ("[Unit]", "StartLimitIntervalSec=0")
+# systemd lee el drop-in en este mismo arranque: sin esto, solo lo leería si se
+# instala un paquete que lo recargue o tras reiniciar (que no hay con --no-wait,
+# y con una base que ya trae glusterfs-server, ni lo uno ni lo otro)
+ORDEN_RECARGAR_SYSTEMD = "systemctl daemon-reload"
 
 # DNS_DE_LA_US e INTERFAZ_VM están en base.py: diagnosis comprueba lo mismo
 
@@ -1206,14 +1208,15 @@ def yaml_fichero_sin_actualizaciones():
 
 
 def yaml_dropin_glusterd():
-    """La entrada de write_files que quita el límite de arranques de glusterd."""
+    """La entrada de write_files que quita el límite de reinicios de glusterd."""
     return (["  - path: %s" % DROPIN_GLUSTERD, "    content: |"]
             + ["      %s" % a for a in AJUSTES_GLUSTERD])
 
 
 def yaml_paquetes_y_ficheros(o, modo, host):
     """Paquetes, la configuración de apt sin actualizaciones automáticas y, en
-    los nodos, /etc/hosts y discos xfs."""
+    la base GlusterFS y los nodos, el drop-in de glusterd; en los nodos, además,
+    /etc/hosts y discos xfs."""
     if modo in ("normal", "gluster"):
         l = ["package_update: true", "packages:", "  - qemu-guest-agent"]
         if modo == "gluster":
@@ -1221,8 +1224,10 @@ def yaml_paquetes_y_ficheros(o, modo, host):
             # Necesario para que los nodos del clúster puedan formatear sus
             # discos en xfs en el primer arranque
             l.append("  - xfsprogs")
-            return l + ["write_files:"] + yaml_fichero_sin_actualizaciones() + yaml_dropin_glusterd()
-        return l + ["write_files:"] + yaml_fichero_sin_actualizaciones()
+        l += ["write_files:"] + yaml_fichero_sin_actualizaciones()
+        if modo == "gluster":
+            l += yaml_dropin_glusterd()
+        return l
     if modo != "nodo":
         return []
     if o.examen and host == NODO_PODMAN:
@@ -1258,6 +1263,8 @@ def yaml_paquetes_y_ficheros(o, modo, host):
 def yaml_runcmd(o, modo):
     # Lo primero: cuanto antes, menos ocasión de que salte un temporizador
     l = ["runcmd:", "  - %s" % ORDEN_SIN_ACTUALIZACIONES]
+    if modo in ("gluster", "nodo"):
+        l.append("  - %s" % ORDEN_RECARGAR_SYSTEMD)
     if modo == "nodo":
         l.append("  - mkdir -p %s" % " ".join(CLUSTER_MONTAJES))
         for unidad, montaje in zip(o.unidades_cluster, CLUSTER_MONTAJES):

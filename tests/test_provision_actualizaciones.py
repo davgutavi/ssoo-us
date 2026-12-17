@@ -106,11 +106,22 @@ class TestSinActualizacionesAutomaticas(unittest.TestCase):
         self.assertEqual(posiciones, sorted(posiciones))
 
 
-class TestGlusterdSinLimiteDeArranques(unittest.TestCase):
-    """En la base GlusterFS y en los nodos, glusterd sin límite de arranques: una
+class TestGlusterdSinLimiteDeReinicios(unittest.TestCase):
+    """En la base GlusterFS y en los nodos, glusterd sin límite de reinicios: una
     actualización a mano (apt upgrade) lo reinicia en cada tanda que toca una de
     sus bibliotecas, y con el límite de la unidad de Ubuntu (6 por hora) se
     quedaría parado."""
+
+    def test_systemd_lo_lee_en_el_primer_arranque(self):
+        # Sin reinicio en frío al final (--no-wait), o con una base que ya trae
+        # el paquete, nadie más recargaría systemd en este arranque
+        for caso in CASOS_GLUSTERFS:
+            with self.subTest(caso):
+                runcmd = TestSinActualizacionesAutomaticas.runcmd(CASOS[caso]())
+                self.assertEqual(runcmd[:2], [ORDEN_TEMPORIZADORES, "systemctl daemon-reload"])
+        for caso in set(CASOS) - set(CASOS_GLUSTERFS):
+            with self.subTest(caso):
+                self.assertNotIn("daemon-reload", CASOS[caso]())
 
     def test_el_dropin_en_la_base_y_en_los_nodos(self):
         for caso in CASOS_GLUSTERFS:

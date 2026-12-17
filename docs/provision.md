@@ -649,11 +649,12 @@ sudo apt update && sudo apt upgrade
 
 En la imagen base GlusterFS y en los nodos, además, `glusterd` no tiene límite
 de reinicios (fichero `/etc/systemd/system/glusterd.service.d/ssoo-us-sin-limite.conf`):
-al actualizar, cada paquete que toca una de sus bibliotecas lo reinicia, y con el
-límite de Ubuntu (seis veces por hora) se quedaría parado.
+al actualizar, se reinicia en cada tanda de paquetes que toca una de sus
+bibliotecas, y con el límite de Ubuntu (seis veces por hora) se quedaría parado.
 
 Las máquinas creadas con una versión anterior de `ssoo-us` siguen con las
-actualizaciones automáticas: para tenerlo, vuelva a crearlas.
+actualizaciones automáticas y, en los nodos GlusterFS, con el límite de
+reinicios de `glusterd`: para tener lo anterior, vuelva a crearlas.
 
 ---
 
