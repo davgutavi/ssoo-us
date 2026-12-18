@@ -38,7 +38,7 @@ def error_de_ip(valor):
     if "/" in valor:
         try:
             ipaddress.ip_address(sin_mascara)
-            return "«%s» lleva la máscara: escriba la IP sin la máscara: %s." % (valor, sin_mascara)
+            return "«%s» lleva la máscara; escriba solo la IP: %s." % (valor, sin_mascara)
         except ValueError:
             pass
     return "«%s» no es una dirección IP." % valor

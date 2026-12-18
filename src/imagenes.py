@@ -3,7 +3,7 @@
 # Las dos imágenes cloud se descargan al silo si faltan, con el nombre y desde
 # la URL que dan los boletines.
 #   noble        Ubuntu 24.04: SERVER1 y nodos GlusterFS del boletín 2
-#   debian12     Debian 12: SERVER1 del boletín 1
+#   debian12     Debian 12, si se prefiere a Ubuntu
 #   ubuntu-base  la imagen del boletín 1 que dejan los profesores en
 #                /home/ssoo-shared; solo para la base GlusterFS, si se quiere
 #                hacer como la construcción manual del boletín (epígrafe 2.4),

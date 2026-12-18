@@ -862,6 +862,38 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
   `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
 
+#### Las equivocaciones habituales al escribir la orden
+
+Mensajes propios para lo que el alumno suele escribir mal. Casi todos mantienen
+el código de `ci-provision` y solo cambian el texto; los que no, se dicen. Lo
+comprueba `test_provision_mensajes_alumno.py`.
+
+- **Una opción con una raya** (`—extra-disks`, `–ram`, `-—extra-disks`: lo que
+  deja copiar una orden de un PDF; `RAYAS_OPCION`) da el error 12 con la opción
+  escrita con sus guiones (`opcion_sin_raya`: `-h`, y «=» pasa a espacio). En
+  `ci-provision` se toma como el nombre de la máquina (error 20).
+- **Una opción desconocida** propone la más parecida de `OPCIONES_PROVISION`
+  (`difflib`, `sugerir_opcion`), nunca `--si`: se salta las confirmaciones, y
+  con las opciones cortas el parecido engaña (`--ip` se parece a `--si`).
+  `--ayuda`, en cualquier forma de mayúsculas, remite a `-h` (sigue siendo el
+  12; `diagnosis` y `acceso` sí la aceptan).
+- **Una opción de `provision` sin el subcomando** (`ssoo-us --extra-disks
+  server1`) añade al error 2 de `main` la orden con `provision`, con la
+  contraseña de `--ssh-pass` cambiada por `***`.
+- **El hueco del usuario de la documentación** (`HUECO_USUARIO_RE`:
+  `SU_USUARIO-`, `USUARIO-`, `UVUS-`, sin distinguir mayúsculas) da el error 20
+  con su propio mensaje, solo al crear: `--eliminar` no lo mira, para que se
+  puedan eliminar las máquinas que ya se llamen así. Crear una máquina cuyo
+  nombre empiece así deja de ser posible (en `ci-provision`, válido).
+- **`--ssh-pass` sin la contraseña** (`--ssh-pass server1`, `--ssh-pass server1
+  IP`): si con `--ssh-pass VALOR` no queda nombre de máquina, o lo que queda
+  tiene forma de IP, el error 10 dice que el nombre se ha tomado como
+  contraseña, sin repetirla (puede ser una de verdad, y el registro guarda los
+  errores). En `ci-provision`, el 10 sin explicación o, con la IP, el 20.
+- **Una IP con la máscara** (`192.168.X.2/24`, como sale en
+  `network-config`): el error 41 de `provision` y el error de uso de `--ip` en
+  `diagnosis` y `acceso` (`error_de_ip`) piden escribirla sin ella.
+
 ### Diferencias deliberadas con `ci-diagnosis`
 
 La referencia es `ci-diagnosis` 1.1.0: `ssoo-us diagnosis` y `ssoo-us acceso`

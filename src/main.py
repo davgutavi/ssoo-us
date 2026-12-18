@@ -108,10 +108,13 @@ def main(argv=None):
     print("%s: %s (los subcomandos son: %s)." % (PROGRAMA, problema, ", ".join(SUBCOMANDOS)),
           file=sys.stderr)
     if primero in OPCIONES_PROVISION:
-        # ssoo-us --extra-disks server1: falta «provision»
-        print("¿Quería decir: %s?"
-              % " ".join([nombre_programa(), "provision"] + [shlex.quote(a) for a in argv]),
-              file=sys.stderr)
+        # ssoo-us --extra-disks server1: falta «provision». La contraseña de
+        # --ssh-pass no se repite
+        orden = [nombre_programa(), "provision"]
+        for i, a in enumerate(argv):
+            secreta = i > 0 and argv[i - 1] == "--ssh-pass" and a != "-"
+            orden.append(shlex.quote("***" if secreta else a))
+        print("¿Quería decir: %s?" % " ".join(orden), file=sys.stderr)
     print("Consulte la ayuda con: %s -h" % nombre_programa(), file=sys.stderr)
     return 2
 

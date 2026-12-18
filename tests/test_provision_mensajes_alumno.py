@@ -36,12 +36,29 @@ class TestRayaCopiadaDeUnPdf(unittest.TestCase):
             codigo, mensaje = error(raya + "extra-disks", "server1")
             self.assertEqual(codigo, 12, raya)
             self.assertIn("--extra-disks", mensaje, raya)
-            self.assertIn("dos guiones", mensaje, raya)
+            self.assertIn("no por guiones", mensaje, raya)
 
     def test_tambien_en_una_opcion_con_valor(self):
         codigo, mensaje = error("—ram", "1024", "server1")
         self.assertEqual(codigo, 12)
         self.assertIn("--ram", mensaje)
+
+    def test_un_guion_y_una_raya(self):
+        codigo, mensaje = error("-—extra-disks", "server1")
+        self.assertEqual(codigo, 12)
+        self.assertIn("a mano: --extra-disks", mensaje)
+
+    def test_la_propuesta_es_una_opcion_que_vale(self):
+        self.assertIn("a mano: -h", error("—h")[1])
+        self.assertIn("a mano: --ram 1024", error("—ram=1024", "server1")[1])
+
+    def test_vacio_y_un_guion_solo_no_son_una_raya(self):
+        codigo, mensaje = error("")
+        self.assertEqual(codigo, 20)
+        self.assertNotIn("raya", mensaje)
+        codigo, mensaje = error("-")
+        self.assertEqual(codigo, 12)
+        self.assertNotIn("raya", mensaje)
 
 
 class TestHuecoDeLaDocumentacion(unittest.TestCase):
@@ -53,6 +70,15 @@ class TestHuecoDeLaDocumentacion(unittest.TestCase):
             self.assertEqual(codigo, 20, nombre)
             self.assertIn("se sustituye", mensaje, nombre)
             self.assertIn("server1", mensaje, nombre)
+
+    def test_nombres_validos_que_lo_contienen(self):
+        for nombre in ("web-uvus-1", "usuarios", "uvus", "mi-usuario-1"):
+            self.assertEqual(opciones(nombre).maquina, nombre)
+
+    def test_eliminar_no_lo_mira(self):
+        # Máquinas ya creadas con ese nombre: se tienen que poder eliminar
+        for nombre in ("usuario-web", "uvus-1", "su-usuario-x"):
+            self.assertEqual(opciones("--eliminar", nombre).nombres, [nombre])
 
     def test_un_nombre_que_solo_lo_parece_no_lo_dice(self):
         codigo, mensaje = error("s_1")
@@ -76,9 +102,18 @@ class TestOpcionMalEscrita(unittest.TestCase):
     def test_sin_parecida_no_propone_nada(self):
         self.assertNotIn("Quería decir", error("--xyzzy", "server1")[1])
 
+    def test_nunca_propone_si(self):
+        # --si se salta las confirmaciones: no se propone por parecido
+        for mal in ("--ip", "--sí", "--s", "-si"):
+            self.assertNotIn("--si?", error(mal, "server1")[1], mal)
+
+    def test_ayuda_como_nombre_de_maquina(self):
+        self.assertEqual(opciones("ayuda").maquina, "ayuda")
+
     def test_ayuda_en_castellano(self):
         codigo, mensaje = error("--ayuda")
         self.assertEqual(codigo, 12)
+        self.assertIn("se pide con -h", error("--AYUDA")[1])
         self.assertIn("se pide con -h (o --help)", mensaje)
 
 
@@ -88,6 +123,13 @@ class TestOpcionSinSubcomando(unittest.TestCase):
         codigo, _, errores = lanzar("--extra-disks", "server1")
         self.assertEqual(codigo, 2)
         self.assertIn("ssoo-us provision --extra-disks server1", errores)
+
+    def test_no_repite_la_contrasena(self):
+        _, _, errores = lanzar("--ssh-pass", "Clave.Secreta7", "server1")
+        self.assertNotIn("Clave.Secreta7", errores)
+        self.assertIn("ssoo-us provision --ssh-pass '***' server1", errores)
+        _, _, errores = lanzar("--ssh-pass", "-", "server1")
+        self.assertIn("ssoo-us provision --ssh-pass - server1", errores)
 
     def test_una_que_no_es_de_provision_no(self):
         _, _, errores = lanzar("--xyzzy")
@@ -110,6 +152,9 @@ class TestSshPassSinContrasena(unittest.TestCase):
         self.assertEqual(codigo, 10)
         self.assertNotIn("Clave.Secreta7", mensaje)
 
+    def test_un_nombre_solo_de_cifras_no_es_una_ip(self):
+        self.assertEqual(opciones("--ssh-pass", "secreta", "7").maquina, "7")
+
     def test_con_contrasena_y_nombre_no_dice_nada(self):
         o = opciones("--ssh-pass", "secreta", "server1", "192.168.7.2")
         self.assertEqual((o.maquina, o.ip), ("server1", "192.168.7.2"))
@@ -126,18 +171,17 @@ class TestIpConMascara(unittest.TestCase):
         self.assertEqual(c.exception.codigo, 41)
         self.assertIn("sin la máscara", c.exception.mensaje)
         self.assertIn("192.168.7.2", c.exception.mensaje)
+        self.assertIn("IPs libres", c.exception.mensaje)
 
 
 class TestAyudaDeLasImagenes(unittest.TestCase):
 
     def test_debian12_no_es_la_del_boletin_1(self):
         ayuda = su.texto_ayuda(opciones("--listar"))
-        linea = [l for l in ayuda.splitlines() if "debian12" in l and "Debian 12" in l]
-        self.assertTrue(linea)
-        for l in linea:
-            self.assertNotIn("boletín 1", l)
-
-
+        lineas = [x for x in ayuda.splitlines() if "debian12" in x and "Debian 12" in x]
+        self.assertTrue(lineas)
+        for linea in lineas:
+            self.assertNotIn("boletín 1", linea)
 
 
 class TestIpConMascaraAlRevisar(unittest.TestCase):
@@ -147,7 +191,8 @@ class TestIpConMascaraAlRevisar(unittest.TestCase):
                                (su.analizar_argumentos_acceso, ["server1", "--ip=192.168.7.9/24"])):
             with self.assertRaises(su.ErrorDeUso) as c:
                 analizar(argv)
-            self.assertIn("sin la máscara: 192.168.7.9", str(c.exception))
+            self.assertIn("lleva la máscara; escriba solo la IP: 192.168.7.9.",
+                          str(c.exception))
 
 
 if __name__ == "__main__":

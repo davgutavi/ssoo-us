@@ -510,15 +510,15 @@ def analizar_opciones(o, argv):
         elif a == "--":
             o.args += argv[i + 1:]
             break
-        elif a[:1] in RAYAS_OPCION or (a[:1] == "-" and a[1:2] in RAYAS_OPCION):
-            fallar(12, "'%s' empieza por una raya, no por dos guiones: pasa al copiar\n"
-                       "la orden de un PDF o de un documento. Escriba los dos guiones a mano: %s"
-                   % (a, "--" + a.lstrip(RAYAS_OPCION + "-")))
+        elif empieza_por_raya(a):
+            fallar(12, "'%s' empieza por una raya, no por guiones: pasa al copiar la orden\n"
+                       "de un PDF o de un documento. Escriba los guiones a mano: %s"
+                   % (a, opcion_sin_raya(a)))
         elif a.startswith("--") and "=" in a:
             nombre, valor = a.split("=", 1)
             fallar(12, "La opción '%s' se escribe con un espacio, no con '=': %s %s"
                    % (nombre, nombre, valor))
-        elif a.lstrip("-") == "ayuda":
+        elif a.startswith("-") and a.lstrip("-").lower() == "ayuda":
             fallar(12, "Opción desconocida '%s': la ayuda se pide con -h (o --help)." % a)
         elif a.startswith("-"):
             fallar(12, "Opción desconocida '%s'.%s Consulte la ayuda con -h."
@@ -531,10 +531,26 @@ def analizar_opciones(o, argv):
         o.ssh_pass = leer_contrasena()
 
 
+def empieza_por_raya(a):
+    """«—extra-disks», «–ram» o «-—extra-disks»: una opción copiada con una raya
+    en lugar de los guiones."""
+    return a[:1] in tuple(RAYAS_OPCION) or (a[:1] == "-" and a[1:2] in tuple(RAYAS_OPCION))
+
+
+def opcion_sin_raya(a):
+    """La opción con sus guiones: -h, --extra-disks o, si llevaba «=», con el
+    espacio («—ram=1024» da «--ram 1024»)."""
+    nombre, igual, valor = a.lstrip(RAYAS_OPCION + "-").partition("=")
+    opcion = ("-" if nombre == "h" else "--") + nombre
+    return "%s %s" % (opcion, valor) if igual else opcion
+
+
 def sugerir_opcion(a):
     """« ¿Quería decir --extra-disks?» para una opción mal escrita que se parece
-    a una de verdad, o nada."""
-    parecida = difflib.get_close_matches(a, OPCIONES_PROVISION, n=1, cutoff=0.75)
+    a una de verdad, o nada. --si no se propone nunca: se salta las
+    confirmaciones, y con las opciones cortas el parecido engaña («--ip»)."""
+    candidatas = [x for x in OPCIONES_PROVISION if x != "--si"]
+    parecida = difflib.get_close_matches(a, candidatas, n=1, cutoff=0.75)
     return " ¿Quería decir %s?" % parecida[0] if parecida else ""
 
 
@@ -644,7 +660,7 @@ def validar_modos(o):
                            "tiene: %s --listar" % (orden, orden, orden))
             o.nombres = list(o.args)
             for m in o.nombres:
-                validar_nombre_corto(o, m)
+                validar_nombre_corto(o, m, al_crear=False)
         elif o.args:
             fallar(10, "--listar, --eliminar-todo y --menu no llevan MAQUINA (sobra: '%s')."
                    % " ".join(o.args))
@@ -660,12 +676,13 @@ def validar_modos(o):
                    "indique la IP después del nombre.")
 
 
-def validar_nombre_corto(o, m):
+def validar_nombre_corto(o, m, al_crear=True):
     """Nombre corto de una máquina: válido como hostname y sin el usuario (o el
     prefijo) delante, que lo antepone el script: 'usuario-server1' daría
     'usuario-usuario-server1', que nadie quiere."""
     pref = o.prefijo_opt or o.usuario
-    hueco = HUECO_USUARIO_RE.match(m)
+    # El hueco, solo al crear: una máquina que ya se llame así se puede eliminar
+    hueco = HUECO_USUARIO_RE.match(m) if al_crear else None
     if hueco:
         fallar(20, "El nombre de máquina '%s' empieza por '%s': en la documentación\n"
                    "es un hueco que se sustituye por su usuario, y aquí no hace falta, porque\n"
@@ -707,7 +724,7 @@ def validar_maquina(o):
     """MAQUINA e IP de una máquina suelta (o de la base con --glusterfs) y las
     opciones que no casan con ellas."""
     orden = orden_provision()
-    if o.ssh_pass_en_la_orden and (not o.args or re.fullmatch(r"[0-9.]+(/[0-9]+)?", o.args[0])):
+    if o.ssh_pass_en_la_orden and (not o.args or re.fullmatch(r"[0-9]+(\.[0-9]+){3}(/[0-9]+)?", o.args[0])):
         # --ssh-pass server1 [IP]: la contraseña se ha quedado con el nombre. No se
         # repite lo que se tomó como contraseña: podría ser una de verdad
         fallar(10, "Falta el nombre de la máquina: lo que escribió justo después de "
@@ -1019,8 +1036,9 @@ def validar_ip_fija(o, ip):
     red = o.red
     if "/" in ip and ipv4_valida(ip.split("/", 1)[0]):
         fallar(41, "La IP '%s' lleva la máscara: escríbala sin la máscara, solo %s.\n"
-                   "La máscara ya la toma el script de la red '%s' (/%d)."
-               % (ip, ip.split("/", 1)[0], red.nombre, red.prefijo))
+                   "La máscara ya la toma el script de la red '%s' (/%d).\n"
+                   "IPs libres para asignación fija:\n%s"
+               % (ip, ip.split("/", 1)[0], red.nombre, red.prefijo, ips_libres(o)))
     if not ipv4_valida(ip):
         fallar(41, "La IP '%s' no es una dirección IPv4 válida (cuatro números de 0 a 255 "
                    "separados por puntos).\nPasarela : %s\nIPs libres para asignación fija:\n"

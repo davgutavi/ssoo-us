@@ -713,15 +713,15 @@ esos directorios los puede borrar cuando quiera.
 | Código | Descripción | Solución |
 |--------|-------------|-----------|
 | **1** (u otro que no esté en esta tabla) | La herramienta, o una orden que lanza (`virt-install`, `qemu-img`, `cp`), ha terminado de forma inesperada | Avise a su profesor con la orden que ha usado y el fichero `~/.cache/ssoo-us/provision.log` |
-| **2** | `ssoo-us` sin subcomando, o con uno que no existe | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulte `ssoo-us -h` |
+| **2** | `ssoo-us` sin subcomando, o con uno que no existe. Si lo que se escribió es una opción de `provision`, el mensaje propone la orden con `provision` | `ssoo-us provision …`, `ssoo-us diagnosis …` o `ssoo-us acceso …`; consulte `ssoo-us -h` |
 | **10** | Faltan o sobran parámetros, opciones incompatibles, una `--imagen` que no existe o una máquina llamada como una imagen cloud. También si falta el nombre porque `--ssh-pass` se ha quedado con él como contraseña | Revise la sintaxis: `MAQUINA [IP]`; para escribir la contraseña por teclado, `--ssh-pass -` |
 | **11** | Falta el valor de una opción, o está vacío | Escríbalo después de la opción, separado por un espacio |
-| **12** | Opción desconocida, obsoleta, escrita con `=` o con una raya (`—`) en lugar de dos guiones, como pasa al copiarla de un PDF. Si se parece a una opción de verdad, el mensaje la propone | Consulte `-h`; las opciones van separadas de su valor por un espacio y empiezan por dos guiones escritos a mano |
+| **12** | Opción desconocida, obsoleta, escrita con `=` o con una raya (`—`) en lugar de los guiones, como pasa al copiarla de un PDF. Si se parece a una opción de verdad, el mensaje la propone | Consulte `-h`; las opciones van separadas de su valor por un espacio, y sus guiones (`--extra-disks`, `-h`) se escriben a mano |
 | **13** | RAM, vCPUs, `--discos-nodo` o `--ip-inicial` no válidos | Números; de 512 a 4096 MB y de 1 a 4 vCPU; de 3 a 7 discos por nodo; IP inicial de 2 a 250 |
 | **14** | Contraseña con caracteres no ASCII | Sin tildes ni `ñ`: no podría teclearla en la consola |
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
-| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido, o copiado de la documentación con el hueco (`SU_USUARIO-server1`) | Solo letras, números y guiones; sin su usuario delante |
+| **20** | Nombre de máquina o prefijo (`--prefijo`) no válido, o copiado de la documentación con el hueco (`SU_USUARIO-server1`): al crear, el nombre no puede empezar por `usuario-`, `su_usuario-` ni `uvus-` | Solo letras, números y guiones; sin su usuario delante |
 | **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o use `--limpiar` (con `--examen-glusterfs` ya va incluido) |
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Compruebe el nombre con `--listar`, o siga lo que dice el mensaje |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútelo desde una terminal, o añada `--si` si de verdad quiere hacerlo sin preguntas |
