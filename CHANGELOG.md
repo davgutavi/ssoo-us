@@ -26,6 +26,14 @@ Mensajes de error para las equivocaciones habituales:
 - Una IP con la máscara (`192.168.XXX.2/24`) pide escribirla sin ella: en
   `provision` (error 41) y en `--ip` de `diagnosis` y `acceso`.
 
+Varios alumnos creando máquinas a la vez:
+
+- Si libvirt rechaza la creación de una máquina porque en ese mismo momento
+  está creando otra de otro usuario del servidor, `provision` lo vuelve a
+  intentar tras unos segundos (hasta 5 intentos) y lo dice en pantalla. Si no
+  lo consigue, termina con el error 38, que explica que es pasajero y que basta
+  con repetir la orden.
+
 ## 1.8.0 (2026-12-17)
 
 `provision`:

@@ -862,6 +862,23 @@ lanzan `provision` fuera de bats le dan un `HOME` temporal
   `ssoo-us provision --listar`, no con `--source lease`. Lo comprueban
   `TestIpDeLaMaquina` (`test_provision_gestion.py`) y `test_acceso_maquina.py`.
 
+#### Varias creaciones a la vez en el servidor
+
+Con `--cloud-init`, `virt-install` sube la ISO de cloud-init al silo del
+sistema `boot-scratch`, que comparten todos los usuarios. Si otro `virt-install`
+está trabajando en él en ese momento, libvirt rechaza la operación con
+`pool 'boot-scratch' has asynchronous jobs running`, antes de definir la
+máquina. `ci-provision` termina ahí (`set -e`); aquí, `lanzar_virt_install()`
+(en `maquina.py`) lo reconoce en los errores de `virt-install`, comprueba que la
+máquina no ha llegado a definirse, lo dice en una línea y reintenta tras una
+espera de 2 a 10 s, hasta `INTENTOS_VIRT_INSTALL` (5) intentos. La espera sale
+de `espera_reintento()`, con un generador propio y el PID como semilla, para
+que dos órdenes que han chocado no vuelvan a coincidir. Si se agotan, error 38
+con lo que ha pasado; la marcha atrás deshace lo creado, como con cualquier
+error. Cualquier otro fallo de `virt-install` sigue igual: sus errores en
+pantalla y el código con que termina. Lo comprueba `test_provision_crear.py`
+(`TestVirtInstallCuandoOtroCreaALaVez`).
+
 #### Las equivocaciones habituales al escribir la orden
 
 Mensajes propios para lo que el alumno suele escribir mal. Casi todos mantienen
@@ -1161,9 +1178,12 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   solo con caracteres ASCII (`re.fullmatch` con clases `[A-Za-z0-9]`, nunca
   `\w` ni `str.isdigit`), y `decimal()` solo admite cifras (`int()` aceptaría
   espacios, `+` o `1_0`).
-- **Órdenes que escriben en la terminal** (`virt-install`, `qemu-img create`,
-  `wget`, `curl`, `cp`): con `ejecutar_visible()`, que no captura sus errores
-  (ni su salida, si se pide), como hace `ci-provision.sh`.
+- **Órdenes que escriben en la terminal** (`qemu-img create`, `wget`, `curl`,
+  `cp`): con `ejecutar_visible()`, que no captura sus errores (ni su salida, si
+  se pide), como hace `ci-provision.sh`. `virt-install`, con
+  `ejecutar_recogiendo_errores()`: su salida va a la terminal y sus errores se
+  recogen y se muestran al terminar, para reconocer el choque en `boot-scratch`
+  (abajo).
 - **`set -e` y la marcha atrás:** si falla una orden de la que no se espera que
   falle, `FalloInesperado(código)`; Ctrl+C, SIGTERM y SIGHUP, `Interrumpido`.
   `provision()` los convierte, como el `trap al_salir EXIT` de bash, en el

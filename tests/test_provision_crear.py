@@ -363,7 +363,7 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
     def test_un_dominio_que_ya_existe_al_lanzar_virt_install_no_se_toca(self):
         lanzados = []
         with mock.patch.object(su, "virsh", lambda *a: (0, "", "")), \
-                mock.patch.object(su, "ejecutar_visible", lambda argv: lanzados.append(argv) or 0):
+                mock.patch.object(su, "ejecutar_recogiendo_errores", lambda argv: lanzados.append(argv) or (0, "")):
             with self.assertRaises(su.ErrorProvision) as c:
                 su.crear_dominio(self.s.o, "alu0000-server1")
         self.assertEqual(c.exception.codigo, 21)
@@ -455,7 +455,7 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
         def virsh(*a):
             return (1, "", "") if a[0] == "dominfo" else (0, "1234-abcd\n", "")
         with mock.patch.object(su, "virsh", virsh), \
-                mock.patch.object(su, "ejecutar_visible", lambda argv: 0):
+                mock.patch.object(su, "ejecutar_recogiendo_errores", lambda argv: (0, "")):
             su.crear_dominio(self.s.o, "alu0000-server1")
         self.assertEqual(self.s.o.uuids, {"alu0000-server1": "1234-abcd"})
 
@@ -639,3 +639,97 @@ class TestSiNoConstaQueHayanQuedadoBien(unittest.TestCase):
         self.assertIn("\n  alu0000-server2: encendida y sin la instantánea estado_inicial\n",
                       c.exception.mensaje)
         self.assertNotIn("server1:", c.exception.mensaje)
+
+
+CHOQUE = "ERROR    internal error: pool 'boot-scratch' has asynchronous jobs running.\n"
+
+
+class TestVirtInstallCuandoOtroCreaALaVez(unittest.TestCase):
+    """virt-install sube la ISO de cloud-init al silo del sistema boot-scratch,
+    común a todos los usuarios: si otro virt-install trabaja en él a la vez,
+    libvirt lo rechaza. Basta con volver a intentarlo."""
+
+    def setUp(self):
+        self.s = Silo("server1")
+        self.addCleanup(self.s.tmp.cleanup)
+        self.lanzados, self.esperas = [], []
+        self.definido_tras_fallo = False
+
+    def crear(self, resultados):
+        resultados = list(resultados)
+
+        def lanzar(argv):
+            self.lanzados.append(argv)
+            return resultados.pop(0)
+
+        def virsh(*a):
+            if a[0] == "dominfo":
+                return (0 if self.definido_tras_fallo and self.lanzados else 1, "", "")
+            return (0, "1234-abcd\n", "")
+        with mock.patch.object(su, "virsh", virsh), \
+                mock.patch.object(su, "ejecutar_recogiendo_errores", lanzar), \
+                mock.patch.object(su.time, "sleep", self.esperas.append), \
+                contextlib.redirect_stdout(io.StringIO()) as salida, \
+                contextlib.redirect_stderr(io.StringIO()) as errores:
+            try:
+                su.crear_dominio(self.s.o, "alu0000-server1")
+            finally:
+                self.salida, self.errores = salida.getvalue(), errores.getvalue()
+
+    def test_si_choca_se_reintenta_y_se_crea(self):
+        self.crear([(1, CHOQUE), (1, CHOQUE), (0, "")])
+        self.assertEqual(len(self.lanzados), 3)
+        self.assertEqual(len(self.esperas), 2)
+        self.assertTrue(all(2 <= t <= 10 for t in self.esperas), self.esperas)
+        self.assertEqual(self.s.o.uuids, {"alu0000-server1": "1234-abcd"})
+        self.assertIn("intento 2 de 5", self.salida)
+        self.assertIn("intento 3 de 5", self.salida)
+        # El error de libvirt no se muestra: el reintento lo resuelve
+        self.assertNotIn("boot-scratch", self.errores)
+
+    def test_si_choca_siempre_error_38_y_repetir_la_orden(self):
+        with self.assertRaises(su.ErrorProvision) as c:
+            self.crear([(1, CHOQUE)] * 5)
+        self.assertEqual(c.exception.codigo, 38)
+        self.assertIn("repita la orden", c.exception.mensaje)
+        self.assertEqual((len(self.lanzados), len(self.esperas)), (5, 4))
+        # Queda anotada para que la marcha atrás la elimine si llegó a existir
+        self.assertEqual(self.s.o.dominios_creados, ["alu0000-server1"])
+
+    def test_otro_error_de_virt_install_no_se_reintenta_y_se_muestra(self):
+        with self.assertRaises(su.FalloInesperado) as c:
+            self.crear([(1, "ERROR    Disk /x is already in use\n")])
+        self.assertEqual(c.exception.codigo, 1)
+        self.assertEqual((len(self.lanzados), self.esperas), (1, []))
+        self.assertIn("Disk /x is already in use", self.errores)
+
+    def test_si_la_maquina_ha_quedado_definida_no_se_reintenta(self):
+        self.definido_tras_fallo = True
+        with self.assertRaises(su.FalloInesperado):
+            self.crear([(1, CHOQUE), (0, "")])
+        self.assertEqual((len(self.lanzados), self.esperas), (1, []))
+        self.assertIn("boot-scratch", self.errores)
+
+    def test_los_avisos_de_virt_install_se_muestran_aunque_termine_bien(self):
+        self.crear([(0, "WARNING  No operating system detected\n")])
+        self.assertIn("No operating system detected", self.errores)
+
+    def test_la_espera_sale_de_la_semilla_y_varia(self):
+        esperas = [su.espera_reintento(semilla, i) for semilla in range(200) for i in (1, 2, 3, 4)]
+        self.assertTrue(all(2 <= t <= 10 for t in esperas))
+        self.assertGreater(len({round(t) for t in esperas}), 5)
+        self.assertEqual(su.espera_reintento(1234, 2), su.espera_reintento(1234, 2))
+        self.assertNotEqual(su.espera_reintento(1234, 2), su.espera_reintento(1235, 2))
+
+
+class TestEjecutarRecogiendoErrores(unittest.TestCase):
+
+    def test_devuelve_el_codigo_y_los_errores(self):
+        with mock.patch.object(su, "registrar", lambda *a: None):
+            codigo, errores = su.ejecutar_recogiendo_errores(
+                [sys.executable, "-c", "import sys; sys.stderr.write('mal\\n'); sys.exit(3)"])
+        self.assertEqual((codigo, errores), (3, "mal\n"))
+
+    def test_una_orden_que_no_existe_da_127(self):
+        with mock.patch.object(su, "registrar", lambda *a: None):
+            self.assertEqual(su.ejecutar_recogiendo_errores(["/no/existe/orden"])[0], 127)

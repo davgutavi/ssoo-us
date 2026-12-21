@@ -20,6 +20,7 @@ import ipaddress
 import json
 import os
 import pwd
+import random
 import re
 import shlex
 import shutil
@@ -139,3 +140,20 @@ def ejecutar_visible(argv, cwd=None, salida=True):
         # Solo el nombre: los argumentos no hacen falta para saber qué falló
         registrar("%s ha terminado con el código %d" % (os.path.basename(argv[0]), codigo))
     return codigo
+
+
+def ejecutar_recogiendo_errores(argv):
+    """Como ejecutar_visible, pero recoge sus errores en lugar de dejarlos en la
+    terminal, para reconocer un fallo concreto: (código, errores). Su salida sí
+    va a la terminal. Quien la llama decide si mostrar los errores."""
+    for flujo in (sys.stdout, sys.stderr):
+        flujo.flush()
+    try:
+        r = subprocess.run(argv, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                           env=entorno_ordenes())
+        codigo, errores = r.returncode, r.stderr.decode("utf-8", "replace")
+    except OSError:
+        codigo, errores = 127, ""
+    if codigo != 0:
+        registrar("%s ha terminado con el código %d" % (os.path.basename(argv[0]), codigo))
+    return codigo, errores
