@@ -2,9 +2,11 @@
 qué se puede borrar. Sin libvirt: solo las partes que no lo necesitan."""
 
 import os
+import shutil
 import stat
 import tempfile
 import unittest
+import weakref
 
 from comun import su
 
@@ -90,11 +92,25 @@ class TestRed(unittest.TestCase):
         self.assertIsNone(self.red(rangos=[("192.168.7.2", "192.168.7.254")]).primer_hueco(4))
 
 
+class DirectorioTemporal:
+    """Como tempfile.TemporaryDirectory (name y cleanup()), pero si nadie llama
+    a cleanup() se borra en silencio al recogerlo Python: el ResourceWarning de
+    TemporaryDirectory saldría en la salida de errores de cualquier otro test
+    que la esté comprobando en ese momento."""
+
+    def __init__(self):
+        self.name = tempfile.mkdtemp()
+        self._borrar = weakref.finalize(self, shutil.rmtree, self.name, True)
+
+    def cleanup(self):
+        self._borrar()
+
+
 class Silo:
     """Unas opciones con su silo en un directorio temporal."""
 
     def __init__(self, *argv):
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = DirectorioTemporal()
         self.o = su.Opciones({"HOME": self.tmp.name})
         self.o.usuario = "alu0000"
         os.makedirs(self.o.silo)
