@@ -198,6 +198,8 @@ class Opciones:
             "POLL_SECS": env.get("CI_PROVISION_POLL_SECS") or "3",
             "GRACE_SECS": env.get("CI_PROVISION_GRACE_SECS") or "5",
             "SHUTDOWN_TIMEOUT": env.get("CI_PROVISION_SHUTDOWN_TIMEOUT") or "120",
+            # Lo más que se espera antes de repetir virt-install (lanzar_virt_install)
+            "REINTENTO_SECS": env.get("CI_PROVISION_REINTENTO_SECS") or "10",
         }
         self.cluster_ip_inicial = CLUSTER_IP_INICIAL
 
@@ -817,7 +819,7 @@ def validar_valores(o):
 def validar_entorno_numerico(o):
     """Los tiempos de espera que se pueden ajustar desde el entorno."""
     for nombre in ("WAIT_TIMEOUT", "POLL_SECS", "GRACE_SECS", "SHUTDOWN_TIMEOUT",
-                   "WAIT_TIMEOUT_BASE"):
+                   "WAIT_TIMEOUT_BASE", "REINTENTO_SECS"):
         valor = o.esperas[nombre]
         n = decimal(valor)
         if n is None or (nombre == "POLL_SECS" and n < 1):

@@ -4,7 +4,9 @@
 # un bloqueo del silo hasta que la creación está completa; y lo que aparece
 # mientras tanto (creado por otra orden) no se sobrescribe ni se deshace. Con el
 # entorno de ci-provision.bats y los simuladores de mocks-ssoo-us (MOCK_ESPERA
-# para una ejecución en una orden hasta que el test la suelta).
+# para una ejecución en una orden hasta que el test la suelta). Al final, varios
+# alumnos creando a la vez: el reintento de virt-install cuando libvirt está
+# ocupado con otra creación (MOCK_VIRT_INSTALL_CHOCA).
 
 setup() {
     load 'helpers'
@@ -133,6 +135,55 @@ soltar_primera() {
     [ "$(llamadas "undefine ${USUARIO}-server1")" -eq 0 ]
     dominio_existe "${USUARIO}-server1"
     # Lo suyo sí se deshace
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+}
+
+# Varios alumnos creando máquinas a la vez: libvirt rechaza la creación si otra
+# ocupa en ese momento el silo del sistema boot-scratch (MOCK_VIRT_INSTALL_CHOCA)
+
+@test "ssoo-us si libvirt está creando otra máquina a la vez: lo reintenta y la crea" {
+    MOCK_VIRT_INSTALL_CHOCA=2 CI_PROVISION_REINTENTO_SECS=0 run bash "$SCRIPT" server1
+    assert_success
+    assert_output --partial "se vuelve a intentar en 0 s (intento 2 de 5)"
+    assert_output --partial "se vuelve a intentar en 0 s (intento 3 de 5)"
+    refute_output --partial "asynchronous jobs running"
+    refute_output --partial "Domain installation does not appear"
+    [ "$(llamadas "(choque ")" -eq 2 ]
+    dominio_existe "${USUARIO}-server1"
+}
+
+@test "ssoo-us si libvirt sigue ocupado en los 5 intentos: error 38 y lo deshace" {
+    MOCK_VIRT_INSTALL_CHOCA=5 CI_PROVISION_REINTENTO_SECS=0 run bash "$SCRIPT" --extra-disks server1
+    assert_failure 38
+    assert_output --partial "en 5 intentos"
+    assert_output --partial "Es pasajero: repita la orden."
+    assert_output --partial "Deshaciendo lo que se había creado en esta ejecución"
+    refute_output --partial "Traceback"
+    [ "$(llamadas "(choque ")" -eq 5 ]
+    ! dominio_existe "${USUARIO}-server1" || false
+    [ ! -e "$SILO/server1.qcow2" ]
+    [ ! -e "$SILO/server1-vdb.qcow2" ]
+    [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
+}
+
+@test "ssoo-us con Ctrl+C mientras espera para reintentar: lo deshace y termina con 130" {
+    local salida="$BATS_TEST_TMPDIR/salida" n
+    MOCK_VIRT_INSTALL_CHOCA=5 CI_PROVISION_REINTENTO_SECS=60 bash "$SCRIPT" server1 > "$salida" 2>&1 &
+    local pid=$!
+    for (( n = 0; n < 200; n++ )); do
+        grep -q "intento 2 de 5" "$salida" && break
+        sleep 0.1
+    done
+    grep -q "intento 2 de 5" "$salida"
+    kill -INT "$pid"
+    local codigo=0
+    wait "$pid" || codigo=$?
+    [ "$codigo" -eq 130 ]
+    grep -q "Interrumpido por el usuario." "$salida"
+    ! grep -q "Traceback" "$salida" || false
+    [ "$(llamadas "(choque ")" -eq 1 ]
+    ! dominio_existe "${USUARIO}-server1" || false
     [ ! -e "$SILO/server1.qcow2" ]
     [ ! -e "$SILO/cloudinit-${USUARIO}-server1" ]
 }

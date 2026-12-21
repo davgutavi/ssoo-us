@@ -119,16 +119,20 @@ def mostrar_plan_maquina(o):
 # a todos los usuarios del servidor. Si otro virt-install trabaja en él en ese
 # momento, libvirt rechaza la operación con este mensaje, antes de definir la
 # máquina; basta con volver a intentarlo. En un examen, toda la clase lanza la
-# orden a la vez.
+# orden a la vez. El mensaje lo escribe libvirtd en su idioma, no en el del
+# cliente (LC_ALL=C no le afecta); en los servidores de la asignatura llega en
+# inglés aunque alguno tenga LANG=es_ES, porque libvirt no tiene instalada su
+# traducción (DESARROLLO.md, «Varias creaciones a la vez»).
 CHOQUE_BOOT_SCRATCH = "asynchronous jobs running"
 INTENTOS_VIRT_INSTALL = 5
 
 
-def espera_reintento(semilla, intento):
-    """Segundos antes del siguiente intento, de 2 a 10: al azar, para que dos
-    órdenes que han chocado no vuelvan a coincidir. Con un generador propio y
-    una semilla explícita (el PID), no con el global."""
-    return random.Random("%d-%d" % (semilla, intento)).uniform(2, 10)
+def espera_reintento(semilla, intento, maximo=10):
+    """Segundos antes del siguiente intento, de 2 a «maximo» (10): al azar, para
+    que dos órdenes que han chocado no vuelvan a coincidir. Con un generador
+    propio y una semilla explícita (el PID y el intento), no con el global. Los
+    tests acortan «maximo» con CI_PROVISION_REINTENTO_SECS (0: sin espera)."""
+    return random.Random("%d-%d" % (semilla, intento)).uniform(min(2, maximo), maximo)
 
 
 def lanzar_virt_install(o, nombre):
@@ -150,7 +154,7 @@ def lanzar_virt_install(o, nombre):
             fallar(38, "libvirt no ha aceptado la creación de '%s' en %d intentos: estaba "
                        "ocupado creando a la vez\nmáquinas de otros usuarios del servidor. "
                        "Es pasajero: repita la orden." % (nombre, INTENTOS_VIRT_INSTALL))
-        espera = espera_reintento(os.getpid(), intento)
+        espera = espera_reintento(os.getpid(), intento, o.esperas["REINTENTO_SECS"])
         print("→ Otro usuario del servidor está creando una máquina en este momento; se vuelve "
               "a intentar en %d s (intento %d de %d)…"
               % (round(espera), intento + 1, INTENTOS_VIRT_INSTALL))

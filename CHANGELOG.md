@@ -30,7 +30,7 @@ Varios alumnos creando máquinas a la vez:
 
 - Si libvirt rechaza la creación de una máquina porque en ese mismo momento
   está creando otra de otro usuario del servidor, `provision` lo vuelve a
-  intentar tras unos segundos (hasta 5 intentos) y lo dice en pantalla. Si no
+  intentar tras unos segundos (hasta 5 intentos en total) y lo dice en pantalla. Si no
   lo consigue, termina con el error 38, que explica que es pasajero y que basta
   con repetir la orden.
 

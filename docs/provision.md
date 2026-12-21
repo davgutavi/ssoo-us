@@ -684,8 +684,9 @@ Fuera del silo, en su cuenta, `ssoo-us provision` lleva un registro de lo que
 hace cada ejecución: `~/.cache/ssoo-us/provision.log` (solo lo puede leer usted).
 Guarda la orden (sin la contraseña de `--ssh-pass`), cada máquina, disco,
 imagen y carpeta de cloud-init que crea o elimina, en el momento de hacerlo,
-cómo terminó (con el mensaje de error, si lo hubo) y, si ha fallado la
-herramienta, el detalle del fallo. Si algo sale mal, envíe a su profesor sus
+cómo terminó (con el mensaje de error, si lo hubo), cada vez que tiene que
+repetir la creación de una máquina porque libvirt estaba ocupado con otra y,
+si ha fallado la herramienta, el detalle del fallo. Si algo sale mal, envíe a su profesor sus
 últimas líneas: `tail -n 40 ~/.cache/ssoo-us/provision.log`. Cuando pasa de 1 MB se guarda como
 `provision.log.1`, que sustituye al anterior, y se empieza otro. El asistente
 no escribe en él: cada orden que lanza deja su parte.
@@ -731,7 +732,7 @@ esos directorios los puede borrar cuando quiera.
 | **32** | En el disco del servidor donde está su silo, que comparte con los demás usuarios, quedan menos de 2 GiB libres: no hay sitio para descargar la imagen y crear los discos | Vea sus máquinas y sus discos con `--listar` y elimine los que no use con `--eliminar`. `--limpiar` no basta: elimina después de esta comprobación, así que la máquina que vaya a rehacer, elimínela antes. Si con eso no basta, avise a su profesor |
 | **36** | La imagen cloud del silo ya se ha usado como disco de una máquina (es el disco de una máquina suya o la tiene abierta una encendida, tiene instantáneas, depende de otra imagen o la han agrandado): sobre ella, cloud-init no llegaría a terminar | Apartarla con otro nombre, sin borrarla, con el `mv` que da el mensaje, y repetir la orden: se descarga una limpia. Si es el disco de una máquina, eliminar antes esa máquina o avisar al profesor |
 | **37** | No se ha podido descargar la imagen base, no coincide con su suma publicada, o la que hay está corrupta | El mensaje indica el `wget` manual, o el `rm` para que se vuelva a descargar |
-| **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt, libvirt (o `qemu-img`) no contesta a tiempo, o libvirt no ha aceptado crear la máquina en 5 intentos porque estaba creando a la vez las de otros usuarios | Si libvirt no contesta o estaba ocupado, volver a intentarlo dentro de un rato; si falta algo o sigue pasando, avisar al profesor |
+| **38** | Faltan herramientas (incluido `wget`/`curl` para descargar la imagen, o `prompt_toolkit` para el asistente), no hay conexión con libvirt, libvirt (o `qemu-img`) no contesta a tiempo, o libvirt no ha aceptado crear la máquina en 5 intentos porque estaba creando a la vez las de otros usuarios | Si libvirt no contesta o estaba ocupado, repita la orden dentro de un rato; si falta algo o sigue pasando, avise a su profesor |
 | **39** | La imagen indicada con `--base` no existe, no es un `qcow2`, le falta la imagen de la que es copia o es el disco de una máquina; o no está `/home/ssoo-shared/ubuntu-base.qcow2` (con `--imagen ubuntu-base`) | Revise el nombre; debe estar en el silo. Sin ubuntu-base, use la imagen por defecto |
 | **40** | No se encuentra su red virtual (y no ha querido que la cree, o no hay terminal para preguntarle), el nombre dado a `--red` no es válido, o no se ha podido crear la red | Créela con el nombre `SU_USUARIO-red`, o use `--red` |
 | **41** | IP no válida, con la máscara (`/24`) o fuera de su red | El mensaje indica las IPs libres de su red |

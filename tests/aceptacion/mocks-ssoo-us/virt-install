@@ -4,11 +4,23 @@
 # MOCK_ESPERA="virt-install:FICHERO" (ver senal.bash) y
 # MOCK_VIRT_INSTALL_ESCRIBE=1: tras definir el dominio, escribe en la salida
 # como el de verdad (si quien la lee ya no está, muere por SIGPIPE).
+# MOCK_VIRT_INSTALL_CHOCA=N: las N primeras llamadas fallan sin crear nada, con
+# el mensaje de libvirt cuando otra creación ocupa el silo boot-scratch.
 ORIGINAL="$(cd "$(dirname "${BASH_SOURCE[0]}")/../mocks" && pwd)/virt-install"
 # shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
 . "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
 mandar_senal_si_toca virt-install "virt-install $*"
 esperar_si_toca virt-install "virt-install $*"
+if [[ -n "${MOCK_VIRT_INSTALL_CHOCA:-}" ]]; then
+    c=$(( $(cat "$MOCK_STATE/virt_install_choques" 2>/dev/null || echo 0) + 1 ))
+    echo "$c" > "$MOCK_STATE/virt_install_choques"
+    if (( c <= MOCK_VIRT_INSTALL_CHOCA )); then
+        echo "virt-install $* (choque $c)" >> "$MOCK_STATE/log"
+        echo "ERROR    internal error: pool 'boot-scratch' has asynchronous jobs running." >&2
+        echo "Domain installation does not appear to have been successful." >&2
+        exit 1
+    fi
+fi
 if [[ -n "${MOCK_VIRT_INSTALL_ESCRIBE:-}" ]]; then
     "$ORIGINAL" "$@" || exit
     echo "Domain creation completed."

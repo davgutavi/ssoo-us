@@ -714,6 +714,22 @@ class TestVirtInstallCuandoOtroCreaALaVez(unittest.TestCase):
         self.crear([(0, "WARNING  No operating system detected\n")])
         self.assertIn("No operating system detected", self.errores)
 
+    def test_cada_orden_espera_lo_suyo(self):
+        """Dos órdenes que chocan a la vez no vuelven a esperar lo mismo: la
+        espera depende del proceso (su PID), no solo del intento."""
+        esperas = {}
+        for pid in (4242, 4243):
+            self.lanzados, self.esperas = [], []
+            with mock.patch.object(su.os, "getpid", lambda pid=pid: pid):
+                self.crear([(1, CHOQUE), (1, CHOQUE), (0, "")])
+            esperas[pid] = self.esperas
+        self.assertNotEqual(esperas[4242], esperas[4243])
+
+    def test_la_espera_maxima_sale_del_entorno(self):
+        self.s.o.esperas["REINTENTO_SECS"] = 0
+        self.crear([(1, CHOQUE), (0, "")])
+        self.assertEqual(self.esperas, [0])
+
     def test_la_espera_sale_de_la_semilla_y_varia(self):
         esperas = [su.espera_reintento(semilla, i) for semilla in range(200) for i in (1, 2, 3, 4)]
         self.assertTrue(all(2 <= t <= 10 for t in esperas))
@@ -729,6 +745,16 @@ class TestEjecutarRecogiendoErrores(unittest.TestCase):
             codigo, errores = su.ejecutar_recogiendo_errores(
                 [sys.executable, "-c", "import sys; sys.stderr.write('mal\\n'); sys.exit(3)"])
         self.assertEqual((codigo, errores), (3, "mal\n"))
+
+    def test_con_el_entorno_de_las_ordenes(self):
+        """virt-install tiene que ir a qemu:///system y en inglés, como las demás
+        órdenes externas (entorno_ordenes)."""
+        orden = [sys.executable, "-c", "import os, sys; sys.stderr.write("
+                 "os.environ.get('LC_ALL', '') + ' ' + os.environ.get('LIBVIRT_DEFAULT_URI', ''))"]
+        with mock.patch.dict(os.environ, {"LC_ALL": "es_ES.UTF-8",
+                                          "LIBVIRT_DEFAULT_URI": "qemu:///session"}):
+            os.environ.pop("CI_PROVISION_LIBVIRT_URI", None)
+            self.assertEqual(su.ejecutar_recogiendo_errores(orden), (0, "C qemu:///system"))
 
     def test_una_orden_que_no_existe_da_127(self):
         with mock.patch.object(su, "registrar", lambda *a: None):

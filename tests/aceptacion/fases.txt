@@ -274,3 +274,6 @@
 3	ssoo-us cloud-init termina con errores: quita el medio, da el resumen y la ficha, y error 72
 3	ssoo-us con --no-wait, o si no se puede consultar cloud-init y se da por terminada: 0
 4	ssoo-us --glusterfs --limpiar y la base no termina: conserva la imagen base anterior
+3	ssoo-us si libvirt está creando otra máquina a la vez: lo reintenta y la crea
+2	ssoo-us si libvirt sigue ocupado en los 5 intentos: error 38 y lo deshace
+2	ssoo-us con Ctrl+C mientras espera para reintentar: lo deshace y termina con 130

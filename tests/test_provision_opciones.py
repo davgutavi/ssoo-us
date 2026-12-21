@@ -51,7 +51,8 @@ class TestOpciones(unittest.TestCase):
         self.assertEqual((o.imagen, o.os_variant), ("noble", "ubuntu24.04"))
         self.assertEqual(o.base_img, "/home/alu0000/imagenesMV/noble-server-cloudimg-amd64.img")
         self.assertEqual(o.esperas, {"WAIT_TIMEOUT": 300, "WAIT_TIMEOUT_BASE": 900, "POLL_SECS": 3,
-                                     "GRACE_SECS": 5, "SHUTDOWN_TIMEOUT": 120})
+                                     "GRACE_SECS": 5, "SHUTDOWN_TIMEOUT": 120,
+                                     "REINTENTO_SECS": 10})
 
     def test_prefijo_en_dominio_y_disco(self):
         o = opciones("--prefijo", "demo", "server1", "192.168.7.2")

@@ -819,8 +819,9 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   eliminada (todo `virsh undefine` que termina bien, en `virsh()`). Los
   temporales de la descarga de la imagen base (`DESCARGANDO` en el nombre) no
   se anotan. Al terminar mal: el mensaje de un `ErrorProvision`, el nombre de
-  la orden externa que falla (`ejecutar_visible`, sin sus argumentos) y, en un
-  error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
+  la orden externa que falla (`ejecutar_visible` y `ejecutar_recogiendo_errores`,
+  sin sus argumentos), cada vez que `virt-install` choca con otra creación y se
+  reintenta y, en un error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
   de abrirlo y no dejan nada. La carpeta se deja en 700 también si ya existía.
   Una simulación (`--dry-run`) no anota nada como creado, pero sí el borrado de
   la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del
@@ -873,11 +874,24 @@ máquina. `ci-provision` termina ahí (`set -e`); aquí, `lanzar_virt_install()`
 máquina no ha llegado a definirse, lo dice en una línea y reintenta tras una
 espera de 2 a 10 s, hasta `INTENTOS_VIRT_INSTALL` (5) intentos. La espera sale
 de `espera_reintento()`, con un generador propio y el PID como semilla, para
-que dos órdenes que han chocado no vuelvan a coincidir. Si se agotan, error 38
-con lo que ha pasado; la marcha atrás deshace lo creado, como con cualquier
-error. Cualquier otro fallo de `virt-install` sigue igual: sus errores en
-pantalla y el código con que termina. Lo comprueba `test_provision_crear.py`
-(`TestVirtInstallCuandoOtroCreaALaVez`).
+que dos órdenes que han chocado no vuelvan a coincidir; en los tests, la espera
+máxima se acorta con `CI_PROVISION_REINTENTO_SECS` (0: sin espera). Si se
+agotan, error 38 con lo que ha pasado; la marcha atrás deshace lo creado, como
+con cualquier error. Con cualquier otro fallo, `virt-install` muestra sus
+errores y `provision` termina con su código.
+
+El mensaje lo escribe el servicio de libvirt (`libvirtd`) en su propio idioma:
+`LC_ALL=C` solo cambia el del cliente. Por eso se busca el texto en inglés,
+que es el que llega en los servidores de la asignatura aunque alguno tenga
+`LANG=es_ES.UTF-8`: libvirt no tiene instalada su traducción al español (no
+hay `libvirt.mo` en `/usr/share/locale/es/LC_MESSAGES`). Si se instalara, el
+choque dejaría de reconocerse y volvería a ser un fallo inesperado.
+
+Lo comprueban `test_provision_crear.py` (`TestVirtInstallCuandoOtroCreaALaVez`
+y `TestEjecutarRecogiendoErrores`) y, con el programa entero, los últimos
+tests de `simultaneas.bats` (`MOCK_VIRT_INSTALL_CHOCA` en el `virt-install` de
+`mocks-ssoo-us`): el reintento, el error 38 con la marcha atrás y Ctrl+C
+durante la espera.
 
 #### Las equivocaciones habituales al escribir la orden
 
@@ -1183,7 +1197,7 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   se pide), como hace `ci-provision.sh`. `virt-install`, con
   `ejecutar_recogiendo_errores()`: su salida va a la terminal y sus errores se
   recogen y se muestran al terminar, para reconocer el choque en `boot-scratch`
-  (abajo).
+  (más arriba, en «Varias creaciones a la vez en el servidor»).
 - **`set -e` y la marcha atrás:** si falla una orden de la que no se espera que
   falle, `FalloInesperado(código)`; Ctrl+C, SIGTERM y SIGHUP, `Interrumpido`.
   `provision()` los convierte, como el `trap al_salir EXIT` de bash, en el
