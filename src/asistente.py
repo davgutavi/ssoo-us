@@ -344,9 +344,11 @@ class Asistente:
         imagen, las opciones y, si hace falta, la contraseña."""
         o = self.o
         base = disco_base_cluster(o)
-        # Si la máquina de la base sigue definida, su disco no llegó a quedar bien
+        # El disco de una máquina no sirve de imagen base (error 39): pasa si la
+        # construcción falló y su máquina sigue definida
+        vm = "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)
         hay_base = (os.path.isfile(base)
-                    and not virsh_ok("dominfo", "%s-%s" % (o.prefijo_dominio, CLUSTER_BASE)))
+                    and not (virsh_ok("dominfo", vm) and base in discos_persistentes(vm)))
         s = {"usar_base": hay_base, "imagen": IMAGEN_DEFECTO_GLUSTER, "opciones": [],
              "contrasena": ""}
 

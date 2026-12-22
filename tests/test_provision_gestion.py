@@ -450,6 +450,14 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
             su.eliminar_elementos(s.o, list(dominios), list(ficheros))
         self.assertIn("\n  rm %s\n" % s.ruta(extras[0]), despues.getvalue())
 
+    def test_sin_restos_de_una_base_no_recorre_las_maquinas_del_servidor(self):
+        s = self.silo_con_discos("--limpiar", "--si", "server1")
+        base = ("alu0000-gluster-base", s.ruta("gluster-base.qcow2"))
+        with mock.patch.object(su, "cargar_dominios_vecinos") as recorrer:
+            self.assertEqual(su.lo_que_estorba(s.o, base, ["alu0000-server1"],
+                                               [s.ruta("server1.qcow2"), base[1]]), ([], []))
+        recorrer.assert_not_called()
+
     def test_limpiar_dice_sin_la_orden_el_que_es_imagen_base_de_otra_copia(self):
         extras = ["server1-vdb.qcow2", "server1-vdc.qcow2"]
         s = self.silo_con_discos("--limpiar", "--si", "server1")

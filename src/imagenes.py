@@ -265,6 +265,12 @@ def comprobar_imagen_base(o):
         # dependen de ella quedarían corruptas
         cargar_dominios_vecinos(o)
         otro = o.disco_usado_por.get(o.base_img)
+        if otro and otro.startswith(o.prefijo_dominio + "-") and es_base_a_medias(o, otro):
+            fallar(39, "La imagen %s no llegó a quedar lista: es el disco de la máquina '%s', en "
+                       "la que\nno se ha completado la instalación de GlusterFS. Vuelva a "
+                       "construirla y después repita la orden:\n  %s %s--limpiar --glusterfs %s"
+                   % (o.base_img, otro, orden_provision(), prefijo_en_orden(o),
+                      otro[len(o.prefijo_dominio) + 1:]))
         if otro:
             fallar(39, "La imagen %s es el disco de la máquina '%s' (aunque esté apagada).\n"
                        "Si la usa como imagen base, al arrancar '%s' las copias se "

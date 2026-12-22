@@ -154,6 +154,9 @@ def crear_base_gluster(o, vm, host, disco):
     nueva = (disco_provisional(disco) if disco in o.eliminar_con_la_base[1]
              or os.path.lexists(disco) else disco)
     crear_maquina(o, vm, host, "", "gluster", nueva, o.base_img)
+    if o.uuids.get(vm):
+        # Mientras esta máquina exista, su disco no vale como base (es_base_a_medias)
+        escribir_privado(marca_de_base(o, vm), o.uuids[vm] + "\n")
 
     # Para una base no vale «se da por terminada»: si no se puede consultar
     # cloud-init, se sigue esperando hasta agotar el tiempo

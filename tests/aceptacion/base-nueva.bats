@@ -187,3 +187,78 @@ nodos_sobre_la_provisional() {
     assert_output --partial "al repetir la orden con --limpiar se elimina y se vuelve a construir"
     refute_output --partial "--base gluster-base.nueva.qcow2"
 }
+
+@test "ssoo-us --limpiar --glusterfs con el nombre de una máquina normal y la base no termina: conserva su disco" {
+    run provision --no-wait server1
+    assert_success
+    local antes
+    antes="$(cksum < "$SILO/server1.qcow2")"
+    run no_termina --si --limpiar --glusterfs server1
+    assert_failure 70
+    assert_output --partial "    dominio ${USUARIO}-server1"
+    assert_output --partial "Lo demás que existía antes sigue como estaba."
+    [ "$(cksum < "$SILO/server1.qcow2")" = "$antes" ]
+}
+
+@test "ssoo-us --limpiar con una base buena y la siguiente con error 71: conserva la buena y propone usarla" {
+    run provision --glusterfs gluster-base
+    assert_success
+    local antes
+    antes="$(cksum < "$SILO/gluster-base.qcow2")"
+    MOCK_CI_RESULT_DE="$BASE:error" run provision --si --limpiar --gluster-cluster
+    assert_failure 71
+    run provision --gluster-cluster
+    assert_failure 21
+    assert_output --partial "c) Reutilizar la imagen base"
+    run no_termina --si --limpiar --gluster-cluster
+    assert_failure 70
+    [ "$(cksum < "$SILO/gluster-base.qcow2")" = "$antes" ]
+    [ ! -e "$SILO/gluster-base.nueva.qcow2" ]
+}
+
+@test "ssoo-us --limpiar tras un error 71 con el disco de un nodo ilegible: error 21 y no elimina nada" {
+    MOCK_CI_RESULT_DE="$BASE:error" run provision --gluster-cluster
+    assert_failure 71
+    printf 'QFI\373roto' > "$SILO/server2.qcow2"
+    run no_termina --si --limpiar --gluster-cluster
+    assert_failure 21
+    assert_output --partial "server2.qcow2"
+    dominio_existe "$BASE"
+    [ -e "$SILO/gluster-base.qcow2" ]
+}
+
+@test "ssoo-us --limpiar con un nodo que usa la base provisional como disco: error 21 y no elimina nada" {
+    qemu-img create -f qcow2 "$SILO/gluster-base.nueva.qcow2" 1G >/dev/null
+    definir_dominio "${USUARIO}-server1" "shut off" "$SILO/gluster-base.nueva.qcow2"
+    run no_termina --si --limpiar --gluster-cluster
+    assert_failure 21
+    assert_output --partial "gluster-base.nueva.qcow2: lo usa la máquina '${USUARIO}-server1'"
+    [ -e "$SILO/gluster-base.nueva.qcow2" ]
+    dominio_existe "${USUARIO}-server1"
+}
+
+@test "ssoo-us --base con la base que terminó con errores: error 39, y propone volver a construirla" {
+    MOCK_CI_RESULT_DE="$BASE:error" run provision --gluster-cluster
+    assert_failure 71
+    run provision --gluster-cluster --base gluster-base.qcow2
+    assert_failure 39
+    assert_output --partial "no llegó a quedar lista"
+    assert_output --partial "--limpiar --glusterfs gluster-base"
+    refute_output --partial "cp $SILO"
+    # Lo que dice el mensaje funciona
+    run provision --si --limpiar --glusterfs gluster-base
+    assert_success
+    run provision --gluster-cluster --base gluster-base.qcow2
+    assert_success
+}
+
+@test "ssoo-us --limpiar con otra máquina que es copia de la base provisional: error 21 y dice cómo eliminarla" {
+    qemu-img create -f qcow2 "$SILO/gluster-base.nueva.qcow2" 1G >/dev/null
+    qemu-img create -f qcow2 -b gluster-base.nueva.qcow2 -F qcow2 "$SILO/server5.qcow2" >/dev/null
+    definir_dominio "${USUARIO}-server5" "shut off" "$SILO/server5.qcow2"
+    run provision --si --limpiar --gluster-cluster
+    assert_failure 21
+    assert_output --partial "gluster-base.nueva.qcow2: es la imagen base de server5.qcow2"
+    assert_output --partial "--eliminar MAQUINA"
+    refute_output --partial "Elija otro nombre"
+}

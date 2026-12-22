@@ -148,32 +148,45 @@ def base_que_se_construye(o):
     return None
 
 
+def marca_de_base(o, dominio):
+    """Fichero con el UUID de la máquina en la que se construye una imagen base
+    GlusterFS (crear_base_gluster), junto a sus ficheros cloud-init."""
+    return "%s/cloudinit-%s/base-en-construccion" % (o.silo, dominio)
+
+
+def es_base_a_medias(o, dominio):
+    """¿Es esta máquina una imagen base GlusterFS que no llegó a estar lista? Al
+    terminar bien, la máquina se elimina: si sigue definida la misma (el mismo
+    UUID), la construcción falló o se cortó. Una máquina normal con ese nombre, o
+    una base hecha a mano, no lo son."""
+    uuid = (leer_bytes(marca_de_base(o, dominio)) or b"").decode("ascii", "replace").strip()
+    return bool(uuid) and virsh_salida("domuuid", dominio).strip() == uuid
+
+
 def lo_que_estorba(o, base, dominios, ficheros):
     """(dominios, discos) que hay que eliminar antes de construir la imagen base
     nueva; el resto espera a que esté lista. Son la máquina con el nombre de la
-    base y el disco provisional, restos de una construcción anterior. Si esa
-    máquina usa el disco con el nombre definitivo y nada más depende de él, el
-    disco es suyo (una base que no llegó a quedar bien) y se elimina con ella: sin
-    la máquina, parecería una imagen base buena.
+    base y el disco provisional. También el disco con el nombre definitivo, si es
+    el de una base a medias y nada más depende de él: sin su máquina, parecería una
+    imagen base buena.
 
     Lo que espera se conserva si la base nueva no llega a estar lista, así que
     aquí cuenta como lo que se conserva: si depende del disco provisional (o no se
-    puede saber), error 21."""
+    puede saber de qué depende), error 21."""
     vm, disco = base
     ahora_d = [d for d in dominios if d == vm]
     ahora_f = [f for f in ficheros if f == disco_provisional(disco)]
+    a_medias = [f for f in ficheros if f == disco and ahora_d and es_base_a_medias(o, vm)
+                and f in discos_persistentes(vm)]
+    if not ahora_f and not a_medias:
+        return ahora_d, []      # sin recorrer las máquinas de todo el servidor
     cargar_dominios_vecinos(o, ahora_d)
-    if ahora_f:
-        _, conservados = filtrar_borrables(o, ahora_f, codigo=21)
-        if conservados:
-            fallar(21, "Antes de construir la imagen base nueva hay que eliminar este disco, y no "
-                       "se puede:\n" + "".join("  %s\n" % x for x in conservados)
-                   + remedio_examen(o))
-    if (ahora_d and disco in ficheros and disco in discos_persistentes(vm)
-            and disco not in o.disco_usado_por and not copias_directas(o, disco)
-            and None not in cargar_respaldos(o).values()):
-        ahora_f.append(disco)
-    return ahora_d, ahora_f
+    _, conservados = filtrar_borrables(o, ahora_f, codigo=21)
+    if conservados:
+        fallar(21, "Antes de construir la imagen base nueva hay que eliminar este disco, y no "
+                   "se puede:\n" + "".join("  %s\n" % x for x in conservados)
+               + remedio_examen(o))
+    return ahora_d, ahora_f + filtrar_borrables(o, a_medias, codigo=21)[0]
 
 
 def comprobar_aplazado(o):
@@ -298,6 +311,7 @@ def comprobar_conflictos(o, solo_detectar=False):
     if not dominios and not ficheros:
         return
 
+    base = base_que_se_construye(o)
     # Un fichero que ya existe puede ser el disco de otra máquina (hecha a mano
     # con otro nombre, o de otro prefijo) o el respaldo de otras copias.
     # Entonces ni se elimina ni se aconseja eliminarlo.
@@ -305,14 +319,17 @@ def comprobar_conflictos(o, solo_detectar=False):
         cargar_dominios_vecinos(o)
         _, conservados = filtrar_borrables(o, ficheros, codigo=21)
         if conservados:
+            # El nombre del disco provisional no se elige: cambiar el de la máquina
+            # no siempre lo evita, y en el clúster no se puede
+            provisional = base and os.path.basename(disco_provisional(base[1])) + ":"
             fallar(21, "Algunos de los discos que este script tendría que crear ya existen y no "
                        "se pueden eliminar:\n" + "".join("  %s\n" % x for x in conservados)
-                   + (remedio_examen(o) if o.examen else
+                   + (remedio_examen(o) if o.examen or (
+                      base and any(x.startswith(provisional) for x in conservados)) else
                       "Elija otro nombre de máquina (o de disco, con --disco), u otro --prefijo."))
 
     # Si la orden construye una imagen base GlusterFS, al empezar solo se elimina
     # lo que estorba para construirla
-    base = base_que_se_construye(o)
     ahora_d, ahora_f = dominios, ficheros
     if base and o.limpiar:
         ahora_d, ahora_f = lo_que_estorba(o, base, dominios, ficheros)
@@ -335,8 +352,9 @@ def comprobar_conflictos(o, solo_detectar=False):
         msg += "".join("\n       rm %s" % f for f in ficheros)
         msg += ("\n  b) Repetir el comando añadiendo --limpiar, que elimina exactamente eso y "
                 "nada más.")
-        # Si la máquina de la base sigue ahí, su disco no llegó a quedar bien
-        if o.cluster and base and base[1] in ficheros and base[0] not in dominios:
+        # El disco de una máquina no sirve de imagen base (error 39)
+        if (o.cluster and base and base[1] in ficheros
+                and (base[0] not in dominios or base[1] not in discos_persistentes(base[0]))):
             msg += "\n  c) Reutilizar la imagen base que ya tiene, sin volver a construirla:"
             msg += "\n       %s %s--gluster-cluster --base %s" % (
                 orden_provision(), prefijo_en_orden(o), os.path.basename(disco_base_cluster(o)))

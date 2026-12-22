@@ -43,4 +43,5 @@ fi
 exec "$BATS" "$@" "$RAIZ/tests/aceptacion/ci-provision.bats" "$RAIZ/tests/aceptacion/asistente.bats" \
     "$RAIZ/tests/aceptacion/silo-red.bats" "$RAIZ/tests/aceptacion/espera.bats" \
     "$RAIZ/tests/aceptacion/examen.bats" "$RAIZ/tests/aceptacion/marcha-atras.bats" \
-    "$RAIZ/tests/aceptacion/base-nueva.bats" "$RAIZ/tests/aceptacion/simultaneas.bats" "$RAIZ/tests/aceptacion/registro.bats"
+    "$RAIZ/tests/aceptacion/base-nueva.bats" "$RAIZ/tests/aceptacion/simultaneas.bats" \
+    "$RAIZ/tests/aceptacion/registro.bats"

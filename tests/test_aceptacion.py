@@ -59,7 +59,7 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_marcha_atras))
 
     def test_los_de_la_base_nueva(self):
-        self.assertEqual(len(self.de_base_nueva), 10)
+        self.assertEqual(len(self.de_base_nueva), 16)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_base_nueva))
 
     def test_los_de_ejecuciones_simultaneas(self):
@@ -88,7 +88,8 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(set(fases), set(self.nombres) | set(self.del_asistente)
                          | set(self.de_silo_red) | set(self.de_espera)
                          | set(self.de_examen) | set(self.de_marcha_atras)
-                         | set(self.de_base_nueva) | set(self.de_simultaneas) | set(self.del_registro))
+                         | set(self.de_base_nueva) | set(self.de_simultaneas)
+                         | set(self.del_registro))
 
     def test_envoltorio(self):
         envoltorio = os.path.join(ACEPTACION, "ssoo-us-provision")

@@ -335,11 +335,26 @@ class TestOtrosCasos(Asistido):
     def test_cluster_con_la_base_a_medias(self):
         # Su máquina sigue definida: ese disco no llegó a quedar como imagen base
         def a_medias(s):
+            self.o_visto = s.o
             open(su.disco_base_cluster(s.o), "w").close()
-        with mock.patch.object(su, "virsh_ok", lambda *a: a == ("dominfo", "alu0000-gluster-base")):
+        with mock.patch.object(su, "virsh_ok", lambda *a: a == ("dominfo", "alu0000-gluster-base")), \
+                mock.patch.object(su, "discos_persistentes",
+                                  lambda d: [su.disco_base_cluster(self.o_visto)]):
             vistas, lanzadas, _ = self.asistente(["cluster", "noble", ["limpiar"], True, "salir"],
                                                  preparar=a_medias)
         self.assertEqual(lanzadas[0][0], ["--gluster-cluster", "--limpiar"])
+
+    def test_cluster_con_base_buena_y_otra_a_medias(self):
+        # La máquina que queda usa el disco provisional: la base de antes sirve
+        def las_dos(s):
+            open(su.disco_base_cluster(s.o), "w").close()
+        with mock.patch.object(su, "virsh_ok", lambda *a: a == ("dominfo", "alu0000-gluster-base")), \
+                mock.patch.object(su, "discos_persistentes",
+                                  lambda d: ["/silo/gluster-base.nueva.qcow2"]):
+            _, lanzadas, _ = self.asistente(["cluster", "usar", ["limpiar"], True, "salir"],
+                                            preparar=las_dos)
+        self.assertEqual(lanzadas[0][0], ["--gluster-cluster", "--base", "gluster-base.qcow2",
+                                          "--limpiar"])
 
     def test_base(self):
         vistas, lanzadas, _ = self.asistente(["base", "", None, ATRAS, "salir"])
