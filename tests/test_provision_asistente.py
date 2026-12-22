@@ -332,6 +332,15 @@ class TestOtrosCasos(Asistido):
         self.assertEqual(lanzadas[0][0], ["--gluster-cluster", "--base", "gluster-base.qcow2",
                                           "--limpiar"])
 
+    def test_cluster_con_la_base_a_medias(self):
+        # Su máquina sigue definida: ese disco no llegó a quedar como imagen base
+        def a_medias(s):
+            open(su.disco_base_cluster(s.o), "w").close()
+        with mock.patch.object(su, "virsh_ok", lambda *a: a == ("dominfo", "alu0000-gluster-base")):
+            vistas, lanzadas, _ = self.asistente(["cluster", "noble", ["limpiar"], True, "salir"],
+                                                 preparar=a_medias)
+        self.assertEqual(lanzadas[0][0], ["--gluster-cluster", "--limpiar"])
+
     def test_base(self):
         vistas, lanzadas, _ = self.asistente(["base", "", None, ATRAS, "salir"])
         self.assertEqual(self.de_tipo(vistas, "texto")[0]["inicial"], "gluster-base")

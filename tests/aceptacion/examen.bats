@@ -483,6 +483,9 @@ estado_previo() {
     assert_output --partial "    dominio ${USUARIO}-gluster-base"
     assert_output --partial "    disco $SILO/gluster-base.nueva.qcow2"
     refute_output --partial "    dominio ${USUARIO}-server1"
+    assert_output --partial "(menos estos, que se eliminan al empezar: $USUARIO-gluster-base, gluster-base.nueva.qcow2)"
+    assert_output --partial "solo se ha eliminado lo que estorbaba para construir la imagen base:"
+    refute_output --partial "no se recupera"
     assert_output --partial "Lo demás que existía antes sigue como estaba."
     dominio_existe "${USUARIO}-server1"
 }

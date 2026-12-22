@@ -252,6 +252,7 @@ class Opciones:
         self.eliminados_antes = []    # lo que existía y ya ha eliminado (--limpiar)
         self.sueltos_borrables = []   # discos que --limpiar deja sueltos y se pueden borrar
         self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
+        self.aplazado_eliminado = False  # si ya se ha eliminado algo de eso
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)
 
@@ -1244,9 +1245,19 @@ def revertir_cambios(o):
         avisar("  - la imagen base %s ya estaba terminada y se conserva:" % nombre)
         if o.examen:
             avisar("    al repetir la orden se elimina y se vuelve a construir")
+        elif o.base_conservada == disco_provisional(base_que_se_construye(o)[1]):
+            avisar("    al repetir la orden con --limpiar se elimina y se vuelve a construir")
         else:
             avisar("    puede reutilizarla con --base %s" % nombre)
-    if o.eliminados_antes:
+    if o.eliminados_antes and base_que_se_construye(o) and not o.aplazado_eliminado:
+        avisar("  De lo que existía antes solo se ha eliminado lo que estorbaba para construir la "
+               "imagen base:")
+        for elemento in o.eliminados_antes:
+            avisar("    %s" % elemento)
+        if any(o.eliminar_con_la_base):
+            avisar("  Lo demás que existía antes sigue como estaba.")
+        avisar("  Repita la orden para volver a intentarlo.")
+    elif o.eliminados_antes:
         avisar("  Como se avisó, ya se ha eliminado lo que existía antes (no se recupera):")
         for elemento in o.eliminados_antes:
             avisar("    %s" % elemento)

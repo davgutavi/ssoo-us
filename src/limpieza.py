@@ -15,13 +15,16 @@
 # Si alguna no se puede hacer (virsh o qemu-img fallan), no se elimina nada.
 
 
-def cargar_dominios_vecinos(o):
+def cargar_dominios_vecinos(o, objetivo=None):
     """Dominios «vecinos»: TODOS los del servidor que no son objetivo de esta
-    ejecución. Cualquiera de ellos podría estar usando un fichero de este silo.
-    Deja en o.disco_usado_por, para cada fichero, el primer vecino que lo usa."""
+    ejecución (o.obj_dominios, si no se dice otro). Cualquiera de ellos podría
+    estar usando un fichero de este silo. Deja en o.disco_usado_por, para cada
+    fichero, el primer vecino que lo usa."""
+    if objetivo is None:
+        objetivo = o.obj_dominios
     o.disco_usado_por = {}
     for d in dominios_del_servidor():
-        if d in o.obj_dominios:
+        if d in objetivo:
             continue
         for f in discos_persistentes(d):
             o.disco_usado_por.setdefault(f, d)
@@ -145,6 +148,60 @@ def base_que_se_construye(o):
     return None
 
 
+def lo_que_estorba(o, base, dominios, ficheros):
+    """(dominios, discos) que hay que eliminar antes de construir la imagen base
+    nueva; el resto espera a que esté lista. Son la máquina con el nombre de la
+    base y el disco provisional, restos de una construcción anterior. Si esa
+    máquina usa el disco con el nombre definitivo y nada más depende de él, el
+    disco es suyo (una base que no llegó a quedar bien) y se elimina con ella: sin
+    la máquina, parecería una imagen base buena.
+
+    Lo que espera se conserva si la base nueva no llega a estar lista, así que
+    aquí cuenta como lo que se conserva: si depende del disco provisional (o no se
+    puede saber), error 21."""
+    vm, disco = base
+    ahora_d = [d for d in dominios if d == vm]
+    ahora_f = [f for f in ficheros if f == disco_provisional(disco)]
+    cargar_dominios_vecinos(o, ahora_d)
+    if ahora_f:
+        _, conservados = filtrar_borrables(o, ahora_f, codigo=21)
+        if conservados:
+            fallar(21, "Antes de construir la imagen base nueva hay que eliminar este disco, y no "
+                       "se puede:\n" + "".join("  %s\n" % x for x in conservados)
+                   + remedio_examen(o))
+    if (ahora_d and disco in ficheros and disco in discos_persistentes(vm)
+            and disco not in o.disco_usado_por and not copias_directas(o, disco)
+            and None not in cargar_respaldos(o).values()):
+        ahora_f.append(disco)
+    return ahora_d, ahora_f
+
+
+def comprobar_aplazado(o):
+    """Con la imagen base nueva lista, y antes de eliminar lo que esperaba a que
+    lo estuviera (o.eliminar_con_la_base): la construcción dura minutos, y en ese
+    tiempo otra máquina puede haber empezado a usar un disco, o haberse hecho una
+    copia. Lo que ya no existe sale de la lista. Si algo ya no se puede eliminar,
+    error 21 sin eliminar nada."""
+    dominios, ficheros = o.eliminar_con_la_base
+    if not dominios and not ficheros:
+        return
+    existentes = dominios_del_servidor()
+    dominios[:] = [d for d in dominios if d in existentes]
+    ficheros[:] = [f for f in ficheros if os.path.lexists(f)]
+    cargar_dominios_vecinos(o, dominios)
+    o.respaldos = None      # se vuelve a leer: puede haber copias nuevas
+    problemas = ["%s: sus discos ya no están en su silo" % d for d in dominios
+                 if not dominio_en_silo(o, d)]
+    problemas += filtrar_borrables(o, ficheros, codigo=21)[1]
+    if problemas:
+        fallar(21, "La imagen base nueva está lista, pero mientras se construía ha cambiado "
+                   "algo de lo que había antes\ny ya no se puede eliminar:\n"
+               + "".join("  %s\n" % x for x in problemas)
+               + "Por eso no se elimina nada de ello%s.\n"
+               % (" ni se crean los nodos" if o.cluster else "")
+               + remedio_examen(o))
+
+
 def nodos_con_instantanea(o, dominios):
     """--examen-glusterfs: True si existen los cuatro nodos y todos tienen la
     instantánea estado_inicial (se pueden dejar como nuevos sin construirlos)."""
@@ -167,12 +224,14 @@ def eliminar_elementos(o, dominios, ficheros):
         o.eliminados_antes.append("dominio %s" % d)
         if d in pendientes_d:
             pendientes_d.remove(d)
+            o.aplazado_eliminado = True
         print("  ✔ dominio %s eliminado" % d)
     for f in list(ficheros):
         borrar_si_existe(f)
         o.eliminados_antes.append("disco %s" % f)
         if f in pendientes_f:
             pendientes_f.remove(f)
+            o.aplazado_eliminado = True
         print("  ✔ disco %s eliminado" % f)
     if o.sueltos_borrables and not pendientes_d:
         print("  Los discos que quedan sueltos, si no los necesita, puede borrarlos con:")
@@ -251,6 +310,13 @@ def comprobar_conflictos(o, solo_detectar=False):
                    + (remedio_examen(o) if o.examen else
                       "Elija otro nombre de máquina (o de disco, con --disco), u otro --prefijo."))
 
+    # Si la orden construye una imagen base GlusterFS, al empezar solo se elimina
+    # lo que estorba para construirla
+    base = base_que_se_construye(o)
+    ahora_d, ahora_f = dominios, ficheros
+    if base and o.limpiar:
+        ahora_d, ahora_f = lo_que_estorba(o, base, dominios, ficheros)
+
     # En la pasada previa a la descarga solo se avisa; con --limpiar, la
     # eliminación se hace en la pasada definitiva
     if solo_detectar and o.limpiar:
@@ -269,18 +335,14 @@ def comprobar_conflictos(o, solo_detectar=False):
         msg += "".join("\n       rm %s" % f for f in ficheros)
         msg += ("\n  b) Repetir el comando añadiendo --limpiar, que elimina exactamente eso y "
                 "nada más.")
-        if o.cluster and not o.base_opt and disco_base_cluster(o) in ficheros:
+        # Si la máquina de la base sigue ahí, su disco no llegó a quedar bien
+        if o.cluster and base and base[1] in ficheros and base[0] not in dominios:
             msg += "\n  c) Reutilizar la imagen base que ya tiene, sin volver a construirla:"
             msg += "\n       %s %s--gluster-cluster --base %s" % (
                 orden_provision(), prefijo_en_orden(o), os.path.basename(disco_base_cluster(o)))
             msg += "\n     (añada --limpiar si además existen los nodos)"
         fallar(21, msg)
 
-    # Lo que estorba para construir la base nueva (el dominio con su nombre y el
-    # disco provisional, restos de una construcción anterior) se elimina ya
-    base = base_que_se_construye(o)
-    ahora_d = [d for d in dominios if not base or d == base[0]]
-    ahora_f = [f for f in ficheros if not base or f == disco_provisional(base[1])]
     luego_d = [d for d in dominios if d not in ahora_d]
     luego_f = [f for f in ficheros if f not in ahora_f]
 
@@ -293,6 +355,9 @@ def comprobar_conflictos(o, solo_detectar=False):
     if luego_d or luego_f:
         print("  (se eliminan cuando la base nueva esté lista: si no llega a estarlo, se "
               "conservan)")
+        if ahora_d or ahora_f:
+            print("  (menos estos, que se eliminan al empezar: %s)"
+                  % ", ".join(ahora_d + [os.path.basename(f) for f in ahora_f]))
     avisar_discos_sueltos(o, dominios, ficheros)
     if o.examen and nodos_con_instantanea(o, dominios):
         print("Sus cuatro nodos tienen la instantánea %s. Para dejarlos como recién creados"

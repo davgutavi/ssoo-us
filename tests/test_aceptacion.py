@@ -27,6 +27,8 @@ class TestArnes(unittest.TestCase):
                                    leer(os.path.join(ACEPTACION, "examen.bats")), re.M)
         cls.de_marcha_atras = re.findall(r'^@test "(.*)" \{$',
                                          leer(os.path.join(ACEPTACION, "marcha-atras.bats")), re.M)
+        cls.de_base_nueva = re.findall(r'^@test "(.*)" \{$',
+                                       leer(os.path.join(ACEPTACION, "base-nueva.bats")), re.M)
         cls.de_simultaneas = re.findall(r'^@test "(.*)" \{$',
                                         leer(os.path.join(ACEPTACION, "simultaneas.bats")), re.M)
         cls.del_registro = re.findall(r'^@test "(.*)" \{$',
@@ -56,6 +58,10 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(len(self.de_marcha_atras), 15)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_marcha_atras))
 
+    def test_los_de_la_base_nueva(self):
+        self.assertEqual(len(self.de_base_nueva), 10)
+        self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_base_nueva))
+
     def test_los_de_ejecuciones_simultaneas(self):
         self.assertEqual(len(self.de_simultaneas), 10)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_simultaneas))
@@ -82,7 +88,7 @@ class TestArnes(unittest.TestCase):
         self.assertEqual(set(fases), set(self.nombres) | set(self.del_asistente)
                          | set(self.de_silo_red) | set(self.de_espera)
                          | set(self.de_examen) | set(self.de_marcha_atras)
-                         | set(self.de_simultaneas) | set(self.del_registro))
+                         | set(self.de_base_nueva) | set(self.de_simultaneas) | set(self.del_registro))
 
     def test_envoltorio(self):
         envoltorio = os.path.join(ACEPTACION, "ssoo-us-provision")

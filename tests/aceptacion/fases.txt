@@ -278,3 +278,13 @@
 3	ssoo-us si libvirt está creando otra máquina a la vez: lo reintenta y la crea
 2	ssoo-us si libvirt sigue ocupado en los 5 intentos: error 38 y lo deshace
 2	ssoo-us con Ctrl+C mientras espera para reintentar: lo deshace y termina con 130
+4	ssoo-us --limpiar con nodos que son copia de la base provisional: error 21, no elimina nada y dice cómo seguir
+4	ssoo-us --limpiar con una base provisional y el disco de un nodo ilegible: error 21 y no elimina nada
+4	ssoo-us --limpiar tras un error 71: el disco de la base a medias se elimina al empezar, con su máquina
+4	ssoo-us --limpiar con la máquina de la base definida y nodos copia de su disco: lo conserva hasta tener la nueva
+4	ssoo-us --limpiar y se hace una copia de la base anterior mientras se construye la nueva: error 21, conserva todo
+4	ssoo-us --examen-glusterfs y otra máquina pasa a usar un disco mientras se construye la base: error 21, conserva todo
+4	ssoo-us --limpiar y un nodo pasa a tener sus discos fuera del silo mientras se construye la base: error 21, conserva todo
+4	ssoo-us --limpiar y se elimina un nodo en otra terminal mientras se construye la base: sigue y lo crea todo
+4	ssoo-us --limpiar y la base anterior desaparece antes de construir la nueva: la nueva no se pierde
+4	ssoo-us --limpiar y no puede eliminar lo anterior: no propone la base provisional para --base

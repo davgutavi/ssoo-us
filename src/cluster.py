@@ -149,7 +149,10 @@ def crear_base_gluster(o, vm, host, disco):
     con ese nombre (--limpiar la eliminará cuando esta esté lista), se construye
     en un disco provisional; con ella lista, se elimina lo que --limpiar dejó
     para ese momento y el disco pasa a su nombre."""
-    nueva = disco_provisional(disco) if os.path.lexists(disco) else disco
+    # Si la anterior está entre lo que se va a eliminar, el nombre es el provisional
+    # aunque en este momento ya no exista: con el definitivo se eliminaría la nueva
+    nueva = (disco_provisional(disco) if disco in o.eliminar_con_la_base[1]
+             or os.path.lexists(disco) else disco)
     crear_maquina(o, vm, host, "", "gluster", nueva, o.base_img)
 
     # Para una base no vale «se da por terminada»: si no se puede consultar
@@ -203,6 +206,7 @@ def crear_base_gluster(o, vm, host, disco):
     o.base_conservada = nueva
 
     # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
+    comprobar_aplazado(o)
     dominios, ficheros = o.eliminar_con_la_base
     if dominios or ficheros:
         print("→ Base lista; se elimina lo que había antes:")
