@@ -165,12 +165,13 @@ def pasos_rehacer_provision(maquina):
     if CONTEXTO.get("de_provision") == "cluster":
         pasos = ["Es un nodo del clúster GlusterFS que creó ssoo-us provision: no se "
                  "rehace solo. Con --limpiar, provision elimina y vuelve a crear los "
-                 "cuatro nodos (server1 a server4): se pierde lo que haya en sus discos.",
+                 "cuatro nodos (server1 a server4): se pierde lo que haya en sus discos, "
+                 "con sus instantáneas.",
                  "$ " + _orden_con_limpiar(orden or "ssoo-us provision --gluster-cluster")]
     else:
         pasos = ["La creó ssoo-us provision: vuélvala a crear con la misma orden y "
-                 "--limpiar, que la elimina con sus discos y la crea de nuevo (la imagen "
-                 "base no se toca)."]
+                 "--limpiar, que la elimina y la crea de nuevo: se pierde lo que haya en sus "
+                 "discos, con sus instantáneas (la imagen base no se toca)."]
         if orden:
             pasos.append("$ " + _orden_con_limpiar(orden))
         else:

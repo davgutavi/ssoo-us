@@ -203,13 +203,27 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                 seccion=sec))
         problemas_ud = [r for r in comprobar_user_data(aplicado, clave)
                         if r.estado in (ERROR, AVISO)]
+        if CONTEXTO.get("de_provision"):
+            # La clave se compara abajo, con la que hay en la máquina: se puede
+            # añadir sin volver a crearla
+            problemas_ud = [r for r in problemas_ud if r.fallo != "B5"]
         rs += _con_prefijo(problemas_ud, "En el user-data que se aplicó, ")
 
     # La clave que quedó en la máquina
     claves_ruta = "/home/administrador/.ssh/authorized_keys"
     if claves_ruta in archivos:
         texto = archivos[claves_ruta]
-        if texto is None:
+        if texto is None and CONTEXTO.get("de_provision"):
+            arreglo, seccion = pasos_anadir_clave_apagada(
+                nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+            rs.append(error("En la máquina, administrador no tiene authorized_keys",
+                            fallo="B5",
+                            detalle=["Solo se ha leído el disco del sistema. Si /home está en "
+                                     "otro disco o volumen, la clave puede estar bien allí: "
+                                     "arranque la máquina y pruebe antes a entrar."],
+                            efecto="«Permission denied (publickey)».",
+                            arreglo=arreglo, seccion=seccion))
+        elif texto is None:
             rs.append(error("En la máquina, administrador no tiene authorized_keys",
                             fallo="B5", efecto="«Permission denied (publickey)».",
                             arreglo=pasos_rehacer(
@@ -226,6 +240,16 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
                                   "compararla"))
             elif any(c.blob == clave.blob for c in instaladas):
                 rs.append(ok("La máquina tiene su clave de ~/.ssh/id_rsa.pub"))
+            elif CONTEXTO.get("de_provision"):
+                arreglo, seccion = pasos_anadir_clave_apagada(
+                    nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+                rs.append(error(
+                    "La máquina no tiene su clave de ~/.ssh/id_rsa.pub", fallo="B5",
+                    detalle=(["En la máquina: %s" % c.describir() for c in instaladas]
+                             or ["En la máquina: ninguna clave"])
+                    + ["id_rsa.pub:    %s" % clave.describir()],
+                    efecto="«Permission denied (publickey)».",
+                    arreglo=arreglo, seccion=seccion))
             elif en_aplicado:
                 # Visto en avantasia (6-nov): con el mismo instance-id, cloud-init
                 # guarda el user-data nuevo pero no vuelve a instalar las claves

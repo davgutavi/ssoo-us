@@ -99,7 +99,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
                                     ping=True, ssh=RECHAZA, disco=disco)
 
     @staticmethod
-    def disco_de(silo, netplan=None):
+    def disco_de(silo, netplan=None, **cambios_de_la_prueba):
         """Lo que guestfish lee en el disco de un nodo de provision: dos instancias
         (la de la base y la suya) y el user-data de su carpeta."""
         carpeta = os.path.join(silo, "cloudinit-alu0000-server2")
@@ -108,6 +108,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
                        "/var/lib/cloud/data/status.json": ESTADO}
         if netplan is not None:
             cambios["/etc/netplan/50-cloud-init.yaml"] = netplan
+        cambios.update(cambios_de_la_prueba)
         return (disco_bueno(**cambios),
                 ["alu0000-gluster-base-20261215095000", "alu0000-server2-20261215100000"], None)
 
@@ -116,6 +117,76 @@ class TestMaquinaDeProvision(unittest.TestCase):
         _, salida, _ = self.revisar(activo=False, disco=self.disco_de)
         self.assertNotIn("instance-id distintos", salida)
         self.assertNotIn("D2", salida)
+
+    def revisar_clave(self, authorized_keys, user_data=None, **kw):
+        """La revisión de una máquina apagada con ese authorized_keys en su disco."""
+        cambios = {"/home/administrador/.ssh/authorized_keys": authorized_keys}
+        if user_data is not None:
+            cambios["/var/lib/cloud/instance/user-data.txt"] = user_data
+        _, salida, _ = self.revisar(activo=False, ficha=FICHA_SUELTA, es_nodo=False,
+                                    disco=lambda silo: self.disco_de(silo, **cambios), **kw)
+        return " ".join(salida.split())
+
+    def comprobar_que_anade_la_clave(self, salida):
+        self.assertIn("No hace falta volver a crear la máquina", salida)
+        self.assertIn("virsh start alu0000-server2", salida)
+        self.assertIn("virsh console alu0000-server2", salida)
+        self.assertIn(">> /home/administrador/.ssh/authorized_keys", salida)
+        self.assertNotIn("--limpiar", salida)
+        self.assertNotIn("no ha vuelto a aplicar", salida)
+        self.assertLess(salida.index("virsh start alu0000-server2"),
+                        salida.index("virsh console alu0000-server2"))
+
+    @necesita_yaml
+    def test_sin_ninguna_clave_se_anade_sin_volver_a_crearla(self):
+        salida = self.revisar_clave("")
+        self.comprobar_que_anade_la_clave(salida)
+        self.assertIn("En la máquina: ninguna clave", salida)
+
+    @necesita_yaml
+    def test_con_otra_clave_se_anade_sin_volver_a_crearla(self):
+        # La que lleva el user-data es la de ahora: alguien ha cambiado authorized_keys
+        salida = self.revisar_clave(Claves.publica("portatil") + "\n")
+        self.comprobar_que_anade_la_clave(salida)
+        self.assertIn("alu0000@portatil", salida)
+
+    @necesita_yaml
+    def test_clave_regenerada_se_anade_sin_volver_a_crearla(self):
+        # La máquina y los archivos de provision llevan la anterior
+        portatil = Claves.publica("portatil")
+
+        def disco(silo):
+            user_data = USER_DATA.format(clave=portatil)
+            escribir(os.path.join(silo, "cloudinit-alu0000-server2", "cip-user.yaml"), user_data)
+            return self.disco_de(silo, **{
+                "/home/administrador/.ssh/authorized_keys": portatil + "\n"})
+        _, salida, _ = self.revisar(activo=False, ficha=FICHA_SUELTA, es_nodo=False, disco=disco)
+        salida = " ".join(salida.split())
+        self.comprobar_que_anade_la_clave(salida)
+        self.assertEqual(salida.count("[B5]"), 1)         # y no se dice dos veces
+
+    @necesita_yaml
+    def test_sin_authorized_keys_se_anade_sin_volver_a_crearla(self):
+        salida = self.revisar_clave(None)
+        self.comprobar_que_anade_la_clave(salida)
+        # Con /home en otro disco (boletín 2) puede estar bien: aquí no se ve
+        self.assertIn("Si /home está en otro disco", salida)
+        self.assertLess(salida.index("Si /home está en otro disco"),
+                        salida.index("virsh start alu0000-server2"))
+
+    @necesita_yaml
+    def test_la_contrasena_de_root_segun_su_user_data(self):
+        con_root = (USER_DATA.format(clave=Claves.publica("sin_frase"))
+                    + "chpasswd:\n  users:\n    - name: root\n      password: %s\n"
+                    % cd.PASS_CONSOLA)
+        salida = self.revisar_clave("", con_root)
+        self.assertIn("la contraseña es %s" % cd.PASS_CONSOLA, salida)
+        self.assertNotIn("procedimiento R", salida)
+        # Creada con --no-root: antes de arrancarla hay que dársela
+        salida = self.revisar_clave("")
+        self.assertIn("procedimiento R", salida)
+        self.assertLess(salida.index("procedimiento R"),
+                        salida.index("virsh start alu0000-server2"))
 
     @necesita_yaml
     def test_con_ip_por_dhcp(self):
@@ -221,6 +292,12 @@ class TestPasosRehacer(unittest.TestCase):
 
     def tearDown(self):
         cd.CONTEXTO.clear()
+
+    def test_avisa_de_lo_que_se_pierde(self):
+        for tipo in ("suelta", "cluster"):
+            cd.CONTEXTO.update(uvus="alu0000", maquina="server1", de_provision=tipo)
+            pasos = " ".join(cd.pasos_rehacer())
+            self.assertIn("se pierde lo que haya en sus discos, con sus instantáneas", pasos, tipo)
 
     def test_de_una_maquina_del_manual(self):
         cd.CONTEXTO.update(uvus="alu0000", maquina="server1")

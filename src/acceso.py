@@ -209,6 +209,12 @@ def root_en_la_consola(dominio):
     el manual no le dan ninguna. Devuelve "conocida" (es PASS_CONSOLA),
     "otra", "no" o None (no se sabe). La contraseña no se muestra nunca."""
     texto, _ = leer_por_agente(dominio, USER_DATA_EN_LA_MAQUINA)
+    return root_en_el_user_data(texto)
+
+
+def root_en_el_user_data(texto):
+    """Lo de root_en_la_consola, con el texto de ese user-data (None: no se ha
+    podido leer)."""
     if texto is None or yaml is None:
         return None
     try:
@@ -232,6 +238,10 @@ def root_en_la_consola(dominio):
     if not claves:
         return "no"
     return "conocida" if claves[-1] == PASS_CONSOLA else "otra"
+
+
+SIN_CLAVE_PROPIA = ("cree su pareja de claves con ssh-keygen; después tendrá que añadir la "
+                    "pública a la máquina como explica el manual.")
 
 
 def antes_dar_contrasena(root):
@@ -266,18 +276,30 @@ def pasos_anadir_clave(dominio, clave, ip, root):
     return pasos, None
 
 
+def pasos_anadir_clave_apagada(dominio, clave, ip, user_data):
+    """(pasos, sección) de pasos_anadir_clave para una máquina apagada, que hay
+    que arrancar antes. user_data: el que se leyó en su disco, o None."""
+    if clave is None:
+        return SIN_CLAVE_PROPIA, "faq-publickey"
+    root = root_en_el_user_data(user_data)
+    pasos, seccion = pasos_anadir_clave(dominio, clave, ip, root)
+    # Si root no tiene contraseña, antes hay que dársela con la máquina apagada
+    n = 2 if root in ("no", None) else 0
+    return (["No hace falta volver a crear la máquina."] + pasos[:n]
+            + ["Arranque la máquina, si está apagada:", "$ virsh start %s" % dominio]
+            + pasos[n:]), seccion
+
+
 def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
     """La clave que tiene administrador en la máquina, comparada con las suyas."""
     texto, problema = leer_por_agente(dominio, CLAVES_EN_LA_MAQUINA)
     suyas = claves_del_usuario(home)
     actual = suyas[0][1] if suyas and suyas[0][0] == "id_rsa.pub" else None
     root = root_en_la_consola(dominio) if problema != "sin agente" else None
-    sin_clave = ("cree su pareja de claves con ssh-keygen; después tendrá que añadir la "
-                 "pública a la máquina como explica el manual.")
     if texto is None:
         if problema == "no existe":
             pasos, seccion = (pasos_anadir_clave(dominio, actual, ip, root) if actual
-                              else (sin_clave, "faq-publickey"))
+                              else (SIN_CLAVE_PROPIA, "faq-publickey"))
             rs = [error("En la máquina, %s no tiene authorized_keys" % USUARIO_VM,
                         efecto="no se puede entrar por ssh con ninguna clave.",
                         arreglo=pasos, seccion=seccion)]
@@ -330,7 +352,7 @@ def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
                       arreglo=pasos or None, seccion=seccion)]
     if actual is None:
         return [error("No tiene la clave ~/.ssh/id_rsa.pub", fallo="B5", detalle=detalle,
-                      arreglo=sin_clave, seccion="faq-publickey")]
+                      arreglo=SIN_CLAVE_PROPIA, seccion="faq-publickey")]
     pasos, seccion = pasos_anadir_clave(dominio, actual, ip, root)
     return [error("La máquina no tiene ninguna de sus claves", fallo="B5", detalle=detalle,
                   efecto="ssh contesta «Permission denied (publickey)». Lo más probable: "
