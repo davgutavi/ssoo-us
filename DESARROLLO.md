@@ -274,8 +274,8 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 13 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
-`examen.bats`, los 15 de `marcha-atras.bats`, los 7 de `simultaneas.bats` y los 8 de
+`asistente.bats`, los 14 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
+`examen.bats`, los 15 de `marcha-atras.bats`, los 10 de `simultaneas.bats` y los 8 de
 `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -497,7 +497,10 @@ tests heredados.
   de disco (`/proc/pressure/io`, `some avg60`), por encima del 30 %. Con
   `--gluster-cluster` y `--examen-glusterfs` (salvo con `--dry-run`) se avisa
   antes de la confirmación (`avisar_carga`) y el
-  error 70 da las cifras (`consejo_carga`); solo avisa, nunca impide seguir. Si
+  error 70 da las cifras (`consejo_carga`). Al agotarse una espera se vuelve a
+  mirar (`nota_carga`: el aviso de `esperar_maquinas` y el error 72 de las que no
+  terminan a tiempo), porque el disco puede saturarse después de empezar. Solo
+  avisa, nunca impide seguir. Si
   no se puede leer, no dice nada (en el Mac no hay `/proc`). Los umbrales están
   sin calibrar con datos de los servidores. Lo comprueba
   `tests/test_provision_carga.py`.
@@ -564,7 +567,7 @@ tests heredados.
   (`se_ha_parado`, `o.paradas`). `ci-provision` sigue hasta agotar `WAIT_TIMEOUT`
   y dice «Puede que siga(n) instalando paquetes». Vale para las dos esperas: a
   cloud-init (`esperar_maquinas`) y a que responda tras el arranque final
-  (`reiniciar_en_frio`).
+  (`reiniciar_en_frio`, que solo da por reiniciadas las que responden).
   - Solo se pregunta por `virsh domstate` cuando el agente no da la IP. Cuentan
     `shut off` y `crashed`. Si `domstate` falla, solo se da por eliminada si
     libvirt contesta con la lista de máquinas y ella no está: un fallo puntual no
@@ -678,6 +681,13 @@ tests heredados.
   mismas y en el mismo orden. Lo comprueban `test_provision_gestion.py`
   (`TestSiLibvirtOQemuImgFallan`) y dos tests de `silo-red.bats` (con
   `MOCK_FALLA=domblklist` y con un disco en 0000).
+
+- **Los discos que `--limpiar` deja sueltos se dicen** (`avisar_discos_sueltos`,
+  en `limpieza.py`): los del silo conectados a las máquinas que se eliminan y que
+  no están entre los que se van a crear. No se eliminan, porque `--limpiar`
+  promete eliminar solo lo que estorba. La orden `rm` lleva los que admite
+  `filtrar_borrables`; si no se puede comprobar, se dicen sin la orden. Lo
+  comprueban `test_provision_gestion.py` y un test de `silo-red.bats`.
 
 - **Eliminar una máquina con estado guardado.** `ci-provision` elimina las
   máquinas con `virsh undefine --snapshots-metadata`, que libvirt rechaza si la
@@ -970,16 +980,25 @@ en el apartado siguiente).
   tamaño, porque `provision` parte de la imagen noble, de `gluster-base.qcow2` o
   de la de `--base`), la RAM ni las vCPU, ni la orden de `virt-install`; los
   archivos de cloud-init se buscan en su carpeta, y de ahí salen también la IP
-  (sin `cip-net.yaml`, la toma por DHCP: solo de las tablas ARP) y el
+  (sin `cip-net.yaml`, la toma por DHCP: solo de las tablas ARP; `acceso` la usa
+  si no la dan el DHCP, ARP ni el agente, como en modo de emergencia) y el
   instance-id. En el disco por dentro, varios instance-id no son el D2 (los
   cambia `provision` para personalizar cada copia), y sin IP fija la red es la
-  de DHCP. Lo demás (estado, red, puerto 22, SSH, la clave y el user-data
-  aplicados) se revisa igual. `pasos_rehacer` no da en ellas los pasos del
+  de DHCP. Si a la máquina le falta la clave del alumno, se dan los pasos de
+  `acceso` para añadirla (`pasos_anadir_clave_apagada`), no los de volver a
+  crearla: provision la dejó funcionando, así que se ha cambiado después, y
+  puede tener trabajo del alumno. Lo demás (estado, red, puerto 22, SSH y el
+  user-data aplicado) se revisa igual. `pasos_rehacer` no da en ellas los pasos del
   manual (`virsh undefine --remove-all-storage` y crearla desde la imagen noble
   romperían un nodo), sino la orden de su ficha con `--limpiar` y sin `--si`
   (para que se confirme antes de eliminar), y en un nodo avisa de que rehace los
   cuatro; con `--antes`, tampoco se aconseja borrar su disco ni eliminarla a
   mano. Tests en `test_diagnosis_provision.py`.
+- **Los discos que faltan** (`comprobar_discos_que_faltan`, en
+  `diagnosis_acceso.py`). `diagnosis` y, con la máquina apagada, `acceso` miran
+  si existen todos los discos conectados: con uno que falte, `virsh start`
+  falla. Si no se puede mirar (permisos), no se da por ausente. Se propone
+  `virsh detach-disk --config`, salvo si falta el del sistema.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

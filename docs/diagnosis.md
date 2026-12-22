@@ -53,7 +53,8 @@ Según la situación, hace una de dos revisiones:
 - **Con la máquina ya creada**, en cinco bloques:
   1. **Máquina y red:** si está encendida, si está conectada a su red, cómo es
      su red, su IP y si responde en ella (ping y puerto 22).
-  2. **Disco:** su formato, su tamaño y la imagen de la que depende y, con la
+  2. **Disco:** si falta alguno de los discos conectados (la máquina no
+     arrancaría), su formato, su tamaño y la imagen de la que depende y, con la
      máquina apagada, lo que cloud-init dejó escrito en él: el usuario, la clave
      y la red que configuró, y sus errores.
   3. **Claves SSH y acceso:** sus claves y si `ssh` puede entrar, y por qué no.

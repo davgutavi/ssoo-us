@@ -310,8 +310,10 @@ delante (`SU_USUARIO-server1`). `ssoo-us acceso -h` da todas las opciones.
 
 Con la máquina encendida, mira por orden:
 
-1. **La máquina y su red:** si está encendida, su IP, si responde y si el
-   puerto 22 está abierto.
+1. **La máquina y su red:** si está encendida (y, si está apagada, si le falta
+   algún disco para arrancar), su IP, si responde y si el puerto 22 está abierto.
+   La IP fija de una máquina de `ssoo-us provision` la encuentra también en modo
+   de emergencia.
 2. **Lo que dice `ssh`** al entrar con su clave, y qué significa:
    `REMOTE HOST IDENTIFICATION HAS CHANGED`, la clave privada con permisos
    demasiado abiertos, o `Permission denied (publickey)`.

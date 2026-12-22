@@ -224,7 +224,9 @@ IP.
 > errores, la espera se agota o, con `--examen-glusterfs`, algún nodo se queda sin
 > la instantánea), la orden termina con el [error 72](#codigos), que enumera las
 > máquinas afectadas y qué le pasa a cada una. Antes muestra el resumen y guarda
-> la ficha de las que siguen existiendo, y lo creado se conserva. Con `--no-wait`,
+> la ficha de las que siguen existiendo, y lo creado se conserva. Si la espera se
+> agota y el servidor está muy cargado, se lo dice: puede que la máquina solo
+> necesite más tiempo. Con `--no-wait`,
 > o si la máquina responde y no se ha podido consultar cloud-init (se da por
 > terminada), termina sin error.
 
@@ -261,6 +263,11 @@ lista y le pide confirmación por teclado. Y si uno de esos discos lo está usan
 cualquier otra máquina del servidor, o es la imagen base de otras copias, no lo
 borra: se detiene y se lo explica. Tampoco toca una máquina que se llame como
 las suyas pero tenga sus discos fuera de su silo (puede ser de otro usuario).
+
+Si la máquina que elimina tenía más discos que la que va a crear (por ejemplo,
+seis discos extra y ahora ninguno), los que sobran no se eliminan: se lo dice
+junto a la lista, con la orden `rm` para borrarlos si no los necesita. Con
+`--listar` los verá como «disco suelto».
 
 Si la orden construye una imagen base GlusterFS (`--glusterfs`, o
 `--gluster-cluster` sin `--base`), lo que hay que eliminar lo elimina cuando la

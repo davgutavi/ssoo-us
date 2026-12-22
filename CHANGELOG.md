@@ -34,6 +34,25 @@ Varios alumnos creando máquinas a la vez:
   lo consigue, termina con el error 38, que explica que es pasajero y que basta
   con repetir la orden.
 
+`provision`:
+
+- Con `--limpiar`, si la máquina anterior tenía más discos que la nueva, dice
+  cuáles quedan sueltos en el silo y da la orden para borrarlos. No los elimina.
+- Si se agota la espera y el servidor está muy cargado, lo dice con sus cifras,
+  en el aviso y en el error 72.
+- Tras el arranque final, «✔ … reiniciada» sale solo para las máquinas que
+  vuelven a responder.
+
+`diagnosis` y `acceso`:
+
+- En una máquina creada con `provision` que no tiene su clave (por ejemplo,
+  porque la ha regenerado), `diagnosis` da los pasos para añadirla sin volver a
+  crear la máquina. Cuando sí hay que crearla de nuevo, dice qué se pierde.
+- Si falta alguno de los discos de la máquina, `diagnosis` y `acceso` dicen cuál
+  y cómo volver a arrancarla. En `diagnosis` es un `ERROR` (código 1).
+- `acceso` encuentra la IP fija de una máquina creada con `provision` aunque
+  esté en modo de emergencia.
+
 ## 1.8.0 (2026-12-17)
 
 `provision`:
