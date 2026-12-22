@@ -694,8 +694,9 @@ cloudinit-SU_USUARIO-server1/
  └── cip-net.yaml                 solo si hay IP estática
 ```
 
-La carpeta de una imagen base GlusterFS tiene además `base-en-construccion`, con
-el que `ssoo-us provision` reconoce una base que no llegó a quedar lista.
+Mientras se construye una imagen base GlusterFS, su carpeta tiene además el fichero
+`base-en-construccion`. Si la construcción falla y la máquina se conserva, con él
+`ssoo-us provision` reconoce que esa base no llegó a quedar lista.
 
 Además, `ssoo-us provision` deja en el silo un fichero oculto, `.ssoo-us.lock`,
 con el que una orden que crea o elimina máquinas sabe si hay otra en marcha

@@ -277,7 +277,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 14 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
-`examen.bats`, los 15 de `marcha-atras.bats`, los 16 de `base-nueva.bats`, los 10 de
+`examen.bats`, los 15 de `marcha-atras.bats`, los 18 de `base-nueva.bats`, los 10 de
 `simultaneas.bats` y los 8 de `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -482,8 +482,8 @@ tests heredados.
   `o.eliminar_con_la_base`. El disco con el nombre definitivo se elimina también al
   empezar si es el de una base a medias y no depende nada de él: sin su dominio,
   parecería buena. Para saberlo, `crear_base_gluster` deja en la carpeta cloud-init
-  el fichero `base-en-construccion` con el UUID del dominio, que se elimina cuando la
-  base está lista; si sigue definido uno con ese UUID, no llegó a estarlo
+  el fichero `base-en-construccion` con el UUID del dominio, y lo borra cuando la
+  base está lista; si sigue definido un dominio con ese UUID, no llegó a estarlo
   (`es_base_a_medias`). El disco de una máquina normal con ese nombre, o de una base
   hecha a mano, se aplaza como los demás. Lo aplazado puede
   acabar conservándose, así que `lo_que_estorba` lo cuenta como lo que se
