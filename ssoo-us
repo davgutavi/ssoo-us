@@ -2673,7 +2673,9 @@ def reiniciar_en_frio(o, vms):
         if vm in o.paradas:
             continue
         if on_reboot_vivo(vm) == "restart":
-            if o.examen:
+            if vm in pendientes:
+                pass        # no responde: ya lo ha dicho el aviso
+            elif o.examen:
                 print("✔ %s reiniciada con su configuración definitiva." % vm)
             else:
                 print("✔ %s reiniciada: ya puede reiniciarla desde dentro y tomar instantáneas."

@@ -401,6 +401,24 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
         self.assertEqual(o.paradas["alu0000-server1"], "eliminada")
         self.assertEqual(err.getvalue().count("ya no es la máquina que ha creado esta orden"), 1)
 
+    def test_solo_da_por_reiniciadas_las_que_vuelven_a_responder(self):
+        o = self.s.o
+        vms = ["alu0000-server1", "alu0000-server2"]
+        o.esperas.update(WAIT_TIMEOUT=0, POLL_SECS=0)
+        for examen in (False, True):
+            o.examen = examen
+            with mock.patch.multiple(
+                    su, sustituida=lambda o, vm: False, virsh=lambda *a: (0, "", ""),
+                    virsh_ok=lambda *a: True, esperar_apagada=lambda o, vm: True,
+                    obtener_ip_agente=lambda vm: "192.168.7.2" if vm == vms[0] else "",
+                    se_ha_parado=lambda o, vm: False, on_reboot_vivo=lambda vm: "restart"), \
+                    contextlib.redirect_stdout(io.StringIO()) as salida, \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(su.reiniciar_en_frio(o, vms), vms[:1])
+            self.assertIn("✔ alu0000-server1 reiniciada", salida.getvalue())
+            self.assertNotIn("✔ alu0000-server2", salida.getvalue())
+            self.assertIn("no han vuelto a responder en 0s: alu0000-server2", err.getvalue())
+
     def test_la_espera_mira_el_uuid_antes_que_nada(self):
         o = self.s.o
         o.uuids["alu0000-server1"] = "uuid-de-esta"
