@@ -453,6 +453,18 @@ def comprobar_entrada(dominio, ip, home, esperado):
     return rs, False, False
 
 
+def ip_fija_de_provision(conn, uvus, home, nombre):
+    """La IP fija con la que ssoo-us provision creó la máquina, o None."""
+    if not nombre.startswith(uvus + "-"):
+        return None
+    try:
+        silo = silo_del_alumno(leer_silos(conn), uvus, home, home)
+    except Exception:
+        silo = os.path.join(home, "imagenesMV")
+    carpeta = marcar_de_provision(silo, uvus, nombre[len(uvus) + 1:], home)
+    return _ip_de_network_config(carpeta, "cip-net.yaml") if carpeta else None
+
+
 def revisar_acceso(conn, uvus, home, nombre, ip_forzada=None):
     """El informe de «ssoo-us acceso NOMBRE»."""
     informe = Informe()
@@ -493,6 +505,9 @@ def revisar_acceso(conn, uvus, home, nombre, ip_forzada=None):
                              (lambda d: ip_por_agente(m.nombre), "de su agente QEMU")):
         if ip is None:
             ip, origen = buscar(dominio), de_donde
+    if ip is None:
+        # En modo de emergencia no la dan ni el DHCP, ni ARP, ni el agente
+        ip, origen = ip_fija_de_provision(conn, uvus, home, m.nombre), "la fija con la que se creó"
     rechazada = False
     if ip is None:
         informe.bloque("Red", [error(

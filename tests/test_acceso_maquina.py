@@ -182,6 +182,40 @@ class TestRed(Acceso):
         texto = self.textos(self.revisar([self.encendida(lease=None)]))
         self.assertIn("IP 192.168.7.150 (de su agente QEMU)", texto)
 
+    def de_provision(self, ip="192.168.7.2"):
+        """Los archivos de cloud-init que deja ssoo-us provision en el silo."""
+        carpeta = os.path.join(self.home, "imagenesMV", "cloudinit-" + DOMINIO)
+        os.makedirs(carpeta)
+        escribir(os.path.join(carpeta, "cip-user.yaml"), USER_DATA_PROVISION)
+        if ip:
+            escribir(os.path.join(carpeta, "cip-net.yaml"),
+                     "version: 2\nethernets:\n  enp1s0:\n    addresses:\n      - %s/24\n" % ip)
+        self.addCleanup(cd.CONTEXTO.clear)
+
+    @necesita_yaml
+    def test_ip_fija_en_modo_de_emergencia(self):
+        # Ni el DHCP, ni las tablas ARP, ni el agente la saben
+        self.de_provision()
+        informe = self.revisar([fl.Dominio(DOMINIO, activo=True)], agente=Agente(responde=False),
+                               puerto="rechazado")
+        texto = self.textos(informe)
+        self.assertIn("IP 192.168.7.2 (la fija con la que se creó)", texto)
+        self.assertIn("modo de emergencia", texto)
+        self.assertNotIn("No se encuentra la IP", texto)
+
+    @necesita_yaml
+    def test_la_ip_que_se_ve_manda_sobre_la_fija(self):
+        self.de_provision()
+        texto = self.textos(self.revisar([self.encendida(lease=None, arp="192.168.7.77")]))
+        self.assertIn("IP 192.168.7.77", texto)
+        self.assertNotIn("192.168.7.2 ", texto)
+
+    @necesita_yaml
+    def test_de_provision_sin_ip_fija(self):
+        self.de_provision(ip=None)
+        informe = self.revisar([fl.Dominio(DOMINIO, activo=True)], agente=Agente(responde=False))
+        self.assertIn("No se encuentra la IP de la máquina", self.textos(informe))
+
     def test_ip_indicada(self):
         texto = self.textos(self.revisar([self.encendida()], ip=cd.ipaddress.ip_address(
             "192.168.7.9")))
