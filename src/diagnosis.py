@@ -401,6 +401,7 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
         return rs + [error("No existe el disco de la máquina", fallo="B3",
                            efecto="la máquina no puede arrancar.",
                            arreglo=pasos_rehacer(), seccion="instanciar")]
+    rs += comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
     por_fuera, falta_respaldo = comprobar_disco_cow(disco, None,
                                                     existe_maquina=True)
     rs += por_fuera

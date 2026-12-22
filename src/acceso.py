@@ -470,7 +470,8 @@ def revisar_acceso(conn, uvus, home, nombre, ip_forzada=None):
     m = Maquina(dominio)
     corto = m.nombre[len(uvus) + 1:] if m.nombre.startswith(uvus + "-") else m.nombre
     if m.apagada:
-        informe.bloque("Máquina", [error(
+        # virsh start fallaría: antes, los discos que falten
+        informe.bloque("Máquina", comprobar_discos_que_faltan(m, corto) + [error(
             "La máquina %s está apagada" % m.nombre,
             arreglo=["Arránquela, espere un minuto y vuelva a probar:",
                      "$ virsh start %s" % m.nombre])])

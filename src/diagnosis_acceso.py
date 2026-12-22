@@ -31,7 +31,8 @@ class Maquina:
         self.redes = [i.find("source").get("network")
                       for i in raiz.findall("devices/interface")
                       if i.get("type") == "network" and i.find("source") is not None]
-        self.discos = discos_de(dominio)
+        self.unidades = discos_y_unidades(dominio)
+        self.discos = [ruta for ruta, _ in self.unidades]
         self.iso_cloud_init = any(
             "cloudinit" in (d.find("source").get("file") or "")
             for d in raiz.findall("devices/disk")
@@ -52,6 +53,35 @@ class Maquina:
     @property
     def apagada(self):
         return self.estado == ESTADO_APAGADA
+
+
+def comprobar_discos_que_faltan(maquina, corto):
+    """Los discos conectados a la máquina que ya no existen: con uno que falte,
+    no arranca. Sin el primero, el del sistema, no hay nada que arrancar."""
+    faltan = [(ruta, unidad) for ruta, unidad in maquina.unidades if falta_el_disco(ruta)]
+    if not faltan:
+        return []
+    uno = len(faltan) == 1
+    arreglo = ["Si %s ha movido o cambiado de nombre, %s a su sitio:"
+               % (("lo", "devuélvalo") if uno else ("los", "devuélvalos"))]
+    arreglo += [ruta for ruta, _ in faltan]
+    if maquina.unidades[0] in faltan:
+        arreglo += ["Si %s ha borrado, hay que volver a crear la máquina. Los pasos los da:"
+                    % ("lo" if uno else "los"), "$ ssoo-us diagnosis %s" % corto]
+    else:
+        arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
+                    "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
+                                         ("los", "Desconéctelos"))]
+        arreglo += ["$ virsh detach-disk %s %s --config" % (maquina.nombre, unidad or ruta)
+                    for ruta, unidad in faltan]
+        arreglo += ["Si el /etc/fstab de la máquina %s monta, arrancará en modo de emergencia: "
+                    "quite allí su línea." % ("lo" if uno else "los")]
+    return [error("Falta%s de la máquina: %s" % (
+                      " un disco" if uno else "n discos",
+                      ", ".join(os.path.basename(ruta) for ruta, _ in faltan)),
+                  fallo="B3",
+                  efecto="la máquina no puede arrancar («Cannot access storage file»).",
+                  arreglo=arreglo, seccion="instanciar")]
 
 
 def comprobar_maquina(maquina, uvus):

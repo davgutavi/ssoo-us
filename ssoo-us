@@ -8225,18 +8225,36 @@ def comprobar_disco_cow(disco, maquina, existe_maquina):
 
 def discos_de(dominio):
     """Trayectos (reales) de los discos de una máquina."""
+    return [ruta for ruta, _ in discos_y_unidades(dominio)]
+
+
+def discos_y_unidades(dominio):
+    """(trayecto real, unidad) de cada disco de una máquina: (…, "vdb")."""
     try:
         raiz = _xml(dominio)
     except Exception:
         return []
-    rutas = []
+    discos = []
     for d in raiz.findall("devices/disk"):
         if d.get("device") != "disk":
             continue
         fuente = d.find("source")
         if fuente is not None and fuente.get("file"):
-            rutas.append(_real(fuente.get("file")))
-    return rutas
+            destino = d.find("target")
+            discos.append((_real(fuente.get("file")),
+                           destino.get("dev") if destino is not None else None))
+    return discos
+
+
+def falta_el_disco(ruta):
+    """True solo si consta que no existe: si no se puede mirar, no se sabe."""
+    try:
+        os.stat(ruta)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def responde_ping(ip):
@@ -8420,7 +8438,8 @@ class Maquina:
         self.redes = [i.find("source").get("network")
                       for i in raiz.findall("devices/interface")
                       if i.get("type") == "network" and i.find("source") is not None]
-        self.discos = discos_de(dominio)
+        self.unidades = discos_y_unidades(dominio)
+        self.discos = [ruta for ruta, _ in self.unidades]
         self.iso_cloud_init = any(
             "cloudinit" in (d.find("source").get("file") or "")
             for d in raiz.findall("devices/disk")
@@ -8441,6 +8460,35 @@ class Maquina:
     @property
     def apagada(self):
         return self.estado == ESTADO_APAGADA
+
+
+def comprobar_discos_que_faltan(maquina, corto):
+    """Los discos conectados a la máquina que ya no existen: con uno que falte,
+    no arranca. Sin el primero, el del sistema, no hay nada que arrancar."""
+    faltan = [(ruta, unidad) for ruta, unidad in maquina.unidades if falta_el_disco(ruta)]
+    if not faltan:
+        return []
+    uno = len(faltan) == 1
+    arreglo = ["Si %s ha movido o cambiado de nombre, %s a su sitio:"
+               % (("lo", "devuélvalo") if uno else ("los", "devuélvalos"))]
+    arreglo += [ruta for ruta, _ in faltan]
+    if maquina.unidades[0] in faltan:
+        arreglo += ["Si %s ha borrado, hay que volver a crear la máquina. Los pasos los da:"
+                    % ("lo" if uno else "los"), "$ ssoo-us diagnosis %s" % corto]
+    else:
+        arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
+                    "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
+                                         ("los", "Desconéctelos"))]
+        arreglo += ["$ virsh detach-disk %s %s --config" % (maquina.nombre, unidad or ruta)
+                    for ruta, unidad in faltan]
+        arreglo += ["Si el /etc/fstab de la máquina %s monta, arrancará en modo de emergencia: "
+                    "quite allí su línea." % ("lo" if uno else "los")]
+    return [error("Falta%s de la máquina: %s" % (
+                      " un disco" if uno else "n discos",
+                      ", ".join(os.path.basename(ruta) for ruta, _ in faltan)),
+                  fallo="B3",
+                  efecto="la máquina no puede arrancar («Cannot access storage file»).",
+                  arreglo=arreglo, seccion="instanciar")]
 
 
 def comprobar_maquina(maquina, uvus):
@@ -9685,6 +9733,7 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
         return rs + [error("No existe el disco de la máquina", fallo="B3",
                            efecto="la máquina no puede arrancar.",
                            arreglo=pasos_rehacer(), seccion="instanciar")]
+    rs += comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
     por_fuera, falta_respaldo = comprobar_disco_cow(disco, None,
                                                     existe_maquina=True)
     rs += por_fuera
@@ -10286,7 +10335,8 @@ def revisar_acceso(conn, uvus, home, nombre, ip_forzada=None):
     m = Maquina(dominio)
     corto = m.nombre[len(uvus) + 1:] if m.nombre.startswith(uvus + "-") else m.nombre
     if m.apagada:
-        informe.bloque("Máquina", [error(
+        # virsh start fallaría: antes, los discos que falten
+        informe.bloque("Máquina", comprobar_discos_que_faltan(m, corto) + [error(
             "La máquina %s está apagada" % m.nombre,
             arreglo=["Arránquela, espere un minuto y vuelva a probar:",
                      "$ virsh start %s" % m.nombre])])

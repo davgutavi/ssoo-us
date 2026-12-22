@@ -140,6 +140,30 @@ class TestMaquina(Acceso):
         self.assertEqual(self.agente.ordenes, [])        # ni se intenta
         self.assertEqual(informe.codigo_salida(), 1)
 
+    def test_apagada_y_le_faltan_discos(self):
+        # virsh start fallaría: antes hay que devolverlos o desconectarlos
+        hay = os.path.join(self.home, "control2.qcow2")
+        escribir(hay, "")
+        falta = os.path.join(self.home, "control2-vdb.qcow2")
+        informe = self.revisar([fl.Dominio(DOMINIO, [hay, falta])])
+        texto = self.textos(informe)
+        self.assertIn("Falta un disco de la máquina: control2-vdb.qcow2", texto)
+        self.assertIn("virsh detach-disk %s vdb --config" % DOMINIO, texto)
+        self.assertLess(texto.index("detach-disk"), texto.index("virsh start %s" % DOMINIO))
+        self.assertEqual(informe.codigo_salida(), 1)
+
+    def test_apagada_y_le_falta_el_disco_principal(self):
+        # Desconectarlo no sirve: sin él no hay sistema que arrancar
+        informe = self.revisar([fl.Dominio(DOMINIO, [os.path.join(self.home, "control2.qcow2")])])
+        texto = self.textos(informe)
+        self.assertIn("Falta un disco de la máquina: control2.qcow2", texto)
+        self.assertNotIn("detach-disk", texto)
+        self.assertIn("ssoo-us diagnosis control2", texto)
+
+    def test_un_disco_que_no_se_puede_mirar_no_falta(self):
+        with mock.patch.object(cd.os, "stat", side_effect=PermissionError):
+            self.assertFalse(cd.falta_el_disco("/home/otro/imagenesMV/x.qcow2"))
+
     def test_en_pausa(self):
         texto = self.textos(self.revisar([fl.Dominio(DOMINIO, estado=3)]))
         self.assertIn("está en pausa", texto)

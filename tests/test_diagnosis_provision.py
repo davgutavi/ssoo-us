@@ -36,7 +36,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
 
     def nodo(self, home, nombre="server2", activo=True, ficheros=True,
              respaldo="gluster-base.qcow2", ficha=None, es_nodo=True, a_mano_despues=False,
-             ip_fija=True):
+             ip_fija=True, extras=()):
         """Un nodo del clúster como lo deja provision: su disco es copia de
         gluster-base.qcow2 (copia, a su vez, de la imagen noble), con 1024 MiB
         y 1 vCPU, sus ficheros en cloudinit-alu0000-NODO/ y ninguno suelto en
@@ -75,7 +75,9 @@ class TestMaquinaDeProvision(unittest.TestCase):
                 + (LINEA % MANUAL.replace("server1", nombre) if a_mano_despues else ""))
         if ficha:
             escribir(os.path.join(silo, "%s-ficha.txt" % nombre), ficha)
-        conn.dominios.append(fl.Dominio("alu0000-%s" % nombre, [disco], activo=activo,
+        conn.dominios.append(fl.Dominio("alu0000-%s" % nombre,
+                                        [disco] + [os.path.join(silo, e) for e in extras],
+                                        activo=activo,
                                         red="alu0000-red", memoria_kib=1048576, vcpus=1))
         return silo, conn
 
@@ -187,6 +189,25 @@ class TestMaquinaDeProvision(unittest.TestCase):
         self.assertIn("procedimiento R", salida)
         self.assertLess(salida.index("procedimiento R"),
                         salida.index("virsh start alu0000-server2"))
+
+    @necesita_yaml
+    def test_falta_un_disco_extra(self):
+        for activo in (False, True):
+            codigo, salida, _ = self.revisar(
+                activo=activo, disco=self.disco_de, ficha=FICHA_SUELTA, es_nodo=False,
+                extras=("server2-vdb.qcow2", "gluster-base.qcow2"))
+            salida = " ".join(salida.split())
+            self.assertEqual(codigo, 1)
+            self.assertIn("Falta un disco de la máquina: server2-vdb.qcow2", salida)
+            self.assertIn("virsh detach-disk alu0000-server2 vdb --config", salida)
+            self.assertNotIn("alu0000-server2 vdc", salida)      # ese existe
+            self.assertNotIn("--limpiar", salida)
+
+    @necesita_yaml
+    def test_con_todos_los_discos_no_falta_ninguno(self):
+        _, salida, _ = self.revisar(activo=False, disco=self.disco_de,
+                                    extras=("gluster-base.qcow2",))
+        self.assertNotIn("Falta", salida)
 
     @necesita_yaml
     def test_con_ip_por_dhcp(self):

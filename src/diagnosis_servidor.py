@@ -557,18 +557,36 @@ def comprobar_disco_cow(disco, maquina, existe_maquina):
 
 def discos_de(dominio):
     """Trayectos (reales) de los discos de una máquina."""
+    return [ruta for ruta, _ in discos_y_unidades(dominio)]
+
+
+def discos_y_unidades(dominio):
+    """(trayecto real, unidad) de cada disco de una máquina: (…, "vdb")."""
     try:
         raiz = _xml(dominio)
     except Exception:
         return []
-    rutas = []
+    discos = []
     for d in raiz.findall("devices/disk"):
         if d.get("device") != "disk":
             continue
         fuente = d.find("source")
         if fuente is not None and fuente.get("file"):
-            rutas.append(_real(fuente.get("file")))
-    return rutas
+            destino = d.find("target")
+            discos.append((_real(fuente.get("file")),
+                           destino.get("dev") if destino is not None else None))
+    return discos
+
+
+def falta_el_disco(ruta):
+    """True solo si consta que no existe: si no se puede mirar, no se sabe."""
+    try:
+        os.stat(ruta)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def responde_ping(ip):

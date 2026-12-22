@@ -112,8 +112,9 @@ class Dominio(_Simulado):
         return self._nombre
 
     def XMLDesc(self, flags=0):
-        discos = "".join("<disk type='file' device='disk'><source file='%s'/></disk>" % d
-                         for d in self._discos)
+        discos = "".join("<disk type='file' device='disk'><source file='%s'/>"
+                         "<target dev='vd%s' bus='virtio'/></disk>" % (d, chr(97 + i))
+                         for i, d in enumerate(self._discos))
         if self._iso:
             discos += ("<disk type='file' device='cdrom'><source file='/var/lib/libvirt/"
                        "boot/virtinst-abcdefgh-cloudinit.iso'/></disk>")
