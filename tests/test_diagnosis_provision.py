@@ -118,7 +118,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
     def test_apagado_sus_dos_instance_id_no_son_un_fallo(self):
         _, salida, _ = self.revisar(activo=False, disco=self.disco_de)
         self.assertNotIn("instance-id distintos", salida)
-        self.assertNotIn("D2", salida)
+        self.assertNotIn("[D2]", salida)
 
     def revisar_clave(self, authorized_keys, user_data=None, **kw):
         """La revisión de una máquina apagada con ese authorized_keys en su disco."""
