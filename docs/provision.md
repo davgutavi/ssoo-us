@@ -277,9 +277,16 @@ base nueva está lista. Si ya tiene una, la nueva se construye aparte, con
 `.nueva` en el nombre (`gluster-base.nueva.qcow2`; con `--glusterfs MAQUINA`,
 `MAQUINA.nueva.qcow2`), y al final pasa a llamarse como la anterior. Si la
 construcción falla o la corta, sus máquinas y sus discos siguen como estaban
-(los ficheros cloud-init de la base se rehacen siempre). Si falla después,
-mientras elimina lo anterior o crea los nodos, la base nueva se conserva y el
-mensaje final dice qué se ha eliminado ya.
+(los ficheros cloud-init de la base se rehacen siempre). Solo elimina al empezar
+los restos de una construcción anterior: la máquina de la base, su disco si no
+llegó a quedar bien y la imagen `.nueva`.
+
+Con la base lista, comprueba otra vez lo que va a eliminar. Si en esos minutos
+otra máquina ha empezado a usar uno de los discos, o ha hecho una copia de uno, no
+elimina nada de lo anterior: error 21. Si falla después, mientras elimina lo
+anterior o crea los nodos, el mensaje final dice qué se ha eliminado ya. En los
+dos casos la base nueva se conserva. No use la imagen `.nueva` con `--base`: la
+siguiente orden con `--limpiar` tiene que eliminarla para construir otra.
 
 Con una IP fija, comprueba también que no la tenga ya otra de sus máquinas y que
 no responda nada en ella.

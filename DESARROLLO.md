@@ -195,6 +195,8 @@ tests/aceptacion/
   marcha-atras.bats    la marcha atrás termina siempre y solo elimina lo suyo,
                        virsh tiene límite de tiempo y la salida cortada es una
                        interrupción (de ssoo-us; se editan)
+  base-nueva.bats      con --limpiar, la imagen base GlusterFS nueva se construye
+                       antes de eliminar lo anterior (de ssoo-us; se editan)
   simultaneas.bats     dos ejecuciones a la vez no se pisan (de ssoo-us; se editan)
   registro.bats        el registro de provision (de ssoo-us; se editan)
   helpers.bash         importado (no se edita)
@@ -268,15 +270,15 @@ Usa el Python de `.venv` si existe y, si no, el `python3` del `PATH`
 macOS, el de Homebrew por delante de `/bin`). Tarda alrededor de un minuto.
 
 `tests/aceptacion/fases.txt` reparte los 156 tests de `ci-provision.bats` y los
-de los otros siete ficheros entre las fases del port (una línea por test: la fase
+de los otros ocho ficheros entre las fases del port (una línea por test: la fase
 y su nombre exacto); las fases son acumulativas y `--fase N` lanza los de las fases 0 a N. Un
 test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 14 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
-`examen.bats`, los 15 de `marcha-atras.bats`, los 10 de `simultaneas.bats` y los 8 de
-`registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
+`examen.bats`, los 15 de `marcha-atras.bats`, los 10 de `base-nueva.bats`, los 10 de
+`simultaneas.bats` y los 8 de `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
 los de `ci-provision.bats` menos los seis que dependen de las sustituciones de
@@ -475,12 +477,19 @@ tests heredados.
 - **La base GlusterFS se construye antes de eliminar lo anterior.** Con
   `--limpiar` y una base que construir (`base_que_se_construye`: `--glusterfs`, o
   `--gluster-cluster` sin `--base`), `comprobar_conflictos` elimina en el momento
-  solo lo que estorba para construirla (el dominio de la base y el disco
-  provisional, restos de una construcción anterior) y deja el resto en
-  `o.eliminar_con_la_base`. `crear_base_gluster`, si ya existe la base
-  anterior, construye en `disco_provisional(disco)` (`gluster-base.nueva.qcow2`);
+  solo lo que estorba para construirla (`lo_que_estorba`: el dominio de la base y el
+  disco provisional, restos de una construcción anterior) y deja el resto en
+  `o.eliminar_con_la_base`. El disco con el nombre definitivo se elimina también al
+  empezar si lo usa el dominio de la base y no depende nada de él: es una base que
+  no llegó a quedar bien y, sin su dominio, parecería buena. Lo aplazado puede
+  acabar conservándose, así que `lo_que_estorba` lo cuenta como lo que se
+  conserva: si algo es copia del disco provisional, o no se puede leer, error 21.
+  `crear_base_gluster`, si la base anterior está entre lo aplazado (aunque ya no
+  exista el fichero) o existe, construye en `disco_provisional(disco)` (`gluster-base.nueva.qcow2`);
   si no, directamente con su nombre. Con la base apagada y sin dominio, la saca
-  de la marcha atrás (`o.base_conservada`), elimina lo aplazado
+  de la marcha atrás (`o.base_conservada`), vuelve a comprobar lo aplazado con los
+  datos de ese momento (`comprobar_aplazado`: lo que ya no existe sale de la lista;
+  si algo ya no se puede eliminar, error 21 sin eliminar nada), lo elimina
   (`eliminar_elementos`) y, si hacía falta, la renombra. Si falla antes, la
   marcha atrás borra solo el provisional y lo anterior sigue intacto; si falla
   después, la base se conserva.
@@ -490,8 +499,10 @@ tests heredados.
   `eliminar_elementos` anota cada elemento en cuanto lo ha eliminado
   (`o.eliminados_antes`) y lo quita de lo pendiente; el rótulo final de la
   marcha atrás enumera lo eliminado y, si queda algo pendiente, dice que sigue
-  como estaba, en todos los modos. Lo comprueban `examen.bats` y
-  `marcha-atras.bats`.
+  como estaba, en todos los modos; mientras no se ha eliminado nada de lo aplazado
+  (`o.aplazado_eliminado`), dice que solo han sido los restos de la base. El
+  nombre provisional no se propone para `--base`. Lo comprueban
+  `base-nueva.bats`, `examen.bats` y `marcha-atras.bats`.
 - **Carga del servidor** (`carga_alta` en `espera.py`): la carga media de 5
   minutos (`/proc/loadavg`) entre los núcleos, por encima de 1,0, o la presión
   de disco (`/proc/pressure/io`, `some avg60`), por encima del 30 %. Con

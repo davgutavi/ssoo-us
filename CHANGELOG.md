@@ -39,6 +39,17 @@ Varios alumnos creando máquinas a la vez:
 - Con `--limpiar`, si la máquina anterior tenía más discos que la nueva, dice
   cuáles quedan sueltos en el silo y, una vez eliminada la máquina, da la orden
   para borrarlos. No los elimina.
+- Con `--limpiar` o `--examen-glusterfs`, cuando la imagen base GlusterFS nueva
+  está lista, comprueba otra vez lo que va a eliminar. Si mientras tanto otra
+  máquina ha empezado a usar uno de esos discos, o se ha hecho una copia, no
+  elimina nada de lo anterior y termina con el error 21.
+- Si hay máquinas que son copia de `gluster-base.nueva.qcow2`, el error 21 lo
+  dice antes de eliminar nada, con la orden para eliminarlas. Esa imagen no se
+  propone para `--base`.
+- La imagen base que terminó con errores (error 71) no se propone para
+  reutilizarla, y con `--limpiar` se elimina al empezar, con su máquina.
+- Si la imagen base no llega a estar lista, el mensaje final distingue los
+  restos que ha eliminado para construirla de lo que sigue como estaba.
 - Si se agota la espera y el servidor está muy cargado, lo dice con sus cifras,
   en el aviso y en el error 72.
 - Tras el arranque final, «✔ … reiniciada» sale solo para las máquinas que
