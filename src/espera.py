@@ -357,11 +357,13 @@ def fallar_si_incompletas(o):
            "La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:")
     msg += "".join("\n  %s: %s" % (vm, m) for vm, m in motivos)
     # La carga solo explica las que no han terminado a tiempo
-    if any(not o.estado_ci.get(vm) and vm not in o.paradas_en_espera
-           and vm not in o.sustituidas_en_espera for vm, _ in motivos):
-        carga = nota_carga()
-        if carga:
-            msg += "\n%s:\npuede que solo necesite%s más tiempo." % (carga, "n" if varias else "")
+    lentas = [vm for vm, _ in motivos if not o.estado_ci.get(vm)
+              and vm not in o.paradas_en_espera and vm not in o.sustituidas_en_espera]
+    carga = nota_carga() if lentas else ""
+    if carga:
+        msg += "\n%s:\npuede que %ssolo necesite%s más tiempo." % (
+            carga, "" if len(lentas) == len(motivos) else " y ".join(lentas) + " ",
+            "n" if len(lentas) > 1 else "")
     msg += "\nQué hacer con cada una está en los avisos de arriba."
     # diagnosis, de las que siguen encendidas (no de las paradas ni eliminadas), y
     # solo sin --prefijo: diagnosis busca la máquina con el usuario delante
@@ -494,16 +496,12 @@ def reiniciar_en_frio(o, vms):
     for vm in arrancadas:
         if vm in o.paradas:
             continue
-        if on_reboot_vivo(vm) == "restart":
-            if vm in pendientes:
-                pass        # no responde: ya lo ha dicho el aviso
-            elif o.examen:
-                print("✔ %s reiniciada con su configuración definitiva." % vm)
-            else:
-                print("✔ %s reiniciada: ya puede reiniciarla desde dentro y tomar instantáneas."
-                      % vm)
-        else:
+        if on_reboot_vivo(vm) != "restart":
             fallidas.append(vm)
+        elif vm not in pendientes:      # de las que no responden ya ha salido el aviso
+            print(("✔ %s reiniciada con su configuración definitiva." if o.examen else
+                   "✔ %s reiniciada: ya puede reiniciarla desde dentro y tomar instantáneas.")
+                  % vm)
     if fallidas:
         aviso_on_reboot(fallidas)
     # Las que han vuelto a arrancar bien y responden

@@ -401,16 +401,20 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
         self.assertEqual(c.exception.codigo, 38)
         self.assertIn("alu0000-server1", c.exception.mensaje)
 
-    def limpiar_server1(self, discos, dominios=None, ilegibles=(), *, existen=()):
-        """Lo que dice --limpiar --dry-run server1 si server1 tiene esos discos."""
-        s = self.silo_con_discos("--limpiar", "--dry-run", "server1")
+    def limpiar_server1(self, discos, dominios=None, ilegibles=(), *, existen=(),
+                        opciones=("--si",), falla=(), base=None):
+        """Lo que dice --limpiar server1 si server1 tiene esos discos."""
+        s = self.silo_con_discos("--limpiar", *opciones, "server1")
+        if base:
+            s.o.base_img = s.ruta(base)
         for nombre in existen:
             open(s.ruta(nombre), "w").close()
         s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
         todos = {"alu0000-server1": ("shut off", [s.ruta(d) for d in discos])}
         todos.update({d: ("shut off", [s.ruta(f) for f in fs])
                       for d, fs in (dominios or {}).items()})
-        with libvirt_simulado(todos), self.respaldos(s, ilegibles=set(ilegibles)), \
+        with libvirt_que_falla(todos, set(falla)), \
+                self.respaldos(s, ilegibles=set(ilegibles)), \
                 contextlib.redirect_stdout(io.StringIO()) as salida:
             su.comprobar_conflictos(s.o)
         return s, salida.getvalue()
@@ -422,6 +426,68 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
                       "  server1-vdb.qcow2\n  server1-vdc.qcow2\n", salida)
         self.assertIn("\n  rm %s %s\n" % (s.ruta(extras[0]), s.ruta(extras[1])), salida)
         self.assertNotIn("  disco    %s" % s.ruta(extras[0]), salida)
+        # La orden, cuando la máquina que los usa ya no existe
+        self.assertLess(salida.index("dominio alu0000-server1 eliminado"), salida.index("  rm "))
+
+    def test_limpiar_no_da_la_orden_de_borrarlos_si_la_maquina_sigue(self):
+        extras = ["server1-vdb.qcow2"]
+        _, salida = self.limpiar_server1(["server1.qcow2"] + extras, existen=extras,
+                                         opciones=("--dry-run",))
+        self.assertIn("quedarán sueltos", salida)
+        self.assertNotIn("  rm ", salida)
+
+    def test_limpiar_con_la_base_por_construir_da_la_orden_al_eliminar_las_maquinas(self):
+        # Hasta que la base está lista las máquinas se conservan
+        extras = ["server1-vdb.qcow2"]
+        with mock.patch.object(su, "base_que_se_construye",
+                               return_value=("alu0000-gluster-base", "/s/gluster-base.qcow2")):
+            s, salida = self.limpiar_server1(["server1.qcow2"] + extras, existen=extras)
+        self.assertIn("quedarán sueltos", salida)
+        self.assertNotIn("  rm ", salida)
+        dominios, ficheros = s.o.eliminar_con_la_base
+        with libvirt_que_falla({d: ("shut off", []) for d in dominios}, set()), \
+                contextlib.redirect_stdout(io.StringIO()) as despues:
+            su.eliminar_elementos(s.o, list(dominios), list(ficheros))
+        self.assertIn("\n  rm %s\n" % s.ruta(extras[0]), despues.getvalue())
+
+    def test_limpiar_dice_sin_la_orden_el_que_es_imagen_base_de_otra_copia(self):
+        extras = ["server1-vdb.qcow2", "server1-vdc.qcow2"]
+        s = self.silo_con_discos("--limpiar", "--si", "server1")
+        for nombre in extras + ["copia.qcow2"]:
+            open(s.ruta(nombre), "w").close()
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        s.o.respaldos = {s.ruta("copia.qcow2"): s.ruta(extras[0])}
+        dominios = {"alu0000-server1": ("shut off", [s.ruta(d) for d in
+                                                     ["server1.qcow2"] + extras])}
+        with libvirt_simulado(dominios), contextlib.redirect_stdout(io.StringIO()) as salida:
+            su.comprobar_conflictos(s.o)
+        self.assertIn("\n  %s\n" % extras[0], salida.getvalue())
+        self.assertIn("\n  rm %s\n" % s.ruta(extras[1]), salida.getvalue())
+
+    def test_limpiar_no_cuenta_una_iso_conectada(self):
+        _, salida = self.limpiar_server1(["server1.qcow2", "ubuntu.iso"], existen=["ubuntu.iso"])
+        self.assertNotIn("ubuntu.iso", salida)
+
+    def test_limpiar_no_propone_borrar_la_imagen_de_partida(self):
+        # server1 se hizo directamente sobre la imagen que se da ahora con --base
+        _, salida = self.limpiar_server1(["mi-base.qcow2"], existen=["mi-base.qcow2"],
+                                         base="mi-base.qcow2")
+        self.assertIn("dominio alu0000-server1 eliminado", salida)
+        self.assertNotIn("mi-base.qcow2", salida)
+
+    def test_limpiar_sin_poder_mirar_las_demas_maquinas_sigue_sin_decirlos(self):
+        # El aviso no puede parar la orden: aquí no hay ningún disco que eliminar
+        s = self.silo_con_discos("--limpiar", "--si", "server1")
+        os.remove(s.ruta("server1.qcow2"))
+        open(s.ruta("web.qcow2"), "w").close()
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("web.qcow2")]),
+                    "alu0001-otra": ("running", [])}
+        with libvirt_que_falla(dominios, {("domblklist", "alu0001-otra", "--inactive")}), \
+                self.respaldos(s), contextlib.redirect_stdout(io.StringIO()) as salida:
+            su.comprobar_conflictos(s.o)
+        self.assertIn("dominio alu0000-server1 eliminado", salida.getvalue())
+        self.assertNotIn("  rm ", salida.getvalue())
 
     def test_limpiar_sin_discos_de_mas_no_dice_nada(self):
         _, salida = self.limpiar_server1(["server1.qcow2"])
@@ -440,7 +506,7 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
     def test_limpiar_sin_poder_comprobar_los_sueltos_los_dice_sin_la_orden(self):
         # Una imagen base ilegible no impide ahora lo que antes no impedía: sin
         # server1.qcow2 en el silo no hay ningún disco que eliminar
-        s = self.silo_con_discos("--limpiar", "--dry-run", "server1")
+        s = self.silo_con_discos("--limpiar", "--si", "server1")
         os.remove(s.ruta("server1.qcow2"))
         open(s.ruta("server1-vdb.qcow2"), "w").close()
         s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]

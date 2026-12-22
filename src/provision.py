@@ -250,6 +250,7 @@ class Opciones:
         self.dirs_creados = []        # directorios cloud-init nuevos de esta ejecución
         self.base_conservada = ""     # base GlusterFS ya terminada: no se deshace
         self.eliminados_antes = []    # lo que existía y ya ha eliminado (--limpiar)
+        self.sueltos_borrables = []   # discos que --limpiar deja sueltos y se pueden borrar
         self.eliminar_con_la_base = ([], [])  # (dominios, discos) que se eliminan con la base lista
         self.creacion_completa = False  # ya solo queda esperar: no se deshace nada
         self.bloqueo = None             # descriptor del bloqueo del silo (tomar_bloqueo)

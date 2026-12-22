@@ -170,8 +170,21 @@ class TestCargaAlAgotarseLaEspera(unittest.TestCase):
         self.assertNotIn("cargado", self.error_72(
             self.CARGA, estado_ci={"alu0000-server1": "error"}))
         self.assertNotIn("cargado", self.error_72(
+            self.CARGA, sustituidas_en_espera={"alu0000-server1"}))
+        self.assertNotIn("cargado", self.error_72(
             self.CARGA, paradas={"alu0000-server1": "apagada"},
             paradas_en_espera={"alu0000-server1": "apagada"}))
+
+
+class TestCargaConVariasMaquinas(TestCargaAlAgotarseLaEspera):
+
+    def test_el_72_dice_de_cuales_habla(self):
+        vms = ["alu0000-server1", "alu0000-server2"]
+        self.assertIn("puede que solo necesiten más tiempo",
+                      self.error_72(self.CARGA, esperadas=vms))
+        # Una ha terminado con errores: el tiempo no la arregla
+        texto = self.error_72(self.CARGA, esperadas=vms, estado_ci={vms[0]: "error"})
+        self.assertIn("puede que alu0000-server2 solo necesite más tiempo", texto)
 
 
 class TestAvisoAlEmpezar(unittest.TestCase):

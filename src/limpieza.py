@@ -174,21 +174,30 @@ def eliminar_elementos(o, dominios, ficheros):
         if f in pendientes_f:
             pendientes_f.remove(f)
         print("  ✔ disco %s eliminado" % f)
+    if o.sueltos_borrables and not pendientes_d:
+        print("  Los discos que quedan sueltos, si no los necesita, puede borrarlos con:")
+        print("  rm %s" % " ".join(o.sueltos_borrables))
+        o.sueltos_borrables = []
 
 
 def avisar_discos_sueltos(o, dominios, ficheros):
     """--limpiar: los discos del silo conectados a las máquinas que se van a
     eliminar y que no se eliminan con ellas (la anterior tenía más que la que se
-    va a crear). Solo se dicen, con la orden para borrarlos."""
+    va a crear). Aquí solo se dicen: la orden para borrarlos la da
+    eliminar_elementos, cuando las máquinas que los usan ya no existen."""
     sueltos = []
-    for d in dominios:
-        for f in discos_persistentes(d):
-            if (f.startswith(o.silo + "/") and f not in o.obj_ficheros and f not in sueltos
-                    and os.path.isfile(f)):
-                sueltos.append(f)
-    if not sueltos:
-        return
-    cargar_dominios_vecinos(o)
+    try:
+        for d in dominios:
+            for f in discos_persistentes(d):
+                # La imagen de partida (--base) la va a necesitar la máquina nueva; una
+                # ISO es el medio de un CD-ROM, no un disco de la máquina
+                if (f.startswith(o.silo + "/") and f not in o.obj_ficheros and f != o.base_img
+                        and not f.endswith(".iso") and f not in sueltos and os.path.isfile(f)):
+                    sueltos.append(f)
+        if sueltos:
+            cargar_dominios_vecinos(o)
+    except ErrorProvision:
+        return      # es solo un aviso: no para la orden
     # Los que usa otra máquina no quedan sueltos
     sueltos = [f for f in sueltos if f not in o.disco_usado_por]
     if not sueltos:
@@ -201,10 +210,7 @@ def avisar_discos_sueltos(o, dominios, ficheros):
         borrables, _ = filtrar_borrables(o, ficheros + sueltos, codigo=21)
     except ErrorProvision:
         return      # sin poder comprobar de qué dependen otras copias, sin la orden
-    borrables = [f for f in borrables if f in sueltos]
-    if borrables:
-        print("Si no los necesita, bórrelos cuando termine:")
-        print("  rm %s" % " ".join(borrables))
+    o.sueltos_borrables = [f for f in borrables if f in sueltos]
 
 
 def comprobar_conflictos(o, solo_detectar=False):
