@@ -207,6 +207,7 @@ def crear_base_gluster(o, vm, host, disco):
     # eliminar lo anterior), se conserva
     quitar_disco_creado(o, nueva)
     o.base_conservada = nueva
+    borrar_si_existe(marca_de_base(o, vm))
 
     # Con la base lista, lo que había antes (--limpiar) ya se puede eliminar
     comprobar_aplazado(o)

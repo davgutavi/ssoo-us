@@ -262,3 +262,21 @@ nodos_sobre_la_provisional() {
     assert_output --partial "--eliminar MAQUINA"
     refute_output --partial "Elija otro nombre"
 }
+
+@test "ssoo-us --limpiar tras un error 71 y otra máquina hecha a mano con el nombre de la base: conserva su disco" {
+    MOCK_CI_RESULT_DE="$BASE:error" run provision --gluster-cluster
+    assert_failure 71
+    [ -e "$SILO/cloudinit-$BASE/base-en-construccion" ]
+    # Mismo nombre y mismo disco, pero otra máquina: otro UUID
+    echo "0123456789abcdef0123456789abcdef" > "$MOCK_STATE/dominios/$BASE/uuid"
+    run no_termina --si --limpiar --gluster-cluster
+    assert_failure 70
+    [ -e "$SILO/gluster-base.qcow2" ]
+}
+
+@test "ssoo-us --glusterfs que termina bien no deja la marca de base en construcción" {
+    run provision --glusterfs gluster-base
+    assert_success
+    [ -d "$SILO/cloudinit-$BASE" ]
+    [ ! -e "$SILO/cloudinit-$BASE/base-en-construccion" ]
+}

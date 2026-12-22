@@ -294,3 +294,5 @@
 4	ssoo-us --limpiar con un nodo que usa la base provisional como disco: error 21 y no elimina nada
 4	ssoo-us --base con la base que terminó con errores: error 39, y propone volver a construirla
 4	ssoo-us --limpiar con otra máquina que es copia de la base provisional: error 21 y dice cómo eliminarla
+4	ssoo-us --limpiar tras un error 71 y otra máquina hecha a mano con el nombre de la base: conserva su disco
+4	ssoo-us --glusterfs que termina bien no deja la marca de base en construcción
