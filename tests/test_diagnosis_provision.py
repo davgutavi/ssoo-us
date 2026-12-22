@@ -36,7 +36,7 @@ class TestMaquinaDeProvision(unittest.TestCase):
 
     def nodo(self, home, nombre="server2", activo=True, ficheros=True,
              respaldo="gluster-base.qcow2", ficha=None, es_nodo=True, a_mano_despues=False,
-             ip_fija=True, extras=()):
+             ip_fija=True, extras=(), sin_privada=False):
         """Un nodo del clúster como lo deja provision: su disco es copia de
         gluster-base.qcow2 (copia, a su vez, de la imagen noble), con 1024 MiB
         y 1 vCPU, sus ficheros en cloudinit-alu0000-NODO/ y ninguno suelto en
@@ -75,6 +75,8 @@ class TestMaquinaDeProvision(unittest.TestCase):
                 + (LINEA % MANUAL.replace("server1", nombre) if a_mano_despues else ""))
         if ficha:
             escribir(os.path.join(silo, "%s-ficha.txt" % nombre), ficha)
+        if sin_privada:
+            os.remove(os.path.join(home, ".ssh", "id_rsa"))
         conn.dominios.append(fl.Dominio("alu0000-%s" % nombre,
                                         [disco] + [os.path.join(silo, e) for e in extras],
                                         activo=activo,
@@ -171,10 +173,41 @@ class TestMaquinaDeProvision(unittest.TestCase):
     def test_sin_authorized_keys_se_anade_sin_volver_a_crearla(self):
         salida = self.revisar_clave(None)
         self.comprobar_que_anade_la_clave(salida)
+        self.assertLess(salida.index("mkdir -p /home/administrador/.ssh"),
+                        salida.index(">> /home/administrador/.ssh/authorized_keys"))
         # Con /home en otro disco (boletín 2) puede estar bien: aquí no se ve
         self.assertIn("Si /home está en otro disco", salida)
         self.assertLess(salida.index("Si /home está en otro disco"),
                         salida.index("virsh start alu0000-server2"))
+
+    @necesita_yaml
+    def test_si_cloud_init_fallo_hay_que_volver_a_crearla(self):
+        # Añadir la clave no arregla lo demás: un solo consejo en el informe
+        resultado = '{"v1": {"errors": ["fallo"], "recoverable_errors": {}}}'
+        for claves in (None, "", Claves.publica("portatil") + "\n"):
+            def disco(silo):
+                return self.disco_de(silo, **{
+                    "/home/administrador/.ssh/authorized_keys": claves,
+                    "/var/lib/cloud/data/result.json": resultado})
+            _, salida, _ = self.revisar(activo=False, ficha=FICHA_SUELTA, es_nodo=False,
+                                        disco=disco)
+            salida = " ".join(salida.split())
+            self.assertIn("cloud-init terminó con errores", salida)
+            self.assertIn("[B5]", salida)
+            self.assertIn("--limpiar", salida)
+            self.assertNotIn("No hace falta volver a crear la máquina", salida)
+
+    @necesita_yaml
+    def test_falta_el_disco_principal_dice_que_se_puede_devolver(self):
+        def disco(silo):
+            os.rename(os.path.join(silo, "server2.qcow2"), os.path.join(silo, "otro.qcow2"))
+            return self.disco_de(silo)
+        codigo, salida, _ = self.revisar(activo=False, ficha=FICHA_SUELTA, es_nodo=False,
+                                         disco=disco)
+        salida = " ".join(salida.split())
+        self.assertEqual(codigo, 1)
+        self.assertIn("No existe el disco de la máquina", salida)
+        self.assertLess(salida.index("devuélvalo a su sitio"), salida.index("--limpiar"))
 
     @necesita_yaml
     def test_la_contrasena_de_root_segun_su_user_data(self):
@@ -202,6 +235,33 @@ class TestMaquinaDeProvision(unittest.TestCase):
             self.assertIn("virsh detach-disk alu0000-server2 vdb --config", salida)
             self.assertNotIn("alu0000-server2 vdc", salida)      # ese existe
             self.assertNotIn("--limpiar", salida)
+            if activo:
+                # QEMU lo tiene abierto: los datos se pierden al apagarla
+                self.assertIn("No la apague todavía", salida)
+                self.assertNotIn("no se puede recuperar", salida)
+                self.assertNotIn("para revisarlo, apáguela", salida)
+                self.assertLess(salida.index("Copie antes"), salida.index("detach-disk"))
+            else:
+                self.assertNotIn("No la apague", salida)
+
+    @necesita_yaml
+    def test_falta_el_disco_principal_de_una_encendida(self):
+        def disco(silo):
+            os.remove(os.path.join(silo, "server2.qcow2"))
+            return self.disco_de(silo)
+        _, salida, _ = self.revisar(activo=True, ficha=FICHA_SUELTA, es_nodo=False, disco=disco)
+        salida = " ".join(salida.split())
+        self.assertLess(salida.index("No la apague todavía"), salida.index("--limpiar"))
+
+    @necesita_yaml
+    def test_sin_la_clave_privada_antes_hay_que_generar_otra_pareja(self):
+        # La pública que queda no sirve: ni se añade ni se pide volver a crearla
+        salida = self.revisar_clave("", sin_privada=True)
+        self.assertIn("No existe ~/.ssh/id_rsa", salida)
+        self.assertIn("No hace falta volver a crear la máquina", salida)
+        self.assertNotIn(">> /home/administrador/.ssh/authorized_keys", salida)
+        self.assertNotIn("vuelva a crear las máquinas", salida)
+        self.assertIn("ssh-keygen -t rsa", salida)
 
     @necesita_yaml
     def test_con_todos_los_discos_no_falta_ninguno(self):

@@ -254,10 +254,11 @@ def antes_dar_contrasena(root):
               "FAQ del manual) y vuelva a arrancarla.")
 
 
-def pasos_anadir_clave(dominio, clave, ip, root):
+def pasos_anadir_clave(dominio, clave, ip, root, sin_archivo=False):
     """(pasos, sección del manual) para añadir su clave a la máquina desde la
     consola, como el fallo P4 de la FAQ. Si root no tiene contraseña (las hechas
-    a mano), antes hay que dársela: el procedimiento R."""
+    a mano), antes hay que dársela: el procedimiento R. sin_archivo: no hay
+    authorized_keys, y puede faltar también su carpeta."""
     contrasena = ("la contraseña es %s" % PASS_CONSOLA if root == "conocida" else
                   "con la contraseña que le dio en user-data" if root == "otra" else
                   "con la contraseña que le haya dado" if root == "no" else
@@ -267,22 +268,31 @@ def pasos_anadir_clave(dominio, clave, ip, root):
              "1. Entre en la consola, pulse Intro e inicie sesión como root (%s):" % contrasena,
              "$ virsh console %s" % dominio,
              "2. Dentro de la máquina, añada su clave (es una sola línea):",
-             "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA),
-             "3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
-             "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
+             "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA)]
+    if sin_archivo:
+        carpeta = os.path.dirname(CLAVES_EN_LA_MAQUINA)
+        pasos[-1:] = ["$ mkdir -p %s" % carpeta, pasos[-1],
+                      "$ chmod 700 %s" % carpeta,
+                      "$ chown -R %s: %s" % (USUARIO_VM, carpeta)]
+    pasos += ["3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
+              "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
     if root in ("no", None):
         pasos.insert(1, antes_dar_contrasena(root))
         return pasos, "faq-publickey"
     return pasos, None
 
 
-def pasos_anadir_clave_apagada(dominio, clave, ip, user_data):
+def pasos_anadir_clave_apagada(dominio, clave, ip, user_data, sin_archivo=False):
     """(pasos, sección) de pasos_anadir_clave para una máquina apagada, que hay
     que arrancar antes. user_data: el que se leyó en su disco, o None."""
     if clave is None:
         return SIN_CLAVE_PROPIA, "faq-publickey"
+    if CONTEXTO.get("sin_su_privada"):
+        return ["No hace falta volver a crear la máquina.",
+                "Arregle antes su pareja de claves, como se explica en el bloque 3, y vuelva a "
+                "ejecutar ssoo-us diagnosis: le dirá cómo añadir la clave a la máquina."], None
     root = root_en_el_user_data(user_data)
-    pasos, seccion = pasos_anadir_clave(dominio, clave, ip, root)
+    pasos, seccion = pasos_anadir_clave(dominio, clave, ip, root, sin_archivo)
     # Si root no tiene contraseña, antes hay que dársela con la máquina apagada
     n = 2 if root in ("no", None) else 0
     return (["No hace falta volver a crear la máquina."] + pasos[:n]
@@ -298,7 +308,7 @@ def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
     root = root_en_la_consola(dominio) if problema != "sin agente" else None
     if texto is None:
         if problema == "no existe":
-            pasos, seccion = (pasos_anadir_clave(dominio, actual, ip, root) if actual
+            pasos, seccion = (pasos_anadir_clave(dominio, actual, ip, root, True) if actual
                               else (SIN_CLAVE_PROPIA, "faq-publickey"))
             rs = [error("En la máquina, %s no tiene authorized_keys" % USUARIO_VM,
                         efecto="no se puede entrar por ssh con ninguna clave.",

@@ -209,13 +209,16 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
             problemas_ud = [r for r in problemas_ud if r.fallo != "B5"]
         rs += _con_prefijo(problemas_ud, "En el user-data que se aplicó, ")
 
+    # Si cloud-init no terminó bien, hay que volver a crearla: añadir la clave no basta
+    rehacer = any(r.estado == ERROR and r.fallo in ("C1", "B4") for r in rs)
+
     # La clave que quedó en la máquina
     claves_ruta = "/home/administrador/.ssh/authorized_keys"
     if claves_ruta in archivos:
         texto = archivos[claves_ruta]
         if texto is None and CONTEXTO.get("de_provision"):
-            arreglo, seccion = pasos_anadir_clave_apagada(
-                nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+            arreglo, seccion = (pasos_rehacer(), sec) if rehacer else pasos_anadir_clave_apagada(
+                nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado, sin_archivo=True)
             rs.append(error("En la máquina, administrador no tiene authorized_keys",
                             fallo="B5",
                             detalle=["Solo se ha leído el disco del sistema. Si /home está en "
@@ -241,8 +244,9 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
             elif any(c.blob == clave.blob for c in instaladas):
                 rs.append(ok("La máquina tiene su clave de ~/.ssh/id_rsa.pub"))
             elif CONTEXTO.get("de_provision"):
-                arreglo, seccion = pasos_anadir_clave_apagada(
-                    nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+                arreglo, seccion = (
+                    (pasos_rehacer(), sec) if rehacer else pasos_anadir_clave_apagada(
+                        nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado))
                 rs.append(error(
                     "La máquina no tiene su clave de ~/.ssh/id_rsa.pub", fallo="B5",
                     detalle=(["En la máquina: %s" % c.describir() for c in instaladas]

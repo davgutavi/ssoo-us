@@ -116,10 +116,22 @@ def _modo(st):
     return "%04o" % stat.S_IMODE(st.st_mode)
 
 
+def despues_de_generar_otra(por_que=""):
+    """Lo que hay que hacer con las máquinas al cambiar de pareja de claves. A una
+    de provision se le puede añadir la nueva."""
+    if CONTEXTO.get("de_provision"):
+        return ("Después vuelva a ejecutar ssoo-us diagnosis con la máquina apagada: le dirá "
+                "cómo añadirle la clave nueva, sin volver a crearla.")
+    return ("Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a crear las "
+            "máquinas que ya tenga" + por_que + ".")
+
+
 def comprobar_claves(home):
     """Comprobaciones de ~/.ssh/id_rsa y ~/.ssh/id_rsa.pub.
 
-    Devuelve (resultados, clave pública del servidor o None).
+    Devuelve (resultados, clave pública del servidor o None). Si esa pública no
+    tiene su privada, lo anota en CONTEXTO («sin_su_privada»): no sirve añadirla
+    a ninguna máquina.
     """
     rs = []
     dir_ssh = os.path.join(home, ".ssh")
@@ -157,6 +169,7 @@ def comprobar_claves(home):
     try:
         st = os.stat(ruta_priv)
     except OSError:
+        CONTEXTO["sin_su_privada"] = True
         rs.append(error(
             "No existe ~/.ssh/id_rsa", fallo="B7",
             efecto="ssh no tiene con qué entrar en las máquinas: "
@@ -165,9 +178,8 @@ def comprobar_claves(home):
                      "nueva (acepte el nombre que propone):",
                      "$ mv ~/.ssh/id_rsa.pub ~/.ssh/id_rsa.pub.vieja",
                      "$ ssh-keygen -t rsa",
-                     "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a "
-                     "crear las máquinas que ya tenga: las anteriores solo aceptan la "
-                     "clave que se perdió."],
+                     despues_de_generar_otra(": las anteriores solo aceptan la clave que se "
+                                             "perdió")],
             seccion="faq-user-data"))
         return rs, publica
 
@@ -191,6 +203,7 @@ def comprobar_claves(home):
     del datos_priv
 
     if formato is None:
+        CONTEXTO["sin_su_privada"] = True
         rs.append(error("~/.ssh/id_rsa no parece una clave privada", fallo="B7",
                         efecto="ssh no tiene con qué entrar en las máquinas: "
                                "«Permission denied (publickey)».",
@@ -199,8 +212,7 @@ def comprobar_claves(home):
                                  "$ mv ~/.ssh/id_rsa ~/.ssh/id_rsa.mala",
                                  "$ mv ~/.ssh/id_rsa.pub ~/.ssh/id_rsa.pub.mala",
                                  "$ ssh-keygen -t rsa",
-                                 "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y "
-                                 "vuelva a crear las máquinas que ya tenga."],
+                                 despues_de_generar_otra()],
                         seccion="preliminar"))
         return rs, publica
     if formato == "pem" and cifrada is False:
@@ -216,6 +228,7 @@ def comprobar_claves(home):
         elif pub_de_priv.blob == publica.blob:
             rs.append(ok("~/.ssh/id_rsa e id_rsa.pub son pareja"))
         else:
+            CONTEXTO["sin_su_privada"] = True
             rs.append(error(
                 "~/.ssh/id_rsa e id_rsa.pub no son pareja", fallo="B7",
                 detalle=["id_rsa.pub:           %s" % publica.huella,

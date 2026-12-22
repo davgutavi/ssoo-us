@@ -302,13 +302,13 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
                     "ssoo-us diagnosis --antes.", seccion="instanciar")])
         return informe
     m = Maquina(dominio)
-    res_claves, clave = comprobar_claves(home)
     res_red, red = comprobar_red(conn, uvus)
     try:
         silo = silo_del_alumno(leer_silos(conn), uvus, home, directorio)
     except Exception:
         silo = None     # sin la lista de silos, solo se busca en el directorio revisado
     carpeta = marcar_de_provision(directorio, uvus, maquina, home, [silo])
+    res_claves, clave = comprobar_claves(home)      # si es de provision, da otros pasos
 
     # La IP: la indicada, la de network-config si es de esta máquina, o la de ARP.
     # En una máquina de provision, la de sus archivos, que son solo suyos.
@@ -399,9 +399,13 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
     rs = [ok("Disco de la máquina: %s" % disco)]
     if not os.path.exists(disco):
         return rs + [error("No existe el disco de la máquina", fallo="B3",
+                           detalle=["Si lo ha movido o cambiado de nombre, no hace falta volver a "
+                                    "crear la máquina: devuélvalo a su sitio."]
+                           + ([NO_LA_APAGUE] if maquina.encendida else []),
                            efecto="la máquina no puede arrancar.",
                            arreglo=pasos_rehacer(), seccion="instanciar")]
-    rs += comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
+    faltan = comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
+    rs += faltan
     por_fuera, falta_respaldo = comprobar_disco_cow(disco, None,
                                                     existe_maquina=True)
     rs += por_fuera
@@ -409,6 +413,9 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
         if entra:
             rs.append(omitida("Por dentro: no hace falta revisarlo, puede entrar en la "
                               "máquina"))
+        elif faltan:
+            rs.append(omitida("Por dentro: solo se puede revisar con la máquina apagada, y antes "
+                              "tiene que copiar lo que necesite"))
         else:
             rs.append(omitida(
                 "Por dentro: para revisarlo, apáguela (virsh shutdown %s), espere a que "

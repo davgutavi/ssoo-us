@@ -6895,10 +6895,22 @@ def _modo(st):
     return "%04o" % stat.S_IMODE(st.st_mode)
 
 
+def despues_de_generar_otra(por_que=""):
+    """Lo que hay que hacer con las máquinas al cambiar de pareja de claves. A una
+    de provision se le puede añadir la nueva."""
+    if CONTEXTO.get("de_provision"):
+        return ("Después vuelva a ejecutar ssoo-us diagnosis con la máquina apagada: le dirá "
+                "cómo añadirle la clave nueva, sin volver a crearla.")
+    return ("Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a crear las "
+            "máquinas que ya tenga" + por_que + ".")
+
+
 def comprobar_claves(home):
     """Comprobaciones de ~/.ssh/id_rsa y ~/.ssh/id_rsa.pub.
 
-    Devuelve (resultados, clave pública del servidor o None).
+    Devuelve (resultados, clave pública del servidor o None). Si esa pública no
+    tiene su privada, lo anota en CONTEXTO («sin_su_privada»): no sirve añadirla
+    a ninguna máquina.
     """
     rs = []
     dir_ssh = os.path.join(home, ".ssh")
@@ -6936,6 +6948,7 @@ def comprobar_claves(home):
     try:
         st = os.stat(ruta_priv)
     except OSError:
+        CONTEXTO["sin_su_privada"] = True
         rs.append(error(
             "No existe ~/.ssh/id_rsa", fallo="B7",
             efecto="ssh no tiene con qué entrar en las máquinas: "
@@ -6944,9 +6957,8 @@ def comprobar_claves(home):
                      "nueva (acepte el nombre que propone):",
                      "$ mv ~/.ssh/id_rsa.pub ~/.ssh/id_rsa.pub.vieja",
                      "$ ssh-keygen -t rsa",
-                     "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y vuelva a "
-                     "crear las máquinas que ya tenga: las anteriores solo aceptan la "
-                     "clave que se perdió."],
+                     despues_de_generar_otra(": las anteriores solo aceptan la clave que se "
+                                             "perdió")],
             seccion="faq-user-data"))
         return rs, publica
 
@@ -6970,6 +6982,7 @@ def comprobar_claves(home):
     del datos_priv
 
     if formato is None:
+        CONTEXTO["sin_su_privada"] = True
         rs.append(error("~/.ssh/id_rsa no parece una clave privada", fallo="B7",
                         efecto="ssh no tiene con qué entrar en las máquinas: "
                                "«Permission denied (publickey)».",
@@ -6978,8 +6991,7 @@ def comprobar_claves(home):
                                  "$ mv ~/.ssh/id_rsa ~/.ssh/id_rsa.mala",
                                  "$ mv ~/.ssh/id_rsa.pub ~/.ssh/id_rsa.pub.mala",
                                  "$ ssh-keygen -t rsa",
-                                 "Después ponga la nueva ~/.ssh/id_rsa.pub en user-data y "
-                                 "vuelva a crear las máquinas que ya tenga."],
+                                 despues_de_generar_otra()],
                         seccion="preliminar"))
         return rs, publica
     if formato == "pem" and cifrada is False:
@@ -6995,6 +7007,7 @@ def comprobar_claves(home):
         elif pub_de_priv.blob == publica.blob:
             rs.append(ok("~/.ssh/id_rsa e id_rsa.pub son pareja"))
         else:
+            CONTEXTO["sin_su_privada"] = True
             rs.append(error(
                 "~/.ssh/id_rsa e id_rsa.pub no son pareja", fallo="B7",
                 detalle=["id_rsa.pub:           %s" % publica.huella,
@@ -8516,6 +8529,11 @@ class Maquina:
         return self.estado == ESTADO_APAGADA
 
 
+# Un disco borrado con la máquina encendida sigue abierto en ella hasta que se apaga
+NO_LA_APAGUE = ("No la apague todavía, aunque se lo pida otro apartado: mientras siga encendida, "
+                "puede leer desde dentro lo que hay en su disco. Copie antes lo que necesite.")
+
+
 def comprobar_discos_que_faltan(maquina, corto):
     """Los discos conectados a la máquina que ya no existen: con uno que falte,
     no arranca. Sin el primero, el del sistema, no hay nada que arrancar."""
@@ -8526,13 +8544,21 @@ def comprobar_discos_que_faltan(maquina, corto):
     arreglo = ["Si %s ha movido o cambiado de nombre, %s a su sitio:"
                % (("lo", "devuélvalo") if uno else ("los", "devuélvalos"))]
     arreglo += [ruta for ruta, _ in faltan]
+    if maquina.encendida:
+        arreglo.insert(0, NO_LA_APAGUE)
     if maquina.unidades[0] in faltan:
         arreglo += ["Si %s ha borrado, hay que volver a crear la máquina. Los pasos los da:"
                     % ("lo" if uno else "los"), "$ ssoo-us diagnosis %s" % corto]
     else:
-        arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
-                    "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
-                                         ("los", "Desconéctelos"))]
+        if maquina.encendida:
+            arreglo += ["Si %s ha borrado, cuando haya copiado lo que necesite apague la máquina, "
+                        "%s y podrá arrancarla:" % (("lo", "desconéctelo") if uno else
+                                                    ("los", "desconéctelos")),
+                        "$ virsh shutdown %s" % maquina.nombre]
+        else:
+            arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
+                        "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
+                                             ("los", "Desconéctelos"))]
         arreglo += ["$ virsh detach-disk %s %s --config" % (maquina.nombre, unidad or ruta)
                     for ruta, unidad in faltan]
         arreglo += ["Si el /etc/fstab de la máquina %s monta, arrancará en modo de emergencia: "
@@ -8541,7 +8567,9 @@ def comprobar_discos_que_faltan(maquina, corto):
                       " un disco" if uno else "n discos",
                       ", ".join(os.path.basename(ruta) for ruta, _ in faltan)),
                   fallo="B3",
-                  efecto="la máquina no puede arrancar («Cannot access storage file»).",
+                  efecto="%sla máquina no %s arrancar («Cannot access storage file»)."
+                         % (("cuando la apague, ", "podrá") if maquina.encendida else
+                            ("", "puede")),
                   arreglo=arreglo, seccion="instanciar")]
 
 
@@ -9290,13 +9318,16 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
             problemas_ud = [r for r in problemas_ud if r.fallo != "B5"]
         rs += _con_prefijo(problemas_ud, "En el user-data que se aplicó, ")
 
+    # Si cloud-init no terminó bien, hay que volver a crearla: añadir la clave no basta
+    rehacer = any(r.estado == ERROR and r.fallo in ("C1", "B4") for r in rs)
+
     # La clave que quedó en la máquina
     claves_ruta = "/home/administrador/.ssh/authorized_keys"
     if claves_ruta in archivos:
         texto = archivos[claves_ruta]
         if texto is None and CONTEXTO.get("de_provision"):
-            arreglo, seccion = pasos_anadir_clave_apagada(
-                nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+            arreglo, seccion = (pasos_rehacer(), sec) if rehacer else pasos_anadir_clave_apagada(
+                nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado, sin_archivo=True)
             rs.append(error("En la máquina, administrador no tiene authorized_keys",
                             fallo="B5",
                             detalle=["Solo se ha leído el disco del sistema. Si /home está en "
@@ -9322,8 +9353,9 @@ def comprobar_disco(archivos, instancias, clave, user_data_actual, iid_actual, r
             elif any(c.blob == clave.blob for c in instaladas):
                 rs.append(ok("La máquina tiene su clave de ~/.ssh/id_rsa.pub"))
             elif CONTEXTO.get("de_provision"):
-                arreglo, seccion = pasos_anadir_clave_apagada(
-                    nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado)
+                arreglo, seccion = (
+                    (pasos_rehacer(), sec) if rehacer else pasos_anadir_clave_apagada(
+                        nombre_de_maquina(), clave, CONTEXTO.get("ip"), aplicado))
                 rs.append(error(
                     "La máquina no tiene su clave de ~/.ssh/id_rsa.pub", fallo="B5",
                     detalle=(["En la máquina: %s" % c.describir() for c in instaladas]
@@ -9688,13 +9720,13 @@ def diagnosticar_acceso(uvus, home, directorio, maquina, conn, ip_forzada=None):
                     "ssoo-us diagnosis --antes.", seccion="instanciar")])
         return informe
     m = Maquina(dominio)
-    res_claves, clave = comprobar_claves(home)
     res_red, red = comprobar_red(conn, uvus)
     try:
         silo = silo_del_alumno(leer_silos(conn), uvus, home, directorio)
     except Exception:
         silo = None     # sin la lista de silos, solo se busca en el directorio revisado
     carpeta = marcar_de_provision(directorio, uvus, maquina, home, [silo])
+    res_claves, clave = comprobar_claves(home)      # si es de provision, da otros pasos
 
     # La IP: la indicada, la de network-config si es de esta máquina, o la de ARP.
     # En una máquina de provision, la de sus archivos, que son solo suyos.
@@ -9785,9 +9817,13 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
     rs = [ok("Disco de la máquina: %s" % disco)]
     if not os.path.exists(disco):
         return rs + [error("No existe el disco de la máquina", fallo="B3",
+                           detalle=["Si lo ha movido o cambiado de nombre, no hace falta volver a "
+                                    "crear la máquina: devuélvalo a su sitio."]
+                           + ([NO_LA_APAGUE] if maquina.encendida else []),
                            efecto="la máquina no puede arrancar.",
                            arreglo=pasos_rehacer(), seccion="instanciar")]
-    rs += comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
+    faltan = comprobar_discos_que_faltan(maquina, CONTEXTO.get("maquina") or maquina.nombre)
+    rs += faltan
     por_fuera, falta_respaldo = comprobar_disco_cow(disco, None,
                                                     existe_maquina=True)
     rs += por_fuera
@@ -9795,6 +9831,9 @@ def revisar_disco(conn, maquina, clave, directorio, iid, red, entra=False, carpe
         if entra:
             rs.append(omitida("Por dentro: no hace falta revisarlo, puede entrar en la "
                               "máquina"))
+        elif faltan:
+            rs.append(omitida("Por dentro: solo se puede revisar con la máquina apagada, y antes "
+                              "tiene que copiar lo que necesite"))
         else:
             rs.append(omitida(
                 "Por dentro: para revisarlo, apáguela (virsh shutdown %s), espere a que "
@@ -10173,10 +10212,11 @@ def antes_dar_contrasena(root):
               "FAQ del manual) y vuelva a arrancarla.")
 
 
-def pasos_anadir_clave(dominio, clave, ip, root):
+def pasos_anadir_clave(dominio, clave, ip, root, sin_archivo=False):
     """(pasos, sección del manual) para añadir su clave a la máquina desde la
     consola, como el fallo P4 de la FAQ. Si root no tiene contraseña (las hechas
-    a mano), antes hay que dársela: el procedimiento R."""
+    a mano), antes hay que dársela: el procedimiento R. sin_archivo: no hay
+    authorized_keys, y puede faltar también su carpeta."""
     contrasena = ("la contraseña es %s" % PASS_CONSOLA if root == "conocida" else
                   "con la contraseña que le dio en user-data" if root == "otra" else
                   "con la contraseña que le haya dado" if root == "no" else
@@ -10186,22 +10226,31 @@ def pasos_anadir_clave(dominio, clave, ip, root):
              "1. Entre en la consola, pulse Intro e inicie sesión como root (%s):" % contrasena,
              "$ virsh console %s" % dominio,
              "2. Dentro de la máquina, añada su clave (es una sola línea):",
-             "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA),
-             "3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
-             "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
+             "$ echo '%s' >> %s" % (linea_de_la_clave(clave), CLAVES_EN_LA_MAQUINA)]
+    if sin_archivo:
+        carpeta = os.path.dirname(CLAVES_EN_LA_MAQUINA)
+        pasos[-1:] = ["$ mkdir -p %s" % carpeta, pasos[-1],
+                      "$ chmod 700 %s" % carpeta,
+                      "$ chown -R %s: %s" % (USUARIO_VM, carpeta)]
+    pasos += ["3. Salga con exit y luego Ctrl+], y vuelva a entrar:",
+              "$ ssh %s@%s" % (USUARIO_VM, ip or "IP")]
     if root in ("no", None):
         pasos.insert(1, antes_dar_contrasena(root))
         return pasos, "faq-publickey"
     return pasos, None
 
 
-def pasos_anadir_clave_apagada(dominio, clave, ip, user_data):
+def pasos_anadir_clave_apagada(dominio, clave, ip, user_data, sin_archivo=False):
     """(pasos, sección) de pasos_anadir_clave para una máquina apagada, que hay
     que arrancar antes. user_data: el que se leyó en su disco, o None."""
     if clave is None:
         return SIN_CLAVE_PROPIA, "faq-publickey"
+    if CONTEXTO.get("sin_su_privada"):
+        return ["No hace falta volver a crear la máquina.",
+                "Arregle antes su pareja de claves, como se explica en el bloque 3, y vuelva a "
+                "ejecutar ssoo-us diagnosis: le dirá cómo añadir la clave a la máquina."], None
     root = root_en_el_user_data(user_data)
-    pasos, seccion = pasos_anadir_clave(dominio, clave, ip, root)
+    pasos, seccion = pasos_anadir_clave(dominio, clave, ip, root, sin_archivo)
     # Si root no tiene contraseña, antes hay que dársela con la máquina apagada
     n = 2 if root in ("no", None) else 0
     return (["No hace falta volver a crear la máquina."] + pasos[:n]
@@ -10217,7 +10266,7 @@ def comprobar_clave_de_la_maquina(dominio, home, ip, rechazada):
     root = root_en_la_consola(dominio) if problema != "sin agente" else None
     if texto is None:
         if problema == "no existe":
-            pasos, seccion = (pasos_anadir_clave(dominio, actual, ip, root) if actual
+            pasos, seccion = (pasos_anadir_clave(dominio, actual, ip, root, True) if actual
                               else (SIN_CLAVE_PROPIA, "faq-publickey"))
             rs = [error("En la máquina, %s no tiene authorized_keys" % USUARIO_VM,
                         efecto="no se puede entrar por ssh con ninguna clave.",

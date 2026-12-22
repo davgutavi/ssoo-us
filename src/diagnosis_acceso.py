@@ -55,6 +55,11 @@ class Maquina:
         return self.estado == ESTADO_APAGADA
 
 
+# Un disco borrado con la máquina encendida sigue abierto en ella hasta que se apaga
+NO_LA_APAGUE = ("No la apague todavía, aunque se lo pida otro apartado: mientras siga encendida, "
+                "puede leer desde dentro lo que hay en su disco. Copie antes lo que necesite.")
+
+
 def comprobar_discos_que_faltan(maquina, corto):
     """Los discos conectados a la máquina que ya no existen: con uno que falte,
     no arranca. Sin el primero, el del sistema, no hay nada que arrancar."""
@@ -65,13 +70,21 @@ def comprobar_discos_que_faltan(maquina, corto):
     arreglo = ["Si %s ha movido o cambiado de nombre, %s a su sitio:"
                % (("lo", "devuélvalo") if uno else ("los", "devuélvalos"))]
     arreglo += [ruta for ruta, _ in faltan]
+    if maquina.encendida:
+        arreglo.insert(0, NO_LA_APAGUE)
     if maquina.unidades[0] in faltan:
         arreglo += ["Si %s ha borrado, hay que volver a crear la máquina. Los pasos los da:"
                     % ("lo" if uno else "los"), "$ ssoo-us diagnosis %s" % corto]
     else:
-        arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
-                    "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
-                                         ("los", "Desconéctelos"))]
+        if maquina.encendida:
+            arreglo += ["Si %s ha borrado, cuando haya copiado lo que necesite apague la máquina, "
+                        "%s y podrá arrancarla:" % (("lo", "desconéctelo") if uno else
+                                                    ("los", "desconéctelos")),
+                        "$ virsh shutdown %s" % maquina.nombre]
+        else:
+            arreglo += ["Si %s ha borrado, su contenido no se puede recuperar. %s y la máquina "
+                        "podrá arrancar:" % (("lo", "Desconéctelo") if uno else
+                                             ("los", "Desconéctelos"))]
         arreglo += ["$ virsh detach-disk %s %s --config" % (maquina.nombre, unidad or ruta)
                     for ruta, unidad in faltan]
         arreglo += ["Si el /etc/fstab de la máquina %s monta, arrancará en modo de emergencia: "
@@ -80,7 +93,9 @@ def comprobar_discos_que_faltan(maquina, corto):
                       " un disco" if uno else "n discos",
                       ", ".join(os.path.basename(ruta) for ruta, _ in faltan)),
                   fallo="B3",
-                  efecto="la máquina no puede arrancar («Cannot access storage file»).",
+                  efecto="%sla máquina no %s arrancar («Cannot access storage file»)."
+                         % (("cuando la apague, ", "podrá") if maquina.encendida else
+                            ("", "puede")),
                   arreglo=arreglo, seccion="instanciar")]
 
 

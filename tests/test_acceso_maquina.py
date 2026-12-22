@@ -204,6 +204,17 @@ class TestRed(Acceso):
         self.assertNotIn("No se encuentra la IP", texto)
 
     @necesita_yaml
+    def test_ip_fija_con_el_silo_en_otro_directorio(self):
+        self.de_provision()
+        otro = os.path.join(self.home, "maquinas")
+        os.rename(os.path.join(self.home, "imagenesMV"), otro)
+        with mock.patch.object(cd, "leer_silos"), \
+                mock.patch.object(cd, "silo_del_alumno", return_value=otro):
+            ip = cd.ip_fija_de_provision(None, "alu0000", self.home, DOMINIO)
+            self.assertIsNone(cd.ip_fija_de_provision(None, "alu0001", self.home, DOMINIO))
+        self.assertEqual(str(ip), "192.168.7.2")
+
+    @necesita_yaml
     def test_la_ip_que_se_ve_manda_sobre_la_fija(self):
         self.de_provision()
         texto = self.textos(self.revisar([self.encendida(lease=None, arp="192.168.7.77")]))
@@ -393,6 +404,11 @@ class TestClave(Acceso):
         texto = self.textos(self.revisar([self.encendida()], agente=Agente({})))
         self.assertIn("En la máquina, administrador no tiene authorized_keys", texto)
         self.assertIn(">> /home/administrador/.ssh/authorized_keys", texto)
+        # Puede faltar también la carpeta
+        self.assertLess(texto.index("mkdir -p /home/administrador/.ssh"),
+                        texto.index(">> /home/administrador/.ssh"))
+        self.assertLess(texto.index(">> /home/administrador/.ssh"),
+                        texto.index("chown -R administrador: /home/administrador/.ssh"))
 
     def test_sin_agente(self):
         informe = self.revisar([self.encendida()], agente=Agente(responde=False))
