@@ -236,6 +236,12 @@ def consejo_carga():
     return "Compruebe la carga del servidor (uptime) y vuelva a intentarlo."
 
 
+def nota_carga():
+    """Para cuando se agota una espera: "" si el servidor no está muy cargado."""
+    texto = carga_alta()
+    return "El servidor está muy cargado (%s)" % texto if texto else ""
+
+
 def esperar_maquinas(o, vms, limite=None):
     """Espera hasta que todas las máquinas estén operativas o se agote el
     límite (WAIT_TIMEOUT si no se da). True si todas terminaron. A las que se
@@ -283,6 +289,9 @@ def esperar_maquinas(o, vms, limite=None):
             err = sys.stderr
             print("AVISO: no ha(n) terminado en %ds: %s" % (limite, " ".join(pendientes)),
                   file=err)
+            carga = nota_carga()
+            if carga:
+                print("       %s:\n       por eso tarda más de lo normal." % carga, file=err)
             print("       Puede que siga(n) instalando paquetes. Compruebe su estado con:", file=err)
             for vm in pendientes:
                 print("         virsh domifaddr %s --source agent" % vm, file=err)
@@ -347,6 +356,12 @@ def fallar_si_incompletas(o):
            "configuradas:" if varias else
            "La orden ha terminado, pero no consta que esta máquina haya quedado bien configurada:")
     msg += "".join("\n  %s: %s" % (vm, m) for vm, m in motivos)
+    # La carga solo explica las que no han terminado a tiempo
+    if any(not o.estado_ci.get(vm) and vm not in o.paradas_en_espera
+           and vm not in o.sustituidas_en_espera for vm, _ in motivos):
+        carga = nota_carga()
+        if carga:
+            msg += "\n%s:\npuede que solo necesite%s más tiempo." % (carga, "n" if varias else "")
     msg += "\nQué hacer con cada una está en los avisos de arriba."
     # diagnosis, de las que siguen encendidas (no de las paradas ni eliminadas), y
     # solo sin --prefijo: diagnosis busca la máquina con el usuario delante

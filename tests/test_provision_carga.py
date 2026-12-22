@@ -1,6 +1,8 @@
 """La carga del servidor (avisos al construir GlusterFS y en el error 70) y
 la espera de la imagen base."""
 
+import contextlib
+import io
 import os
 import tempfile
 import unittest
@@ -124,6 +126,52 @@ class TestLimiteDeLaEspera(unittest.TestCase):
             self.assertFalse(su.esperar_maquinas(s.o, ["alu0000-gluster-base"], limite=5))
         texto = "".join(str(c.args[0]) for c in err.write.call_args_list)
         self.assertIn("no ha(n) terminado en 5s", texto)
+
+
+class TestCargaAlAgotarseLaEspera(unittest.TestCase):
+    """Con el disco saturado después de empezar, el aviso del principio no sale."""
+
+    CARGA = "carga media de 12 con 32 núcleos; las tareas esperan al disco el 38 % del tiempo"
+
+    def aviso(self, carga):
+        s = Silo("server1")
+        relojes = iter([0, 4, 6, 6, 6])
+        with mock.patch.multiple(su, maquina_lista=mock.Mock(return_value=False),
+                                 ahora=lambda: next(relojes),
+                                 carga_alta=mock.Mock(return_value=carga)), \
+                mock.patch.object(su.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertFalse(su.esperar_maquinas(s.o, ["alu0000-server1"], limite=5))
+        return " ".join(err.getvalue().split())
+
+    def test_el_aviso_de_la_espera_da_la_carga_si_es_alta(self):
+        self.assertIn("El servidor está muy cargado (%s)" % self.CARGA, self.aviso(self.CARGA))
+
+    def test_el_aviso_de_la_espera_sin_carga_alta_no_la_menciona(self):
+        self.assertNotIn("cargado", self.aviso(""))
+
+    def error_72(self, carga, **estado):
+        s = Silo("server1")
+        s.o.esperadas = ["alu0000-server1"]
+        for clave, valor in estado.items():
+            setattr(s.o, clave, valor)
+        with mock.patch.object(su, "carga_alta", return_value=carga), \
+                self.assertRaises(su.ErrorProvision) as c:
+            su.fallar_si_incompletas(s.o)
+        self.assertEqual(c.exception.codigo, 72)
+        return " ".join(c.exception.mensaje.split())
+
+    def test_el_72_por_tiempo_da_la_carga_si_es_alta(self):
+        self.assertIn("El servidor está muy cargado (%s)" % self.CARGA, self.error_72(self.CARGA))
+        self.assertNotIn("cargado", self.error_72(""))
+
+    def test_el_72_por_otra_causa_no_habla_de_la_carga(self):
+        self.assertNotIn("cargado", self.error_72(
+            self.CARGA, estado_ci={"alu0000-server1": "error"}))
+        self.assertNotIn("cargado", self.error_72(
+            self.CARGA, paradas={"alu0000-server1": "apagada"},
+            paradas_en_espera={"alu0000-server1": "apagada"}))
 
 
 class TestAvisoAlEmpezar(unittest.TestCase):
