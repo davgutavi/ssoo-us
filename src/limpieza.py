@@ -176,6 +176,37 @@ def eliminar_elementos(o, dominios, ficheros):
         print("  ✔ disco %s eliminado" % f)
 
 
+def avisar_discos_sueltos(o, dominios, ficheros):
+    """--limpiar: los discos del silo conectados a las máquinas que se van a
+    eliminar y que no se eliminan con ellas (la anterior tenía más que la que se
+    va a crear). Solo se dicen, con la orden para borrarlos."""
+    sueltos = []
+    for d in dominios:
+        for f in discos_persistentes(d):
+            if (f.startswith(o.silo + "/") and f not in o.obj_ficheros and f not in sueltos
+                    and os.path.isfile(f)):
+                sueltos.append(f)
+    if not sueltos:
+        return
+    cargar_dominios_vecinos(o)
+    # Los que usa otra máquina no quedan sueltos
+    sueltos = [f for f in sueltos if f not in o.disco_usado_por]
+    if not sueltos:
+        return
+    print("Estos discos de %s no se eliminan y quedarán sueltos en su silo:"
+          % ("esa máquina" if len(dominios) == 1 else "esas máquinas"))
+    for f in sueltos:
+        print("  %s" % os.path.basename(f))
+    try:
+        borrables, _ = filtrar_borrables(o, ficheros + sueltos, codigo=21)
+    except ErrorProvision:
+        return      # sin poder comprobar de qué dependen otras copias, sin la orden
+    borrables = [f for f in borrables if f in sueltos]
+    if borrables:
+        print("Si no los necesita, bórrelos cuando termine:")
+        print("  rm %s" % " ".join(borrables))
+
+
 def comprobar_conflictos(o, solo_detectar=False):
     """¿Choca lo que se va a crear (o.obj_dominios, o.obj_ficheros) con lo que
     ya existe? Sin --limpiar, error 21 con las opciones; con --limpiar, lo
@@ -256,6 +287,7 @@ def comprobar_conflictos(o, solo_detectar=False):
     if luego_d or luego_f:
         print("  (se eliminan cuando la base nueva esté lista: si no llega a estarlo, se "
               "conservan)")
+    avisar_discos_sueltos(o, dominios, ficheros)
     if o.examen and nodos_con_instantanea(o, dominios):
         print("Sus cuatro nodos tienen la instantánea %s. Para dejarlos como recién creados"
               % INSTANTANEA_INICIAL)

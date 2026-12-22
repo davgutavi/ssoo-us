@@ -401,6 +401,56 @@ class TestSiLibvirtOQemuImgFallan(unittest.TestCase):
         self.assertEqual(c.exception.codigo, 38)
         self.assertIn("alu0000-server1", c.exception.mensaje)
 
+    def limpiar_server1(self, discos, dominios=None, ilegibles=(), *, existen=()):
+        """Lo que dice --limpiar --dry-run server1 si server1 tiene esos discos."""
+        s = self.silo_con_discos("--limpiar", "--dry-run", "server1")
+        for nombre in existen:
+            open(s.ruta(nombre), "w").close()
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        todos = {"alu0000-server1": ("shut off", [s.ruta(d) for d in discos])}
+        todos.update({d: ("shut off", [s.ruta(f) for f in fs])
+                      for d, fs in (dominios or {}).items()})
+        with libvirt_simulado(todos), self.respaldos(s, ilegibles=set(ilegibles)), \
+                contextlib.redirect_stdout(io.StringIO()) as salida:
+            su.comprobar_conflictos(s.o)
+        return s, salida.getvalue()
+
+    def test_limpiar_dice_que_discos_quedan_sueltos(self):
+        extras = ["server1-vdb.qcow2", "server1-vdc.qcow2"]
+        s, salida = self.limpiar_server1(["server1.qcow2"] + extras, existen=extras)
+        self.assertIn("no se eliminan y quedarán sueltos en su silo:\n"
+                      "  server1-vdb.qcow2\n  server1-vdc.qcow2\n", salida)
+        self.assertIn("\n  rm %s %s\n" % (s.ruta(extras[0]), s.ruta(extras[1])), salida)
+        self.assertNotIn("  disco    %s" % s.ruta(extras[0]), salida)
+
+    def test_limpiar_sin_discos_de_mas_no_dice_nada(self):
+        _, salida = self.limpiar_server1(["server1.qcow2"])
+        self.assertNotIn("sueltos", salida)
+        # Conectado, pero ya borrado a mano: no queda nada suelto
+        _, salida = self.limpiar_server1(["server1.qcow2", "server1-vdb.qcow2"])
+        self.assertNotIn("sueltos", salida)
+
+    def test_limpiar_no_propone_borrar_el_disco_que_usa_otra_maquina(self):
+        extras = ["server1-vdb.qcow2", "server1-vdc.qcow2"]
+        s, salida = self.limpiar_server1(["server1.qcow2"] + extras, {"alu0000-web": extras[1:]},
+                                         existen=extras)
+        self.assertIn("\n  rm %s\n" % s.ruta(extras[0]), salida)
+        self.assertNotIn(extras[1], salida)      # no queda suelto: lo usa la otra
+
+    def test_limpiar_sin_poder_comprobar_los_sueltos_los_dice_sin_la_orden(self):
+        # Una imagen base ilegible no impide ahora lo que antes no impedía: sin
+        # server1.qcow2 en el silo no hay ningún disco que eliminar
+        s = self.silo_con_discos("--limpiar", "--dry-run", "server1")
+        os.remove(s.ruta("server1.qcow2"))
+        open(s.ruta("server1-vdb.qcow2"), "w").close()
+        s.o.obj_dominios, s.o.obj_ficheros = ["alu0000-server1"], [s.ruta("server1.qcow2")]
+        dominios = {"alu0000-server1": ("shut off", [s.ruta("server1-vdb.qcow2")])}
+        with libvirt_simulado(dominios), self.respaldos(s, ilegibles={"de-otra.qcow2"}), \
+                contextlib.redirect_stdout(io.StringIO()) as salida:
+            su.comprobar_conflictos(s.o)
+        self.assertIn("  server1-vdb.qcow2\n", salida.getvalue())
+        self.assertNotIn("  rm ", salida.getvalue())
+
     def test_leer_respaldo_distingue_sin_imagen_base_de_ilegible(self):
         respuestas = {"/s/copia.qcow2": (0, '{"backing-filename": "base.qcow2"}', ""),
                       "/s/suelto.qcow2": (0, '{"format": "qcow2"}', ""),

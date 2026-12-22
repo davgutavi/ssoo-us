@@ -128,6 +128,21 @@ setup() {
     [ -e "$SILO/server1.qcow2" ]
 }
 
+@test "ssoo-us --limpiar con menos discos que la máquina anterior: dice cuáles quedan sueltos" {
+    run bash "$SCRIPT" --si --no-wait --extra-disks server1 </dev/null
+    assert_success
+    # Con los mismos discos no queda ninguno
+    run bash "$SCRIPT" --si --no-wait --limpiar --extra-disks server1 </dev/null
+    assert_success
+    refute_output --partial "quedarán sueltos"
+    run bash "$SCRIPT" --si --no-wait --limpiar server1 </dev/null
+    assert_success
+    assert_output --partial "no se eliminan y quedarán sueltos en su silo:"
+    assert_output --partial "  rm $SILO/server1-vdb.qcow2 $SILO/server1-vdc.qcow2 "
+    [ -e "$SILO/server1-vdg.qcow2" ]
+    dominio_existe "${USUARIO}-server1"
+}
+
 @test "ssoo-us --limpiar y --eliminar eliminan una máquina con estado guardado" {
     run bash "$SCRIPT" --si --no-wait server1 </dev/null
     assert_success

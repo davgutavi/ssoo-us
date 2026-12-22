@@ -266,6 +266,7 @@
 4	ssoo-us el registro dice qué imagen descarga y qué disco copia de ubuntu-base
 5	ssoo-us si no se puede eliminar una máquina, el registro no la da por eliminada
 1	ssoo-us la ayuda, --version y una opción mal escrita no dejan registro
+3	ssoo-us --limpiar con menos discos que la máquina anterior: dice cuáles quedan sueltos
 5	ssoo-us --limpiar y --eliminar eliminan una máquina con estado guardado
 2	ssoo-us con la imagen cloud del silo ya usada como disco: error 36, sin crear nada ni tocarla
 5	ssoo-us --eliminar si no puede eliminar una máquina: elimina las demás, conserva lo de esa y da la orden
