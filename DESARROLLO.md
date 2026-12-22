@@ -277,7 +277,7 @@ reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
 `asistente.bats`, los 14 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
-`examen.bats`, los 15 de `marcha-atras.bats`, los 10 de `base-nueva.bats`, los 10 de
+`examen.bats`, los 15 de `marcha-atras.bats`, los 16 de `base-nueva.bats`, los 10 de
 `simultaneas.bats` y los 8 de `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
 (`SSOO_US=envoltorio SSOO_US_PYTHON=$(command -v bash)`): entonces pasan todos
@@ -480,8 +480,12 @@ tests heredados.
   solo lo que estorba para construirla (`lo_que_estorba`: el dominio de la base y el
   disco provisional, restos de una construcción anterior) y deja el resto en
   `o.eliminar_con_la_base`. El disco con el nombre definitivo se elimina también al
-  empezar si lo usa el dominio de la base y no depende nada de él: es una base que
-  no llegó a quedar bien y, sin su dominio, parecería buena. Lo aplazado puede
+  empezar si es el de una base a medias y no depende nada de él: sin su dominio,
+  parecería buena. Para saberlo, `crear_base_gluster` deja en la carpeta cloud-init
+  el fichero `base-en-construccion` con el UUID del dominio, que se elimina cuando la
+  base está lista; si sigue definido uno con ese UUID, no llegó a estarlo
+  (`es_base_a_medias`). El disco de una máquina normal con ese nombre, o de una base
+  hecha a mano, se aplaza como los demás. Lo aplazado puede
   acabar conservándose, así que `lo_que_estorba` lo cuenta como lo que se
   conserva: si algo es copia del disco provisional, o no se puede leer, error 21.
   `crear_base_gluster`, si la base anterior está entre lo aplazado (aunque ya no
@@ -502,7 +506,8 @@ tests heredados.
   como estaba, en todos los modos; mientras no se ha eliminado nada de lo aplazado
   (`o.aplazado_eliminado`), dice que solo han sido los restos de la base. El
   nombre provisional no se propone para `--base`. Lo comprueban
-  `base-nueva.bats`, `examen.bats` y `marcha-atras.bats`.
+  `base-nueva.bats`, `examen.bats`, `marcha-atras.bats` y, para el asistente,
+  `test_provision_asistente.py`.
 - **Carga del servidor** (`carga_alta` en `espera.py`): la carga media de 5
   minutos (`/proc/loadavg`) entre los núcleos, por encima de 1,0, o la presión
   de disco (`/proc/pressure/io`, `some avg60`), por encima del 30 %. Con
@@ -682,7 +687,7 @@ tests heredados.
     mientras tanto), no tiene discos; si sigue, error 38;
   - si no se puede leer la imagen base de un fichero del silo que se conserva
     (`leer_respaldo` devuelve `None`), `filtrar_borrables` termina con el error
-    22 (21 al crear, en `comprobar_conflictos`) antes de eliminar nada, y dice
+    22 (21 al crear, en `comprobar_conflictos`, `lo_que_estorba` y `comprobar_aplazado`) antes de eliminar nada, y dice
     qué fichero es: cualquiera de los que se iban a eliminar podría ser su
     imagen base. De los que se eliminan no hace falta saberlo. (Si `qemu-img
     info` no contesta a tiempo, es el error 38: ver más abajo.)

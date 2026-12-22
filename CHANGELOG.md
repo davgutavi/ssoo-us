@@ -47,7 +47,8 @@ Varios alumnos creando máquinas a la vez:
   dice antes de eliminar nada, con la orden para eliminarlas. Esa imagen no se
   propone para `--base`.
 - La imagen base que terminó con errores (error 71) no se propone para
-  reutilizarla, y con `--limpiar` se elimina al empezar, con su máquina.
+  reutilizarla, y con `--limpiar` se elimina al empezar, con su máquina. Si se
+  indica con `--base`, el error 39 da la orden para volver a construirla.
 - Si la imagen base no llega a estar lista, el mensaje final distingue los
   restos que ha eliminado para construirla de lo que sigue como estaba.
 - Si se agota la espera y el servidor está muy cargado, lo dice con sus cifras,

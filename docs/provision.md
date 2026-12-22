@@ -277,16 +277,16 @@ base nueva está lista. Si ya tiene una, la nueva se construye aparte, con
 `.nueva` en el nombre (`gluster-base.nueva.qcow2`; con `--glusterfs MAQUINA`,
 `MAQUINA.nueva.qcow2`), y al final pasa a llamarse como la anterior. Si la
 construcción falla o la corta, sus máquinas y sus discos siguen como estaban
-(los ficheros cloud-init de la base se rehacen siempre). Solo elimina al empezar
-los restos de una construcción anterior: la máquina de la base, su disco si no
-llegó a quedar bien y la imagen `.nueva`.
+(los ficheros cloud-init de la base se rehacen siempre). Al empezar solo elimina
+la máquina que se llame como la base y los restos de una construcción anterior que
+no terminó bien: su disco y la imagen `.nueva`.
 
 Con la base lista, comprueba otra vez lo que va a eliminar. Si en esos minutos
-otra máquina ha empezado a usar uno de los discos, o ha hecho una copia de uno, no
-elimina nada de lo anterior: error 21. Si falla después, mientras elimina lo
+otra máquina ha empezado a usar uno de los discos, o se ha hecho una copia de uno,
+no elimina nada de lo anterior: error 21. Si falla después, mientras elimina lo
 anterior o crea los nodos, el mensaje final dice qué se ha eliminado ya. En los
-dos casos la base nueva se conserva. No use la imagen `.nueva` con `--base`: la
-siguiente orden con `--limpiar` tiene que eliminarla para construir otra.
+dos casos la base nueva se conserva, pero al repetir la orden se elimina y se
+vuelve a construir. Por eso no debe usar la imagen `.nueva` con `--base`.
 
 Con una IP fija, comprueba también que no la tenga ya otra de sus máquinas y que
 no responda nada en ella.
@@ -514,9 +514,12 @@ asistente.
    15 minutos.
 3. **Con la base lista, elimina lo anterior** y la base pasa a llamarse
    `gluster-base.qcow2`. Si la base no llega a estar lista (por ejemplo, con el
-   servidor muy cargado), no elimina nada: sus máquinas y sus discos siguen como
-   estaban. Si algo falla mientras los elimina, la base nueva se conserva y el
-   mensaje final dice qué se ha eliminado ya.
+   servidor muy cargado), sus máquinas y sus discos siguen como estaban: solo
+   habrá eliminado al empezar los restos de una construcción anterior que no
+   terminó bien. Antes de eliminar, comprueba otra vez que nadie ha empezado a usar
+   esos discos (si no, error 21, sin eliminar nada de ello). Si algo falla mientras
+   los elimina, la base nueva se conserva y el mensaje final dice qué se ha
+   eliminado ya.
 4. **Crea los cuatro nodos** (a `server4` le instala además Podman) y espera a
    que terminen de configurarse. Después
    los apaga y los vuelve a arrancar, para que usen su configuración definitiva.
@@ -691,6 +694,9 @@ cloudinit-SU_USUARIO-server1/
  └── cip-net.yaml                 solo si hay IP estática
 ```
 
+La carpeta de una imagen base GlusterFS tiene además `base-en-construccion`, con
+el que `ssoo-us provision` reconoce una base que no llegó a quedar lista.
+
 Además, `ssoo-us provision` deja en el silo un fichero oculto, `.ssoo-us.lock`,
 con el que una orden que crea o elimina máquinas sabe si hay otra en marcha
 (error 24). No lo borre: si lo borra con una orden en marcha, la siguiente no
@@ -739,7 +745,7 @@ esos directorios los puede borrar cuando quiera.
 | **15** | Tamaño de disco no válido, o menor que la imagen de partida | Formato `40G`, `20G`, `512M`; nunca menor que la imagen |
 | **16** | Nombre de disco o de imagen no válido | Solo el nombre del fichero, sin rutas |
 | **20** | Nombre de máquina o prefijo (`--prefijo`) no válido, o copiado de la documentación con el hueco (`SU_USUARIO-server1`): al crear, el nombre no puede empezar por `usuario-`, `su_usuario-` ni `uvus-` | Solo letras, números y guiones; sin su usuario delante |
-| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o use `--limpiar` (con `--examen-glusterfs` ya va incluido) |
+| **21** | Ya existe el dominio o algún disco, o un disco lo usa otra máquina | El mensaje indica cómo eliminarlos, o use `--limpiar` (con `--examen-glusterfs` ya va incluido). Si ya lo usaba, elimine antes con `--eliminar` las máquinas que usan esos discos o sus copias y repita la orden |
 | **22** | No hay nada que eliminar, o no se ha podido eliminar | Compruebe el nombre con `--listar`, o siga lo que dice el mensaje |
 | **23** | Había que confirmar y no hay terminal para preguntar | Ejecútelo desde una terminal, o añada `--si` si de verdad quiere hacerlo sin preguntas |
 | **24** | Hay otra ejecución suya de `ssoo-us provision` creando o eliminando máquinas en su silo | Espere a que termine y vuelva a lanzar la orden; el mensaje dice cómo comprobar si sigue en marcha |
