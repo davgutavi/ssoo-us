@@ -226,7 +226,8 @@ IP.
 > máquinas afectadas y qué le pasa a cada una. Antes muestra el resumen y guarda
 > la ficha de las que siguen existiendo, y lo creado se conserva. Si la espera se
 > agota y el servidor está muy cargado, se lo dice: puede que la máquina solo
-> necesite más tiempo. Con `--no-wait`,
+> necesite más tiempo. Espere a que termine y después apáguela y arránquela, como
+> se explica arriba; con `--examen-glusterfs`, repita la orden. Con `--no-wait`,
 > o si la máquina responde y no se ha podido consultar cloud-init (se da por
 > terminada), termina sin error.
 
@@ -266,8 +267,9 @@ las suyas pero tenga sus discos fuera de su silo (puede ser de otro usuario).
 
 Si la máquina que elimina tenía más discos que la que va a crear (por ejemplo,
 seis discos extra y ahora ninguno), los que sobran no se eliminan: se lo dice
-junto a la lista, con la orden `rm` para borrarlos si no los necesita. Con
-`--listar` los verá como «disco suelto».
+junto a la lista y, cuando la máquina ya está eliminada, le da la orden `rm` de
+los que se pueden borrar, por si no los necesita. Con `--listar` los verá como
+«disco suelto».
 
 Si la orden construye una imagen base GlusterFS (`--glusterfs`, o
 `--gluster-cluster` sin `--base`), lo que hay que eliminar lo elimina cuando la
@@ -749,7 +751,7 @@ esos directorios los puede borrar cuando quiera.
 | **45** | Su red virtual está inactiva | `virsh net-start SU_USUARIO-red` |
 | **70** | La imagen base GlusterFS no ha confirmado que haya terminado, se ha apagado o eliminado antes de tiempo, o no se ha apagado al pedírselo | Sus máquinas y sus discos de antes se conservan. Si el mensaje dice que el servidor está muy cargado, repita la orden más tarde; si no, reinténtelo. Si se repite, avise a su profesor |
 | **71** | cloud-init ha fallado en la imagen base GlusterFS | La máquina se conserva: revísela con `virsh console`; después repita con `--limpiar` (con `--examen-glusterfs`, la misma orden) |
-| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Siga los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje le da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
+| **72** | Se ha creado, pero no consta que haya quedado bien configurada: se ha apagado o eliminado durante la espera, otra orden la ha sustituido, cloud-init ha terminado con errores, la espera se ha agotado o, con `--examen-glusterfs`, algún nodo se ha quedado sin la instantánea | Si el mensaje dice que el servidor está muy cargado, puede que solo necesite más tiempo. Lo creado se conserva, y el resumen se muestra para las máquinas que siguen existiendo. Siga los avisos de la espera; para examinar por dentro una que siga encendida, el mensaje le da la orden `ssoo-us diagnosis` (sin `--prefijo`) |
 | **130** | La ha interrumpido con `Ctrl+C` (o se ha cerrado la terminal) | Se deshace lo creado en esa ejecución, salvo que la creación ya estuviera completa |
 | **141** | Se ha cerrado la orden que recibía su salida (un `\| head` que ya ha terminado, o un `\| tee` al que ha cortado el mismo `Ctrl+C`) | Como con `Ctrl+C`: se deshace lo creado, salvo que la creación ya estuviera completa |
 
@@ -790,7 +792,7 @@ ssoo-us provision --dry-run --gluster-cluster
 
 Los ficheros de la simulación se escriben en `cloudinit-DOMINIO.dry-run/`, así
 que nunca sobrescriben los de una máquina que ya exista. Combinado con
-`--limpiar`, solo enumera lo que se eliminaría.
+`--limpiar`, solo enumera lo que se eliminaría y los discos que quedarían sueltos.
 
 ### `--no-wait`
 

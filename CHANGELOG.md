@@ -37,7 +37,8 @@ Varios alumnos creando máquinas a la vez:
 `provision`:
 
 - Con `--limpiar`, si la máquina anterior tenía más discos que la nueva, dice
-  cuáles quedan sueltos en el silo y da la orden para borrarlos. No los elimina.
+  cuáles quedan sueltos en el silo y, una vez eliminada la máquina, da la orden
+  para borrarlos. No los elimina.
 - Si se agota la espera y el servidor está muy cargado, lo dice con sus cifras,
   en el aviso y en el error 72.
 - Tras el arranque final, «✔ … reiniciada» sale solo para las máquinas que
@@ -46,10 +47,10 @@ Varios alumnos creando máquinas a la vez:
 `diagnosis` y `acceso`:
 
 - En una máquina creada con `provision` que no tiene su clave (por ejemplo,
-  porque la ha regenerado), `diagnosis` da los pasos para añadirla sin volver a
-  crear la máquina. Cuando sí hay que crearla de nuevo, dice qué se pierde.
-- Si falta alguno de los discos de la máquina, `diagnosis` y `acceso` dicen cuál
-  y cómo volver a arrancarla. En `diagnosis` es un `ERROR` (código 1).
+  porque la ha regenerado), `diagnosis`, con la máquina apagada, da los pasos
+  para añadirla sin volver a crearla. Cuando sí hay que crearla de nuevo, dice qué se pierde.
+- Si falta alguno de los discos de la máquina, `diagnosis` y, con la máquina
+  apagada, `acceso` dicen cuál y qué hacer. Es un `ERROR` (código 1).
 - `acceso` encuentra la IP fija de una máquina creada con `provision` aunque
   esté en modo de emergencia.
 

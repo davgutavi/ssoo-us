@@ -308,10 +308,10 @@ ssoo-us acceso server1 --ip 192.168.XXX.2    # si no encuentra sola su IP
 La máquina se indica como la llama usted (`control2`, `server1`) o con su usuario
 delante (`SU_USUARIO-server1`). `ssoo-us acceso -h` da todas las opciones.
 
+Si la máquina está apagada, le dice cómo arrancarla y si le falta algún disco.
 Con la máquina encendida, mira por orden:
 
-1. **La máquina y su red:** si está encendida (y, si está apagada, si le falta
-   algún disco para arrancar), su IP, si responde y si el puerto 22 está abierto.
+1. **La máquina y su red:** su IP, si responde y si el puerto 22 está abierto.
    La IP fija de una máquina de `ssoo-us provision` la encuentra también en modo
    de emergencia.
 2. **Lo que dice `ssh`** al entrar con su clave, y qué significa:

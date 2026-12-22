@@ -686,7 +686,10 @@ tests heredados.
   en `limpieza.py`): los del silo conectados a las máquinas que se eliminan y que
   no están entre los que se van a crear. No se eliminan, porque `--limpiar`
   promete eliminar solo lo que estorba. La orden `rm` lleva los que admite
-  `filtrar_borrables`; si no se puede comprobar, se dicen sin la orden. Lo
+  `filtrar_borrables` y la da `eliminar_elementos`, cuando las máquinas ya no
+  existen: antes podría copiarla quien cancela, usa `--dry-run` o se queda sin la
+  base nueva, y borraría discos en uso. La imagen de partida (`--base`) no cuenta
+  como suelta. Es un aviso: si algo no se puede comprobar, la orden sigue. Lo
   comprueban `test_provision_gestion.py` y un test de `silo-red.bats`.
 
 - **Eliminar una máquina con estado guardado.** `ci-provision` elimina las
@@ -980,14 +983,17 @@ en el apartado siguiente).
   tamaño, porque `provision` parte de la imagen noble, de `gluster-base.qcow2` o
   de la de `--base`), la RAM ni las vCPU, ni la orden de `virt-install`; los
   archivos de cloud-init se buscan en su carpeta, y de ahí salen también la IP
-  (sin `cip-net.yaml`, la toma por DHCP: solo de las tablas ARP; `acceso` la usa
+  (sin `cip-net.yaml`, la toma por DHCP: solo de las tablas ARP; `acceso` usa la fija
   si no la dan el DHCP, ARP ni el agente, como en modo de emergencia) y el
   instance-id. En el disco por dentro, varios instance-id no son el D2 (los
   cambia `provision` para personalizar cada copia), y sin IP fija la red es la
   de DHCP. Si a la máquina le falta la clave del alumno, se dan los pasos de
   `acceso` para añadirla (`pasos_anadir_clave_apagada`), no los de volver a
   crearla: provision la dejó funcionando, así que se ha cambiado después, y
-  puede tener trabajo del alumno. Lo demás (estado, red, puerto 22, SSH y el
+  puede tener trabajo del alumno. Si cloud-init falló o no llegó a aplicarse (C1,
+  B4), sí se dan los de volver a crearla. Si lo que falta es la clave privada del
+  alumno (`sin_su_privada` en `CONTEXTO`), la pública que le queda no sirve: antes
+  tiene que generar otra pareja. Lo demás (estado, red, puerto 22, SSH y el
   user-data aplicado) se revisa igual. `pasos_rehacer` no da en ellas los pasos del
   manual (`virsh undefine --remove-all-storage` y crearla desde la imagen noble
   romperían un nodo), sino la orden de su ficha con `--limpiar` y sin `--si`
@@ -998,7 +1004,10 @@ en el apartado siguiente).
   `diagnosis_acceso.py`). `diagnosis` y, con la máquina apagada, `acceso` miran
   si existen todos los discos conectados: con uno que falte, `virsh start`
   falla. Si no se puede mirar (permisos), no se da por ausente. Se propone
-  `virsh detach-disk --config`, salvo si falta el del sistema.
+  `virsh detach-disk --config`, salvo si falta el del sistema: `diagnosis` da
+  entonces los pasos para volver a crearla, por si no se puede devolver a su sitio.
+  Con la máquina encendida se pide no apagarla todavía (`NO_LA_APAGUE`): QEMU
+  sigue teniendo abierto el disco borrado, y su contenido se pierde al apagarla.
 
 ### Pruebas de equivalencia con `ci-diagnosis`
 

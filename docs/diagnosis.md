@@ -10,7 +10,9 @@ si las revisa, las reconoce: su disco, sus archivos de cloud-init (los de su
 carpeta `cloudinit-<máquina>/`), su RAM, sus vCPU y su orden de `virt-install`
 no se comparan con el manual, y si hay que rehacer una, le da la orden de
 `provision` con `--limpiar` y sin `--si`, para que confirme antes de eliminar
-nada (en un nodo, avisando de que rehace los cuatro). Al revisar una máquina
+nada (en un nodo, avisando de que rehace los cuatro). Si, con la máquina
+apagada, ve que solo le falta su clave (por ejemplo, porque la ha regenerado),
+le da los pasos para añadirla desde la consola, sin volver a crearla. Al revisar una máquina
 ya creada (no con `--antes`), además, lo dice en la cabecera.
 
 **Solo lee.** No cambia ningún archivo, no arranca ni apaga máquinas, no toca
