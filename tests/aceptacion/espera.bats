@@ -156,6 +156,26 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     refute_output --partial "✔ ${USUARIO}-server1 reiniciada"
     refute_output --partial "no han vuelto a responder"
     refute_output --partial "--limpiar"
+    assert_equal "$(llamadas "^virsh destroy")" 0
+}
+
+@test "ssoo-us la máquina no responde tras el arranque final: la vuelve a arrancar una vez" {
+    export CI_PROVISION_WAIT_TIMEOUT=3
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server1:2" run bash "$SCRIPT" server1
+    assert_success
+    assert_output --partial "AVISO: ${USUARIO}-server1 no responde 3s después de arrancarla: se apaga a la fuerza y se"
+    assert_output --partial "✔ ${USUARIO}-server1 reiniciada: ya puede reiniciarla desde dentro y tomar instantáneas."
+    assert_equal "$(llamadas "^virsh destroy ${USUARIO}-server1\$")" 1
+}
+
+@test "ssoo-us con Ctrl+C mientras vuelve a arrancar la máquina que no responde: la conserva" {
+    export CI_PROVISION_WAIT_TIMEOUT=3 MOCK_SENAL="destroy:INT"
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server1:2" run bash "$SCRIPT" server1
+    assert_failure 130
+    refute_output --partial "Deshaciendo"
+    refute_output --partial "Traceback"
+    dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
 }
 
 @test "ssoo-us cloud-init termina con errores: quita el medio, da el resumen y la ficha, y error 72" {

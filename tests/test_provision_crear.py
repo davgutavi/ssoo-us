@@ -419,6 +419,71 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
             self.assertNotIn("✔ alu0000-server2", salida.getvalue())
             self.assertIn("no han vuelto a responder en 0s: alu0000-server2", err.getvalue())
 
+    def reiniciar(self, vms, ips, fallan=(), sustituidas=()):
+        """reiniciar_en_frio con WAIT_TIMEOUT=0. ips: lo que contesta el agente de
+        cada máquina, en cada consulta (la última respuesta se repite). Devuelve
+        (las que da por buenas, las órdenes de virsh, la salida de errores)."""
+        o = self.s.o
+        o.esperas.update(WAIT_TIMEOUT=0, POLL_SECS=0)
+        ordenes = []
+        respuestas = {vm: list(r) for vm, r in ips.items()}
+
+        def virsh(orden, vm, *resto):
+            ordenes.append("%s %s" % (orden, vm))
+            return (1 if "%s %s" % (orden, vm) in fallan and
+                    ordenes.count("%s %s" % (orden, vm)) > (orden == "start") else 0), "", ""
+
+        def ip(vm):
+            return respuestas[vm].pop(0) if len(respuestas[vm]) > 1 else respuestas[vm][0]
+
+        def sustituida(o, vm):      # por otra orden, después de arrancarla
+            if vm in sustituidas and "start " + vm in ordenes:
+                o.paradas[vm] = "eliminada"
+                return True
+            return False
+        with mock.patch.multiple(
+                su, sustituida=sustituida,
+                virsh=virsh, virsh_ok=lambda *a: virsh(*a)[0] == 0,
+                esperar_apagada=lambda o, vm: True, obtener_ip_agente=ip,
+                se_ha_parado=lambda o, vm: False,
+                on_reboot_vivo=lambda vm: "restart"), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            return su.reiniciar_en_frio(o, vms), ordenes, err.getvalue()
+
+    def test_vuelve_a_arrancar_la_que_no_responde(self):
+        buenas, ordenes, err = self.reiniciar(["a", "b"], {"a": ["192.168.7.2"],
+                                                           "b": ["", "", "192.168.7.3"]})
+        self.assertEqual(buenas, ["a", "b"])
+        self.assertEqual(ordenes, ["shutdown a", "shutdown b", "start a", "start b",
+                                   "domstats b", "destroy b", "start b"])
+        self.assertIn("AVISO: b no responde 0s después de arrancarla", err)
+        self.assertNotIn("no han vuelto a responder", err)
+
+    def test_no_fuerza_la_que_responde_con_otra_ip(self):
+        self.s.o.ip_esperada["a"] = "192.168.7.2"
+        buenas, ordenes, err = self.reiniciar(["a"], {"a": ["192.168.7.99"]})
+        self.assertEqual(buenas, [])
+        self.assertNotIn("destroy a", ordenes)
+        self.assertIn("no han vuelto a responder en 0s: a", err)
+
+    def test_no_fuerza_la_que_responde_justo_al_agotarse_la_espera(self):
+        buenas, ordenes, err = self.reiniciar(["a"], {"a": ["", "192.168.7.2"]})
+        self.assertEqual(buenas, ["a"])
+        self.assertNotIn("destroy a", ordenes)
+        self.assertNotIn("AVISO", err)
+
+    def test_no_fuerza_la_que_ya_es_otra_maquina(self):
+        buenas, ordenes, _ = self.reiniciar(["a"], {"a": [""]}, sustituidas=("a",))
+        self.assertEqual(buenas, [])
+        self.assertNotIn("destroy a", ordenes)
+
+    def test_si_no_se_puede_volver_a_arrancar_lo_dice_y_no_la_espera(self):
+        buenas, ordenes, err = self.reiniciar(["a"], {"a": [""]}, fallan=("start a",))
+        self.assertEqual(buenas, [])
+        self.assertEqual(ordenes.count("start a"), 2)
+        self.assertIn("no han vuelto a responder en 0s: a", err)
+
     def test_la_espera_mira_el_uuid_antes_que_nada(self):
         o = self.s.o
         o.uuids["alu0000-server1"] = "uuid-de-esta"

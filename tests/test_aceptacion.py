@@ -47,11 +47,11 @@ class TestArnes(unittest.TestCase):
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_silo_red))
 
     def test_los_de_la_espera(self):
-        self.assertEqual(len(self.de_espera), 11)
+        self.assertEqual(len(self.de_espera), 13)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_espera))
 
     def test_los_del_examen(self):
-        self.assertEqual(len(self.de_examen), 32)
+        self.assertEqual(len(self.de_examen), 34)
         self.assertTrue(all(n.startswith("ssoo-us ") for n in self.de_examen))
 
     def test_los_de_la_marcha_atras(self):

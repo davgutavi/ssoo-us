@@ -276,7 +276,7 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 14 de `silo-red.bats`, los 11 de `espera.bats`, los 32 de
+`asistente.bats`, los 14 de `silo-red.bats`, los 13 de `espera.bats`, los 34 de
 `examen.bats`, los 15 de `marcha-atras.bats`, los 18 de `base-nueva.bats`, los 10 de
 `simultaneas.bats` y los 8 de `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
@@ -600,6 +600,18 @@ tests heredados.
   - La base GlusterFS da el error 70 y se deshace, como cuando se agota el tiempo.
     La máquina suelta y el clúster terminan con el error 72 (abajo).
   - Tests en `tests/aceptacion/espera.bats`.
+
+- **La máquina que no responde tras el reinicio en frío se arranca otra vez.**
+  `ci-provision` solo avisa. Aquí, si el agente no contesta en `WAIT_TIMEOUT`,
+  `volver_a_arrancar` (`espera.py`) la apaga con `virsh destroy`, la arranca y
+  `esperar_respuesta` la espera otra vez, con el mismo límite. Una sola vez, y no
+  a la que responde con otra IP (no está colgada), a la que se ha apagado ni a
+  la que otra orden ha sustituido. Antes de apagarla deja en el registro su
+  estado y el tiempo de procesador que ha usado (`virsh domstats`), para saber si
+  estaba parada o trabajando. No se hace en la espera de cloud-init: ahí
+  quedaría a medio configurar. Tests en `espera.bats` y `examen.bats` (con
+  `MOCK_NO_RESPONDE_HASTA`) y en `TestEjecucionesSimultaneas`
+  (`test_provision_crear.py`).
 
 - **Error 72: creada, pero sin confirmar la configuración.** `ci-provision`
   termina con 0 aunque una máquina se apague o desaparezca durante la espera,

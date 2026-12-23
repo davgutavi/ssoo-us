@@ -185,6 +185,11 @@ reinicie desde dentro, y las instantáneas que tome después conservan ese
 comportamiento. Al terminar muestra un resumen con los datos de la máquina y su
 IP.
 
+Si después de ese arranque la máquina no responde en cinco minutos, se da por
+colgada: `ssoo-us provision` le avisa, la apaga a la fuerza y la arranca otra
+vez, **una sola**, y vuelve a esperarla otros cinco minutos como mucho. No se
+pierde nada: ya estaba configurada y acaba de crearse.
+
 > ⚠️ Con `--no-wait` (o si la espera se agota) no se hace ese apagado y arranque
 > final, y la máquina **se apagaría en su primer reinicio**. Cuando termine de
 > configurarse, apáguela y arránquela usted: `virsh shutdown NOMBRE` y, ya apagada,
@@ -592,7 +597,7 @@ Con `--dry-run` le enseña lo que eliminaría y crearía, sin hacerlo.
   terminado a tiempo), el resumen no lo da por instalado. Compruébelo dentro con
   `podman --version`; si no está, repita la orden.
 - **Algún nodo se queda sin la instantánea** (se agota la espera, no se apaga, no
-  vuelve a responder tras el reinicio, falla la instantánea...): el resumen lo dice
+  responde ni al arrancarlo por segunda vez, falla la instantánea...): el resumen lo dice
   en su nota, junto con si ha quedado encendido o apagado. La orden para revertir
   solo lleva los nodos que la tienen. Lo más seguro es repetir la orden, que los
   elimina y los vuelve a crear todos (el resumen se la da). En algunos casos, el

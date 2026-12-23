@@ -17,6 +17,9 @@
 #                           estado, FALLA (falla solo domstate) o CAIDO (falla
 #                           también el list --all siguiente)
 #   MOCK_SE_APAGA_AL_ARRANCAR=1  tras «virsh start», la máquina se apaga
+#   MOCK_NO_RESPONDE_HASTA="DOMINIO:N"  desde que se vuelve a arrancar (virsh
+#                           start), el agente de ese dominio no contesta hasta su
+#                           N-ésimo arranque
 #   MOCK_SHUTDOWN_NUNCA_DESDE="DOMINIO:N"  desde su N-ésimo «virsh shutdown», ese
 #                           dominio ya no se apaga
 #   MOCK_EJECT_CONFIG_FALLA_PRIMERA=1  el primer «change-media --eject --config» de
@@ -79,6 +82,16 @@ if [[ "$cmd" == start && -n "${MOCK_SE_APAGA_AL_ARRANCAR:-}" ]]; then
     "$ORIGINAL" "$@" || exit 1
     echo "shut off" > "$S/dominios/$2/estado"
     exit 0
+fi
+
+if [[ "$cmd" == domifaddr && -n "${MOCK_NO_RESPONDE_HASTA:-}" &&
+      "$2" == "${MOCK_NO_RESPONDE_HASTA%%:*}" ]]; then
+    n="$(grep -c "^virsh start $2\$" "$S/log" || true)"
+    if (( n > 0 && n < ${MOCK_NO_RESPONDE_HASTA##*:} )); then
+        echo "virsh $*" >> "$S/log"
+        echo "error: Guest agent is not responding: QEMU guest agent is not connected" >&2
+        exit 1
+    fi
 fi
 
 if [[ "$cmd" == shutdown && -n "${MOCK_SHUTDOWN_NUNCA_DESDE:-}" &&
@@ -147,7 +160,7 @@ if [[ " ${MOCK_FALLA:-} " == *" $cmd "* &&
 fi
 
 case "$cmd" in
-    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as|snapshot-info|domuuid) ;;
+    pool-*|net-define|net-start|net-autostart|net-undefine|snapshot-create-as|snapshot-info|domuuid|domstats) ;;
     *) exec "$ORIGINAL" "$@" ;;
 esac
 
@@ -184,6 +197,10 @@ case "$cmd" in
     net-autostart)
         [[ -f "$S/red-$1.xml" ]] || exit 1
         touch "$S/red-$1.autostart" ;;
+    domstats)
+        # domstats DOMINIO --state --cpu-total
+        [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }
+        printf "Domain: '%s'\n  state.state=1\n  state.reason=1\n  cpu.time=41000000000\n\n" "$1" ;;
     domuuid)
         [[ -d "$S/dominios/$1" ]] || { echo "error: failed to get domain '$1'" >&2; exit 1; }
         if [[ ! -f "$S/dominios/$1/uuid" ]]; then

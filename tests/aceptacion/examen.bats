@@ -158,6 +158,36 @@ huella() {
     assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server3/estado")" "running"
 }
 
+@test "ssoo-us --examen-glusterfs y un nodo no responde tras el arranque final: lo vuelve a arrancar y termina bien" {
+    export CI_PROVISION_WAIT_TIMEOUT=6
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server3:2" run bash "$SCRIPT" --examen-glusterfs --si </dev/null
+    assert_success
+    assert_output --partial "AVISO: ${USUARIO}-server3 no responde 6s después de arrancarla: se apaga a la fuerza y se"
+    assert_output --partial "✔ ${USUARIO}-server3 reiniciada con su configuración definitiva."
+    refute_output --partial "no han vuelto a responder"
+    for n in 1 2 3 4; do
+        [ -e "$MOCK_STATE/dominios/${USUARIO}-server$n/instantanea-estado_inicial" ]
+    done
+    # Solo ese, y una vez
+    assert_equal "$(grep "^virsh destroy" "$MOCK_STATE/log")" "virsh destroy ${USUARIO}-server3"
+    assert_equal "$(llamadas "^virsh start ${USUARIO}-server3\$")" 2
+    assert_equal "$(llamadas "^virsh start ${USUARIO}-server1\$")" 1
+    # Lo que ayuda a saber la causa, en el registro
+    grep -q "${USUARIO}-server3 no responde.*cpu.time=41000000000" "$HOME/.cache/ssoo-us/provision.log"
+}
+
+@test "ssoo-us --examen-glusterfs y un nodo no responde ni al volver a arrancarlo: error 72, tras un solo intento" {
+    export CI_PROVISION_WAIT_TIMEOUT=6
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server3:99" run bash "$SCRIPT" --examen-glusterfs --si </dev/null
+    assert_failure 72
+    assert_output --partial "AVISO: no han vuelto a responder en 6s: ${USUARIO}-server3"
+    assert_output --partial "  ${USUARIO}-server3: encendida y sin la instantánea estado_inicial"
+    assert_equal "$(llamadas "^virsh destroy")" 1
+    assert_equal "$(llamadas "^virsh start ${USUARIO}-server3\$")" 2
+    [ ! -e "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial" ]
+    [ -e "$MOCK_STATE/dominios/${USUARIO}-server4/instantanea-estado_inicial" ]
+}
+
 @test "ssoo-us --examen-glusterfs y los nodos se apagan tras el arranque final: sin instantánea, y lo dice" {
     MOCK_SE_APAGA_AL_ARRANCAR=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_failure 72

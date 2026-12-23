@@ -452,6 +452,69 @@ def nota_de_parada(o, vm):
     return "se apagó durante la espera; puede estar a medio configurar"
 
 
+def ha_respondido(o, vm, ip):
+    """¿Es ip, lo que da el agente, la de la máquina ya arrancada (con su IP fija,
+    si la tiene)? Si es así, la apunta."""
+    if not ip or (o.ip_esperada.get(vm) and ip != o.ip_esperada[vm]):
+        return False
+    o.ips_detectadas[vm] = ip
+    return True
+
+
+def esperar_respuesta(o, vms):
+    """Espera a que respondan las máquinas que se acaban de arrancar. Devuelve las
+    que no lo han hecho en WAIT_TIMEOUT; las que se han apagado o eliminado
+    mientras tanto no: quedan en o.paradas, con su aviso."""
+    inicio = ahora()
+    pendientes = list(vms)
+    while pendientes:
+        restantes = []
+        for vm in pendientes:
+            ip = obtener_ip_agente(vm)
+            if ha_respondido(o, vm, ip):
+                continue
+            if not ip and se_ha_parado(o, vm):
+                print("AVISO: %s" % (vm + " ya no existe: se ha eliminado."
+                                     if o.paradas[vm] == "eliminada" else
+                                     "%s se ha apagado después de volver a arrancarla. Arránquela "
+                                     "con: virsh start %s" % (vm, vm)), file=sys.stderr)
+            else:
+                restantes.append(vm)
+        pendientes = restantes
+        if not pendientes or ahora() - inicio >= o.esperas["WAIT_TIMEOUT"]:
+            break
+        time.sleep(o.esperas["POLL_SECS"])
+    return pendientes
+
+
+# A veces una máquina se queda colgada en ese arranque. Apagarla a la fuerza y
+# arrancarla otra vez no pone nada en peligro: cloud-init ya ha terminado, y está
+# recién creada. Una sola vez, y solo si el agente no contesta: la que responde
+# con otra IP no está colgada, y volver a arrancarla no lo arregla.
+
+def volver_a_arrancar(o, vms):
+    """Apaga a la fuerza y arranca las máquinas que no responden. Devuelve (las que
+    hay que volver a esperar, las demás que siguen sin responder)."""
+    otra_vez, resto = [], []
+    for vm in vms:
+        if sustituida(o, vm):
+            continue
+        ip = obtener_ip_agente(vm)
+        if ha_respondido(o, vm, ip):    # justo al agotarse la espera
+            continue
+        if ip:
+            resto.append(vm)
+            continue
+        print("AVISO: %s no responde %ds después de arrancarla: se apaga a la fuerza y se\n"
+              "       vuelve a arrancar." % (vm, o.esperas["WAIT_TIMEOUT"]), file=sys.stderr)
+        # El tiempo de procesador dice si estaba parada o trabajando
+        registrar("%s no responde tras arrancarla: %s"
+                  % (vm, " ".join(virsh_salida("domstats", vm, "--state", "--cpu-total").split())))
+        virsh("destroy", vm)
+        (otra_vez if virsh_ok("start", vm) else resto).append(vm)
+    return otra_vez, resto
+
+
 def reiniciar_en_frio(o, vms):
     vms = [vm for vm in vms if not sustituida(o, vm)]
     if not vms:
@@ -467,31 +530,14 @@ def reiniciar_en_frio(o, vms):
         else:
             fallidas.append(vm)
 
-    # Que vuelvan a responder (con su IP fija, si la tienen)
-    inicio = ahora()
-    pendientes = list(arrancadas)
-    while pendientes:
-        restantes = []
-        for vm in pendientes:
-            ip = obtener_ip_agente(vm)
-            if ip and (not o.ip_esperada.get(vm) or ip == o.ip_esperada[vm]):
-                o.ips_detectadas[vm] = ip
-            elif not ip and se_ha_parado(o, vm):
-                print("AVISO: %s" % (vm + " ya no existe: se ha eliminado."
-                                     if o.paradas[vm] == "eliminada" else
-                                     "%s se ha apagado después de volver a arrancarla. Arránquela "
-                                     "con: virsh start %s" % (vm, vm)), file=sys.stderr)
-            else:
-                restantes.append(vm)
-        pendientes = restantes
-        if not pendientes:
-            break
-        if ahora() - inicio >= o.esperas["WAIT_TIMEOUT"]:
-            print("AVISO: no han vuelto a responder en %ds: %s"
-                  % (o.esperas["WAIT_TIMEOUT"], " ".join(pendientes)), file=sys.stderr)
-            print("       Compruebe su estado con: virsh list --all", file=sys.stderr)
-            break
-        time.sleep(o.esperas["POLL_SECS"])
+    pendientes = esperar_respuesta(o, arrancadas)
+    if pendientes:
+        otra_vez, resto = volver_a_arrancar(o, pendientes)
+        pendientes = resto + esperar_respuesta(o, otra_vez)
+    if pendientes:
+        print("AVISO: no han vuelto a responder en %ds: %s"
+              % (o.esperas["WAIT_TIMEOUT"], " ".join(pendientes)), file=sys.stderr)
+        print("       Compruebe su estado con: virsh list --all", file=sys.stderr)
 
     for vm in arrancadas:
         if vm in o.paradas:

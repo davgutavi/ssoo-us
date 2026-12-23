@@ -55,6 +55,9 @@ Varios alumnos creando máquinas a la vez:
   en el aviso y en el error 72.
 - Tras el arranque final, «✔ … reiniciada» sale solo para las máquinas que
   vuelven a responder.
+- Si tras el arranque final una máquina no responde en cinco minutos, la apaga a
+  la fuerza y la arranca otra vez, una sola, antes de darla por perdida. En
+  `--examen-glusterfs`, si entonces responde, el nodo queda con su instantánea.
 - Se puede lanzar en segundo plano (`&`, o Ctrl+Z y `bg`). Si hay que confirmar
   algo, con `--si`: sin él, se detiene hasta que se trae con `fg`.
 
