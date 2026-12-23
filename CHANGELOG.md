@@ -55,6 +55,8 @@ Varios alumnos creando máquinas a la vez:
   en el aviso y en el error 72.
 - Tras el arranque final, «✔ … reiniciada» sale solo para las máquinas que
   vuelven a responder.
+- Se puede lanzar en segundo plano (`&`, o Ctrl+Z y `bg`). Si hay que confirmar
+  algo, con `--si`: sin él, se detiene hasta que se trae con `fg`.
 
 `diagnosis` y `acceso`:
 

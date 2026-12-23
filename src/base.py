@@ -91,13 +91,15 @@ class TiempoAgotado(Exception):
         self.limite = limite
 
 
-def ejecutar(argv, timeout=None, entrada=None, entorno=None):
+def ejecutar(argv, timeout=None, entrada=None, entorno=None, sin_terminal=False):
     """Ejecuta una orden externa sin teclado y con entorno_ordenes().
 
     timeout: segundos; si la orden no termina antes, se mata y se lanza
     TiempoAgotado. entrada: texto que recibe por la entrada estándar; sin ella,
     /dev/null (una orden que pregunte no puede quedarse esperando). entorno:
-    variables que se añaden a las de entorno_ordenes().
+    variables que se añaden a las de entorno_ordenes(). sin_terminal: en una
+    sesión nueva, sin la terminal desde la que se ejecuta el programa (ni sus
+    señales: con Ctrl+C, la termina quien la espera).
 
     Devuelve (código, salida, errores). El código es None si la orden no existe.
     """
@@ -105,7 +107,8 @@ def ejecutar(argv, timeout=None, entrada=None, entorno=None):
              else {"stdin": subprocess.DEVNULL})
     try:
         p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                           env=entorno_ordenes(entorno), timeout=timeout, **extra)
+                           env=entorno_ordenes(entorno), timeout=timeout,
+                           start_new_session=sin_terminal, **extra)
     except subprocess.TimeoutExpired:
         raise TiempoAgotado(argv, timeout)
     except OSError:

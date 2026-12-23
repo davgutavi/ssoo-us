@@ -2,7 +2,11 @@
 #
 # provision habla con libvirt con «virsh», como ci-provision.sh: los tests de
 # aceptación lo simulan (tests/aceptacion/mocks/virsh) y cuentan sus llamadas.
-# Todas pasan por ejecutar(), con LIBVIRT_DEFAULT_URI=qemu:///system.
+# Todas pasan por ejecutar(), con LIBVIRT_DEFAULT_URI=qemu:///system, y sin
+# terminal: si la hay y el usuario no es root, virsh lanza pkttyagent (pediría la
+# contraseña de un administrador) y espera a que esté listo. Con la orden en
+# segundo plano («&», o Ctrl+Z y «bg»), el sistema los detiene a los dos, y a
+# ssoo-us con ellos, al tocar pkttyagent la terminal.
 
 
 # Límite de cada orden, en segundos: si libvirt no contesta, no se espera sin fin.
@@ -17,7 +21,7 @@ def virsh(*argumentos):
     limite = (int(os.environ.get("CI_PROVISION_VIRSH_TIMEOUT") or 0)
               or VIRSH_LIMITE_LARGO.get(argumentos[0], VIRSH_LIMITE))
     try:
-        resultado = ejecutar(["virsh"] + list(argumentos), timeout=limite)
+        resultado = ejecutar(["virsh"] + list(argumentos), timeout=limite, sin_terminal=True)
     except TiempoAgotado:
         raise LibvirtNoContesta(argumentos[0], limite)
     # Toda máquina que se elimina pasa por aquí

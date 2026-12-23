@@ -1189,6 +1189,15 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   cualquier error. Dentro (`revertir_cambios`), sí: ver las diferencias deliberadas
   («La marcha atrás termina siempre»).
 
+- **`virsh` se ejecuta sin terminal** (`sin_terminal` de `ejecutar()`: una sesión
+  nueva). Si la hay y el usuario no es root, `virsh` lanza `pkttyagent` y lo
+  espera; con la orden en segundo plano (`&`, o Ctrl+Z y `bg`), el sistema los
+  detiene, y a `ssoo-us` con ellos, así que tampoco actúa el límite de
+  `virsh()`. Las señales de la terminal no llegan a `virsh`: con Ctrl+C, lo
+  termina `ssoo-us`. Lo mismo pasa con un `virsh` lanzado desde un script con
+  `timeout`: ahí, `timeout --foreground`. Lo comprueba
+  `tests/test_provision_segundo_plano.py`.
+
 - **Con IP fija, solo el agente da la IP** (en los servidores de la
   asignatura, con libvirt 8.0): `virsh domifaddr --source lease` y
   `--source arp` vuelven vacíos, porque la IP no sale del DHCP de la red. Por
