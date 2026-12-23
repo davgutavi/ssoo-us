@@ -489,12 +489,40 @@ def esperar_respuesta(o, vms):
 
 # A veces una máquina se queda colgada en ese arranque. Apagarla a la fuerza y
 # arrancarla otra vez no pone nada en peligro: cloud-init ya ha terminado, y está
-# recién creada. Una sola vez, y solo si el agente no contesta: la que responde
+# recién creada. Una sola vez, y solo si el agente no da ninguna IP: la que responde
 # con otra IP no está colgada, y volver a arrancarla no lo arregla.
+
+def arrancar_a_la_fuerza(o, vm):
+    """Apaga a la fuerza y arranca una máquina. False si no ha arrancado; si por
+    eso queda apagada, o ya no existe, está en o.paradas, con su aviso."""
+    # El tiempo de procesador dice si estaba parada o trabajando. Es solo para el
+    # registro: que virsh no lo dé no impide seguir
+    try:
+        estado = " ".join(virsh_salida("domstats", vm, "--state", "--cpu-total").split())
+    except LibvirtNoContesta:
+        estado = ""
+    registrar("%s no responde tras arrancarla: %s" % (vm, estado or "virsh no da su estado"))
+    virsh("destroy", vm)
+    codigo, _, errores = virsh("start", vm)
+    if codigo == 0:
+        return True
+    registrar("%s no arranca: %s" % (vm, errores.strip()))
+    if se_ha_parado(o, vm):
+        err = sys.stderr
+        if o.paradas[vm] == "eliminada":
+            print("AVISO: %s ya no existe: se ha eliminado." % vm, file=err)
+            return False
+        print("AVISO: %s ha quedado apagada: no se ha podido volver a arrancar." % vm, file=err)
+        for linea in lineas_no_vacias(errores):
+            print("       %s" % linea, file=err)
+        print("       Inténtelo más tarde con: virsh start %s" % vm, file=err)
+    return False
+
 
 def volver_a_arrancar(o, vms):
     """Apaga a la fuerza y arranca las máquinas que no responden. Devuelve (las que
-    hay que volver a esperar, las demás que siguen sin responder)."""
+    hay que volver a esperar, las demás que siguen sin responder). La que queda
+    apagada porque no arranca está en o.paradas, con su aviso."""
     otra_vez, resto = [], []
     for vm in vms:
         if sustituida(o, vm):
@@ -507,11 +535,14 @@ def volver_a_arrancar(o, vms):
             continue
         print("AVISO: %s no responde %ds después de arrancarla: se apaga a la fuerza y se\n"
               "       vuelve a arrancar." % (vm, o.esperas["WAIT_TIMEOUT"]), file=sys.stderr)
-        # El tiempo de procesador dice si estaba parada o trabajando
-        registrar("%s no responde tras arrancarla: %s"
-                  % (vm, " ".join(virsh_salida("domstats", vm, "--state", "--cpu-total").split())))
-        virsh("destroy", vm)
-        (otra_vez if virsh_ok("start", vm) else resto).append(vm)
+        try:
+            if arrancar_a_la_fuerza(o, vm):
+                otra_vez.append(vm)
+            elif vm not in o.paradas:       # tampoco se ha podido apagar
+                resto.append(vm)
+        except LibvirtNoContesta as e:      # con esta: las demás siguen su camino
+            registrar("%s: %s" % (vm, e.mensaje))
+            resto.append(vm)
     return otra_vez, resto
 
 

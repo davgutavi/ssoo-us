@@ -431,7 +431,7 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
         def virsh(orden, vm, *resto):
             ordenes.append("%s %s" % (orden, vm))
             return (1 if "%s %s" % (orden, vm) in fallan and
-                    ordenes.count("%s %s" % (orden, vm)) > (orden == "start") else 0), "", ""
+                    ordenes.count("%s %s" % (orden, vm)) > (orden == "start") else 0), "", "el motivo"
 
         def ip(vm):
             return respuestas[vm].pop(0) if len(respuestas[vm]) > 1 else respuestas[vm][0]
@@ -441,11 +441,16 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
                 o.paradas[vm] = "eliminada"
                 return True
             return False
+
+        def se_ha_parado(o, vm):
+            if "destroy " + vm in ordenes and "destroy " + vm not in fallan:
+                o.paradas[vm] = "apagada"
+            return vm in o.paradas
         with mock.patch.multiple(
                 su, sustituida=sustituida,
                 virsh=virsh, virsh_ok=lambda *a: virsh(*a)[0] == 0,
                 esperar_apagada=lambda o, vm: True, obtener_ip_agente=ip,
-                se_ha_parado=lambda o, vm: False,
+                se_ha_parado=se_ha_parado,
                 on_reboot_vivo=lambda vm: "restart"), \
                 contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()) as err:
@@ -478,11 +483,23 @@ class TestEjecucionesSimultaneas(unittest.TestCase):
         self.assertEqual(buenas, [])
         self.assertNotIn("destroy a", ordenes)
 
-    def test_si_no_se_puede_volver_a_arrancar_lo_dice_y_no_la_espera(self):
+    def test_si_no_se_puede_volver_a_arrancar_dice_que_esta_apagada(self):
         buenas, ordenes, err = self.reiniciar(["a"], {"a": [""]}, fallan=("start a",))
         self.assertEqual(buenas, [])
         self.assertEqual(ordenes.count("start a"), 2)
+        self.assertEqual(self.s.o.paradas, {"a": "apagada"})
+        self.assertIn("a ha quedado apagada: no se ha podido volver a arrancar.\n       el motivo\n",
+                      err)
+        self.assertIn("virsh start a", err)
+        self.assertNotIn("no han vuelto a responder", err)
+        self.assertNotIn("se ha apagado después", err)      # no se la vuelve a esperar
+
+    def test_si_no_se_puede_apagar_a_la_fuerza_sigue_sin_responder(self):
+        buenas, _, err = self.reiniciar(["a"], {"a": [""]}, fallan=("destroy a", "start a"))
+        self.assertEqual(buenas, [])
+        self.assertEqual(self.s.o.paradas, {})
         self.assertIn("no han vuelto a responder en 0s: a", err)
+        self.assertNotIn("ha quedado apagada", err)
 
     def test_la_espera_mira_el_uuid_antes_que_nada(self):
         o = self.s.o

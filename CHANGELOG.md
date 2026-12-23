@@ -58,8 +58,9 @@ Varios alumnos creando máquinas a la vez:
 - Si tras el arranque final una máquina no responde en cinco minutos, la apaga a
   la fuerza y la arranca otra vez, una sola, antes de darla por perdida. En
   `--examen-glusterfs`, si entonces responde, el nodo queda con su instantánea.
-- Se puede lanzar en segundo plano (`&`, o Ctrl+Z y `bg`). Si hay que confirmar
-  algo, con `--si`: sin él, se detiene hasta que se trae con `fg`.
+- Se puede lanzar en segundo plano (`&`, o Ctrl+Z y `bg`). Si tiene que preguntar
+  algo (sin `--si`, o la contraseña de `--ssh-pass -`), se detiene hasta que se trae
+  con `fg`.
 
 `diagnosis` y `acceso`:
 

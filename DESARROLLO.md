@@ -190,7 +190,7 @@ tests/aceptacion/
   asistente.bats       los del asistente de ssoo-us (estos sí se editan)
   silo-red.bats        crear el silo y la red, y eliminar si libvirt o qemu-img
                        no contestan (de ssoo-us; se editan)
-  espera.bats          si se apaga durante la espera (de ssoo-us; se editan)
+  espera.bats          si se apaga en la espera o no responde (de ssoo-us; se editan)
   examen.bats          --examen-glusterfs (de ssoo-us; se editan)
   marcha-atras.bats    la marcha atrás termina siempre y solo elimina lo suyo,
                        virsh tiene límite de tiempo y la salida cortada es una
@@ -276,7 +276,7 @@ test unitario comprueba que cada test está en una fase y solo en una: si se
 reimportan o se añaden tests, hay que asignarles fase.
 
 Hoy pasan todos: 143 de `ci-provision.bats` (y los 13 omitidos), los 13 de
-`asistente.bats`, los 14 de `silo-red.bats`, los 13 de `espera.bats`, los 34 de
+`asistente.bats`, los 14 de `silo-red.bats`, los 15 de `espera.bats`, los 36 de
 `examen.bats`, los 15 de `marcha-atras.bats`, los 18 de `base-nueva.bats`, los 10 de
 `simultaneas.bats` y los 8 de `registro.bats`. Para comprobar el propio arnés se puede lanzar contra `ci-provision.sh` con un
 envoltorio que quite la palabra `provision`
@@ -602,15 +602,18 @@ tests heredados.
   - Tests en `tests/aceptacion/espera.bats`.
 
 - **La máquina que no responde tras el reinicio en frío se arranca otra vez.**
-  `ci-provision` solo avisa. Aquí, si el agente no contesta en `WAIT_TIMEOUT`,
+  `ci-provision` solo avisa. Aquí, si el agente no da ninguna IP en `WAIT_TIMEOUT`,
   `volver_a_arrancar` (`espera.py`) la apaga con `virsh destroy`, la arranca y
   `esperar_respuesta` la espera otra vez, con el mismo límite. Una sola vez, y no
   a la que responde con otra IP (no está colgada), a la que se ha apagado ni a
-  la que otra orden ha sustituido. Antes de apagarla deja en el registro su
+  la que otra orden ha sustituido. Si no arranca, queda en `o.paradas` como apagada,
+  con el error de `virsh`, y el resumen lo dice. Si `virsh` no contesta con esa
+  máquina, cuenta como que no responde y las demás siguen (en el examen, con su
+  instantánea). Antes de apagarla deja en el registro su
   estado y el tiempo de procesador que ha usado (`virsh domstats`), para saber si
   estaba parada o trabajando. No se hace en la espera de cloud-init: ahí
   quedaría a medio configurar. Tests en `espera.bats` y `examen.bats` (con
-  `MOCK_NO_RESPONDE_HASTA`) y en `TestEjecucionesSimultaneas`
+  `MOCK_NO_RESPONDE_HASTA` y `MOCK_START_FALLA_DESDE`) y en `TestEjecucionesSimultaneas`
   (`test_provision_crear.py`).
 
 - **Error 72: creada, pero sin confirmar la configuración.** `ci-provision`
@@ -862,7 +865,8 @@ dominio que aparece justo antes de `virt-install`. Usan `MOCK_ESPERA`,
   se anotan. Al terminar mal: el mensaje de un `ErrorProvision`, el nombre de
   la orden externa que falla (`ejecutar_visible` y `ejecutar_recogiendo_errores`,
   sin sus argumentos), cada vez que `virt-install` choca con otra creación y se
-  reintenta y, en un error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
+  reintenta, el estado de la máquina que no responde tras el reinicio en frío
+  (`volver_a_arrancar`) y, en un error de programación, la traza. Los errores 11 y 12 (opciones) salen antes
   de abrirlo y no dejan nada. La carpeta se deja en 700 también si ya existía.
   Una simulación (`--dry-run`) no anota nada como creado, pero sí el borrado de
   la carpeta `.dry-run` de la simulación anterior, que es real. Es un estado del
@@ -1202,13 +1206,13 @@ Ctrl+C; con cualquiera de ellas, o si la orden agota su tiempo,
   («La marcha atrás termina siempre»).
 
 - **`virsh` se ejecuta sin terminal** (`sin_terminal` de `ejecutar()`: una sesión
-  nueva). Si la hay y el usuario no es root, `virsh` lanza `pkttyagent` y lo
+  nueva). Si hay terminal y el usuario no es root, `virsh` lanza `pkttyagent` y lo
   espera; con la orden en segundo plano (`&`, o Ctrl+Z y `bg`), el sistema los
   detiene, y a `ssoo-us` con ellos, así que tampoco actúa el límite de
   `virsh()`. Las señales de la terminal no llegan a `virsh`: con Ctrl+C, lo
-  termina `ssoo-us`. Lo mismo pasa con un `virsh` lanzado desde un script con
-  `timeout`: ahí, `timeout --foreground`. Lo comprueba
-  `tests/test_provision_segundo_plano.py`.
+  termina `ssoo-us`. Lo comprueba `tests/test_provision_segundo_plano.py`. A un
+  `virsh` que un script lance con `timeout` le pasa lo mismo: ahí, `timeout
+  --foreground`.
 
 - **Con IP fija, solo el agente da la IP** (en los servidores de la
   asignatura, con libvirt 8.0): `virsh domifaddr --source lease` y

@@ -168,6 +168,17 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     assert_equal "$(llamadas "^virsh destroy ${USUARIO}-server1\$")" 1
 }
 
+@test "ssoo-us la máquina no responde tras el arranque final y no se puede volver a arrancar: dice que está apagada y cómo arrancarla" {
+    export CI_PROVISION_WAIT_TIMEOUT=3 MOCK_START_FALLA_DESDE="${USUARIO}-server1:2"
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server1:2" run bash "$SCRIPT" server1
+    assert_success
+    assert_output --partial "AVISO: ${USUARIO}-server1 ha quedado apagada: no se ha podido volver a arrancar."
+    assert_output --partial "cannot allocate memory"
+    assert_output --partial "Estado       : apagada (arránquela con: virsh start ${USUARIO}-server1)"
+    refute_output --partial "no han vuelto a responder"
+    refute_output --partial "✔ ${USUARIO}-server1 reiniciada"
+}
+
 @test "ssoo-us con Ctrl+C mientras vuelve a arrancar la máquina que no responde: la conserva" {
     export CI_PROVISION_WAIT_TIMEOUT=3 MOCK_SENAL="destroy:INT"
     MOCK_NO_RESPONDE_HASTA="${USUARIO}-server1:2" run bash "$SCRIPT" server1
@@ -175,6 +186,17 @@ no_existe() { [[ ! -d "$MOCK_STATE/dominios/$1" ]]; }
     refute_output --partial "Deshaciendo"
     refute_output --partial "Traceback"
     dominio_existe "${USUARIO}-server1"
+    [ -e "$SILO/server1.qcow2" ]
+}
+
+@test "ssoo-us con Ctrl+C mientras espera otra vez a la que ha vuelto a arrancar: la conserva encendida" {
+    export CI_PROVISION_WAIT_TIMEOUT=3 MOCK_SENAL="domifaddr:INT"
+    export MOCK_SENAL_TRAS_ARRANQUES="${USUARIO}-server1:2"
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server1:2" run bash "$SCRIPT" server1
+    assert_failure 130
+    assert_output --partial "se apaga a la fuerza y se"
+    refute_output --partial "Deshaciendo"
+    assert_equal "$(cat "$MOCK_STATE/dominios/${USUARIO}-server1/estado")" "running"
     [ -e "$SILO/server1.qcow2" ]
 }
 

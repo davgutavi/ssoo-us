@@ -20,6 +20,8 @@
 #   MOCK_NO_RESPONDE_HASTA="DOMINIO:N"  desde que se vuelve a arrancar (virsh
 #                           start), el agente de ese dominio no contesta hasta su
 #                           N-ésimo arranque
+#   MOCK_START_FALLA_DESDE="DOMINIO:N"  ese dominio no arranca desde su N-ésimo
+#                           «virsh start»
 #   MOCK_SHUTDOWN_NUNCA_DESDE="DOMINIO:N"  desde su N-ésimo «virsh shutdown», ese
 #                           dominio ya no se apaga
 #   MOCK_EJECT_CONFIG_FALLA_PRIMERA=1  el primer «change-media --eject --config» de
@@ -33,6 +35,8 @@
 #   MOCK_CUELGA_DE=DOMINIO  con MOCK_CUELGA, solo las que llevan ese dominio
 #   MOCK_SENAL, MOCK_SENAL_CIERRA  mandar una señal a provision antes de una
 #                           orden de virsh (ver senal.bash)
+#   MOCK_SENAL_TRAS_ARRANQUES="DOMINIO:N"  la de MOCK_SENAL, solo cuando ese dominio
+#                           ya se ha arrancado N veces con «virsh start»
 #   MOCK_ESPERA="ORDEN:FICHERO"  parar en una orden de virsh (ver senal.bash)
 #   MOCK_APARECE_EN_DOMINFO="DOMINIO:N"  en el N-ésimo «virsh dominfo DOMINIO», el
 #                           dominio aparece antes de contestar, encendido y con el
@@ -84,6 +88,16 @@ if [[ "$cmd" == start && -n "${MOCK_SE_APAGA_AL_ARRANCAR:-}" ]]; then
     exit 0
 fi
 
+if [[ "$cmd" == start && -n "${MOCK_START_FALLA_DESDE:-}" &&
+      "$2" == "${MOCK_START_FALLA_DESDE%%:*}" ]]; then
+    n="$(grep -c "^virsh start $2\$" "$S/log" || true)"
+    if (( n + 1 >= ${MOCK_START_FALLA_DESDE##*:} )); then
+        echo "virsh $*" >> "$S/log"
+        echo "error: internal error: cannot allocate memory (simulado)" >&2
+        exit 1
+    fi
+fi
+
 if [[ "$cmd" == domifaddr && -n "${MOCK_NO_RESPONDE_HASTA:-}" &&
       "$2" == "${MOCK_NO_RESPONDE_HASTA%%:*}" ]]; then
     n="$(grep -c "^virsh start $2\$" "$S/log" || true)"
@@ -129,7 +143,10 @@ fi
 
 # shellcheck source=tests/aceptacion/mocks-ssoo-us/senal.bash
 . "$(dirname "${BASH_SOURCE[0]}")/senal.bash"
-mandar_senal_si_toca "$cmd" "virsh $*"
+if [[ -z "${MOCK_SENAL_TRAS_ARRANQUES:-}" ]] ||
+   (( $(grep -c "^virsh start ${MOCK_SENAL_TRAS_ARRANQUES%%:*}\$" "$S/log") >= ${MOCK_SENAL_TRAS_ARRANQUES##*:} )); then
+    mandar_senal_si_toca "$cmd" "virsh $*"
+fi
 esperar_si_toca "$cmd" "virsh $*"
 
 if [[ "$cmd" == dominfo && -n "${MOCK_APARECE_EN_DOMINFO:-}" &&

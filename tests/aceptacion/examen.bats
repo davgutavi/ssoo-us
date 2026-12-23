@@ -188,6 +188,27 @@ huella() {
     [ -e "$MOCK_STATE/dominios/${USUARIO}-server4/instantanea-estado_inicial" ]
 }
 
+@test "ssoo-us --examen-glusterfs y virsh no contesta al volver a arrancar el nodo que no responde: los demás quedan con su instantánea" {
+    export CI_PROVISION_WAIT_TIMEOUT=6 CI_PROVISION_VIRSH_TIMEOUT=3
+    export MOCK_CUELGA="destroy" MOCK_CUELGA_DE="${USUARIO}-server3"
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server3:2" run bash "$SCRIPT" --examen-glusterfs --si </dev/null
+    assert_failure 72
+    assert_output --partial "AVISO: no han vuelto a responder en 6s: ${USUARIO}-server3"
+    assert_output --partial "  ${USUARIO}-server3: encendida y sin la instantánea estado_inicial"
+    for n in 1 2 4; do
+        [ -e "$MOCK_STATE/dominios/${USUARIO}-server$n/instantanea-estado_inicial" ]
+    done
+    grep -q "${USUARIO}-server3: libvirt no ha contestado en 3 s a «virsh destroy»" "$HOME/.cache/ssoo-us/provision.log"
+}
+
+@test "ssoo-us --examen-glusterfs y virsh no da el estado del nodo que no responde: lo vuelve a arrancar igual" {
+    export CI_PROVISION_WAIT_TIMEOUT=6 CI_PROVISION_VIRSH_TIMEOUT=3 MOCK_CUELGA="domstats"
+    MOCK_NO_RESPONDE_HASTA="${USUARIO}-server3:2" run bash "$SCRIPT" --examen-glusterfs --si </dev/null
+    assert_success
+    assert_output --partial "✔ ${USUARIO}-server3 reiniciada con su configuración definitiva."
+    [ -e "$MOCK_STATE/dominios/${USUARIO}-server3/instantanea-estado_inicial" ]
+}
+
 @test "ssoo-us --examen-glusterfs y los nodos se apagan tras el arranque final: sin instantánea, y lo dice" {
     MOCK_SE_APAGA_AL_ARRANCAR=1 run bash "$SCRIPT" --si --examen-glusterfs </dev/null
     assert_failure 72

@@ -187,8 +187,16 @@ IP.
 
 Si después de ese arranque la máquina no responde en cinco minutos, se da por
 colgada: `ssoo-us provision` le avisa, la apaga a la fuerza y la arranca otra
-vez, **una sola**, y vuelve a esperarla otros cinco minutos como mucho. No se
-pierde nada: ya estaba configurada y acaba de crearse.
+vez, **una sola**, y vuelve a esperarla otros cinco minutos como mucho. No afecta a
+la configuración, que ya había terminado. Si tampoco responde entonces, se lo dice
+y la conserva: compruebe su estado con `virsh list --all`. Con
+`--examen-glusterfs`, ese nodo queda sin su instantánea y la orden termina con el
+[error 72](#codigos).
+
+Puede lanzar la orden en segundo plano (con `&` al final, o con `Ctrl+Z` y después
+`bg`). Añada `--si` si va a eliminar algo: si tiene que preguntarle, se queda
+detenida hasta que la traiga con `fg`. No cierre la sesión hasta que termine: puede
+interrumpirla, como `Ctrl+C`.
 
 > ⚠️ Con `--no-wait` (o si la espera se agota) no se hace ese apagado y arranque
 > final, y la máquina **se apagaría en su primer reinicio**. Cuando termine de
@@ -597,7 +605,7 @@ Con `--dry-run` le enseña lo que eliminaría y crearía, sin hacerlo.
   terminado a tiempo), el resumen no lo da por instalado. Compruébelo dentro con
   `podman --version`; si no está, repita la orden.
 - **Algún nodo se queda sin la instantánea** (se agota la espera, no se apaga, no
-  responde ni al arrancarlo por segunda vez, falla la instantánea...): el resumen lo dice
+  vuelve a responder tras el reinicio, falla la instantánea...): el resumen lo dice
   en su nota, junto con si ha quedado encendido o apagado. La orden para revertir
   solo lleva los nodos que la tienen. Lo más seguro es repetir la orden, que los
   elimina y los vuelve a crear todos (el resumen se la da). En algunos casos, el
@@ -713,7 +721,8 @@ hace cada ejecución: `~/.cache/ssoo-us/provision.log` (solo lo puede leer usted
 Guarda la orden (sin la contraseña de `--ssh-pass`), cada máquina, disco,
 imagen y carpeta de cloud-init que crea o elimina, en el momento de hacerlo,
 cómo terminó (con el mensaje de error, si lo hubo), cada vez que tiene que
-repetir la creación de una máquina porque libvirt estaba ocupado con otra y,
+repetir la creación de una máquina porque libvirt estaba ocupado con otra, el
+estado y el tiempo de procesador de la que no responde tras el arranque final y,
 si ha fallado la herramienta, el detalle del fallo. Si algo sale mal, envíe a su profesor sus
 últimas líneas: `tail -n 40 ~/.cache/ssoo-us/provision.log`. Cuando pasa de 1 MB se guarda como
 `provision.log.1`, que sustituye al anterior, y se empieza otro. El asistente

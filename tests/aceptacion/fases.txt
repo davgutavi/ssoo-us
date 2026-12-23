@@ -299,4 +299,8 @@
 4	ssoo-us --examen-glusterfs y un nodo no responde tras el arranque final: lo vuelve a arrancar y termina bien
 4	ssoo-us --examen-glusterfs y un nodo no responde ni al volver a arrancarlo: error 72, tras un solo intento
 3	ssoo-us la máquina no responde tras el arranque final: la vuelve a arrancar una vez
+3	ssoo-us la máquina no responde tras el arranque final y no se puede volver a arrancar: dice que está apagada y cómo arrancarla
+4	ssoo-us --examen-glusterfs y virsh no contesta al volver a arrancar el nodo que no responde: los demás quedan con su instantánea
+4	ssoo-us --examen-glusterfs y virsh no da el estado del nodo que no responde: lo vuelve a arrancar igual
+3	ssoo-us con Ctrl+C mientras espera otra vez a la que ha vuelto a arrancar: la conserva encendida
 3	ssoo-us con Ctrl+C mientras vuelve a arrancar la máquina que no responde: la conserva
